@@ -12,11 +12,14 @@ go_library(
     visibility = ["//visibility:public"],
     deps = [
         "//lib/fs",
+        "//lib/run",
         "//lib/s3cache",
         "//proto/files:files_go_proto",
         "@com_github_spf13_pflag//:pflag",
         "@org_golang_google_grpc//:grpc",
+        "@org_golang_google_grpc//codes",
         "@org_golang_google_grpc//credentials/insecure",
+        "@org_golang_google_grpc//status",
     ],
 )
 
@@ -25,8 +28,11 @@ go_test(
     srcs = ["remotefiles_test.go"],
     embed = [":remotefiles"],
     deps = [
+        "//lib/run",
         "//lib/s3cache",
         "//proto/files:files_go_proto",
         "@org_golang_google_grpc//:grpc",
+        "@org_golang_google_grpc//codes",
+        "@org_golang_google_grpc//status",
     ],
 )

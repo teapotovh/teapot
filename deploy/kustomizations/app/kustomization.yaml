@@ -11,3 +11,4 @@ resources:
 - kontakte.yaml
 - calendar.yaml
 - files.yaml
+- staticsite.yaml

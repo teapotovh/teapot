@@ -1,0 +1,41 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "staticsite",
+    srcs = [
+        "flag.go",
+        "handler.go",
+        "staticsite.go",
+        "usercache.go",
+        "z.go",
+    ],
+    importpath = "github.com/teapotovh/teapot/service/staticsite",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//lib/fs",
+        "//lib/httplog",
+        "//lib/ldap",
+        "//lib/observability",
+        "//lib/remotefiles",
+        "//lib/run",
+        "//lib/s3cache",
+        "@com_github_spf13_pflag//:pflag",
+    ],
+)
+
+go_test(
+    name = "staticsite_test",
+    srcs = [
+        "handler_test.go",
+        "staticsite_test.go",
+        "usercache_test.go",
+    ],
+    embed = [":staticsite"],
+    deps = [
+        "//lib/httplog",
+        "//lib/ldap",
+        "//lib/remotefiles",
+        "//lib/run",
+        "//lib/s3cache",
+    ],
+)
