@@ -76,10 +76,6 @@ func NewCalendar(config CalendarConfig, logger *slog.Logger) (*Calendar, error) 
 	return &calendar, nil
 }
 
-func (c *Calendar) Store() store.Store {
-	return c.store
-}
-
 func (c *Calendar) LDAPFactory() *ldap.Factory {
 	return c.ldapFactory
 }

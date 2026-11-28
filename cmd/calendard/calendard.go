@@ -80,8 +80,6 @@ func main() {
 	observability.RegisterMetrics(calendar)
 	observability.RegisterReadyz(calendar)
 
-	observability.RegisterTracing(calendar.Store())
-
 	httpsrv.Register("calendar", calendar, HTTPCalendarPrefix)
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
