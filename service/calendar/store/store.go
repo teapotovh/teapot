@@ -25,7 +25,6 @@ type Store interface {
 	run.Runnable
 	observability.Metrics
 	observability.ReadinessChecks
-	observability.Tracing
 
 	// Ping allows pinging the store to verify that it is ready to accept requests.
 	Ping(ctx context.Context) error
@@ -78,7 +77,33 @@ func NewStore(config StoreConfig, logger *slog.Logger) (Store, error) {
 	case "mem":
 		return NewMem(), nil
 	case "online":
-		return NewOnline(ctx, config.URL, config.S3, logger)
+		pool, err := NewPSQLPool(ctx, config.URL, logger)
+		if err != nil {
+			return nil, err
+		}
+
+		client, err := s3cache.NewClient(config.S3.URL, config.S3.Region, nil)
+		if err != nil {
+			pool.Close()
+
+			return nil, fmt.Errorf("error while creating the S3 client: %w", err)
+		}
+
+		blob, err := s3cache.NewS3Cache(config.S3.Cache, client, logger.With("component", "s3cache"))
+		if err != nil {
+			pool.Close()
+
+			return nil, fmt.Errorf("error while building S3 cache: %w", err)
+		}
+
+		store, err := NewOnline(pool, blob, logger)
+		if err != nil {
+			pool.Close()
+
+			return nil, err
+		}
+
+		return store, nil
 	default:
 		return nil, fmt.Errorf("error instantiating store of type %q: %w", config.Type, ErrInvalidBackend)
 	}
