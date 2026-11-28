@@ -98,12 +98,15 @@ func newTestCache(t *testing.T) *S3Cache {
 	meta, err := newMetadataStore(path)
 	require.NoError(t, err)
 
-	return &S3Cache{
+	cache := &S3Cache{
 		logger:   slog.New(slog.DiscardHandler),
 		path:     path,
 		capacity: 1 << 20,
 		meta:     meta,
 	}
+	cache.metrics.initMetrics()
+
+	return cache
 }
 
 func newTestDownload(t *testing.T, cache *S3Cache, key string, data []byte, hash Hash) *download {

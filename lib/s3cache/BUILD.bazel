@@ -7,6 +7,7 @@ go_library(
         "flag.go",
         "hash.go",
         "metadata.go",
+        "metrics.go",
         "s3cache.go",
         "util.go",
     ],
@@ -15,6 +16,7 @@ go_library(
     deps = [
         "@com_github_minio_minio_go_v7//:minio-go",
         "@com_github_minio_minio_go_v7//pkg/credentials",
+        "@com_github_prometheus_client_golang//prometheus",
         "@com_github_spf13_pflag//:pflag",
     ],
 )
@@ -23,8 +25,15 @@ go_test(
     name = "s3cache_test",
     srcs = [
         "download_test.go",
+        "metrics_test.go",
         "s3cache_test.go",
     ],
     embed = [":s3cache"],
-    deps = ["@com_github_stretchr_testify//require"],
+    deps = [
+        "@com_github_minio_minio_go_v7//:minio-go",
+        "@com_github_minio_minio_go_v7//pkg/credentials",
+        "@com_github_prometheus_client_golang//prometheus",
+        "@com_github_prometheus_client_golang//prometheus/promhttp",
+        "@com_github_stretchr_testify//require",
+    ],
 )

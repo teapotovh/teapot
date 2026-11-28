@@ -6,10 +6,10 @@ import (
 
 // Metrics implements observability.Metrics.
 func (c *Calendar) Metrics() []prometheus.Collector {
-	// TODO: define metrics for this module
 	collectors := []prometheus.Collector{}
 
 	collectors = append(collectors, c.httpAuth.Metrics()...)
+	collectors = append(collectors, c.store.Metrics()...)
 
 	return collectors
 }

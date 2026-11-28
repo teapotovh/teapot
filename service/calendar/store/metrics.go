@@ -30,6 +30,11 @@ type metrics struct {
 	operationDuration *prometheus.HistogramVec
 }
 
+// blobMetrics is implemented by object caches that expose metrics.
+type blobMetrics interface {
+	Metrics() []prometheus.Collector
+}
+
 func (m *metrics) initMetrics(backend string) {
 	m.backend = prometheus.NewCounterVec(
 		prometheus.CounterOpts{
@@ -73,7 +78,14 @@ func (m *metrics) observeOperation(operation string, start time.Time, err error)
 
 // Metrics implements observability.Metrics.
 func (o *Online) Metrics() []prometheus.Collector {
-	return []prometheus.Collector{o.metrics.operationDuration, o.metrics.backend}
+	collectors := []prometheus.Collector{o.metrics.operationDuration, o.metrics.backend}
+
+	// The blob interface does not expose metrics, so check for them separately.
+	if m, ok := o.objectCache.(blobMetrics); ok {
+		collectors = append(collectors, m.Metrics()...)
+	}
+
+	return collectors
 }
 
 // Metrics implements observability.Metrics.
