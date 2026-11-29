@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"time"
 	"uuid"
 
 	"github.com/minio/minio-go/v7"
@@ -57,6 +58,8 @@ type S3Cache struct {
 	capacity int64
 
 	evictMu sync.Mutex
+
+	metrics metrics
 }
 
 // NewS3Cache creates an S3Cache.
@@ -95,13 +98,24 @@ func NewS3Cache(config S3CacheConfig, client *minio.Client, logger *slog.Logger)
 		capacity: capacity,
 	}
 
+	c.metrics.initMetrics()
+
 	return c, nil
 }
 
 // Get returns the content for key along with its current Hash (ETag).
 // If a locally cached copy exists (whose hash matches the expected) it is
 // returned without fetching from S3.
-func (c *S3Cache) Get(ctx context.Context, key string, expected Hash) (io.ReadSeekCloser, Hash, error) {
+func (c *S3Cache) Get(
+	ctx context.Context,
+	key string,
+	expected Hash,
+) (reader io.ReadSeekCloser, hash Hash, err error) {
+	start := time.Now()
+
+	result := metricsResultMiss
+	defer func() { c.metrics.observeOperation(metricsOperationGet, result, start, err) }()
+
 	if !expected.IsZero() {
 		file, ok, err := c.openCached(key, expected)
 		if err != nil {
@@ -109,6 +123,8 @@ func (c *S3Cache) Get(ctx context.Context, key string, expected Hash) (io.ReadSe
 		}
 
 		if ok {
+			result = metricsResultHit
+
 			c.logger.DebugContext(ctx, "cache hit", "key", key, "hash", expected)
 
 			return file, expected, nil
@@ -118,7 +134,10 @@ func (c *S3Cache) Get(ctx context.Context, key string, expected Hash) (io.ReadSe
 	return c.fetch(ctx, key)
 }
 
-func (c *S3Cache) Put(ctx context.Context, key string, r io.Reader) (Hash, error) {
+func (c *S3Cache) Put(ctx context.Context, key string, r io.Reader) (hash Hash, err error) {
+	start := time.Now()
+	defer func() { c.metrics.observeOperation(metricsOperationPut, metricsResultNone, start, err) }()
+
 	file, err := os.CreateTemp(c.path, "upload-*")
 	if err != nil {
 		c.logger.WarnContext(ctx, "could not create temporary cache file", "key", key, "err", err)
@@ -149,7 +168,7 @@ func (c *S3Cache) Put(ctx context.Context, key string, r io.Reader) (Hash, error
 		)
 	}
 
-	hash := Hash(info.ETag)
+	hash = Hash(info.ETag)
 
 	stat, err := file.Stat()
 	if err != nil {
@@ -187,7 +206,10 @@ func (c *S3Cache) Put(ctx context.Context, key string, r io.Reader) (Hash, error
 }
 
 // Remove removes key from S3 and, if present, from the local cache.
-func (c *S3Cache) Remove(ctx context.Context, key string) error {
+func (c *S3Cache) Remove(ctx context.Context, key string) (err error) {
+	start := time.Now()
+	defer func() { c.metrics.observeOperation(metricsOperationRemove, metricsResultNone, start, err) }()
+
 	if err := c.client.RemoveObject(ctx, c.bucket, key, minio.RemoveObjectOptions{}); err != nil {
 		return fmt.Errorf("error while deleting object %q: %w", key, err)
 	}
