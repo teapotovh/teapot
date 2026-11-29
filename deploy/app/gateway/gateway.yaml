@@ -76,11 +76,11 @@ spec:
       namespaces:
         from: All
 
-  - name: teapot-ovh
+  - name: calendar2-teapot-ovh
     protocol: HTTPS
     port: 443
-    hostname: teapot.ovh
+    hostname: calendar2.teapot.ovh
     tls:
       mode: Terminate
       certificateRefs:
-      - name: teapot-ovh-tls
+      - name: calendar2-teapot-ovh-tls
