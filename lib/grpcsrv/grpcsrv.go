@@ -113,13 +113,14 @@ func (g *GRPCSrv) Run(step run.Step) (err error) {
 		return fmt.Errorf("failed to listen on %q: %w", g.address, err)
 	}
 	defer func() {
-		if e := lis.Close(); e != nil {
+		if e := lis.Close(); e != nil && !errors.Is(e, net.ErrClosed) {
 			err = errors.Join(err, e)
 		}
 	}()
 
-	var ch chan error
-	defer close(ch)
+	// Buffered so the server goroutine can report its result and return even if
+	// Run exits without receiving it.
+	ch := make(chan error, 1)
 
 	go func() {
 		g.logger.Info("opening gRPC server", "address", g.address)

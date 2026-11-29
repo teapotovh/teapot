@@ -1,4 +1,4 @@
-load("@rules_go//go:def.bzl", "go_library")
+load("@rules_go//go:def.bzl", "go_library", "go_test")
 
 go_library(
     name = "observability",
@@ -27,5 +27,15 @@ go_library(
         "@io_opentelemetry_go_otel_trace//noop",
         "@org_golang_google_grpc//:grpc",
         "@org_golang_google_grpc//credentials/insecure",
+    ],
+)
+
+go_test(
+    name = "observability_test",
+    srcs = ["observability_test.go"],
+    embed = [":observability"],
+    deps = [
+        "//lib/run",
+        "@com_github_stretchr_testify//require",
     ],
 )
