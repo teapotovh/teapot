@@ -137,14 +137,14 @@ func testCalendar(path store.Path) store.Calendar {
 	return store.Calendar{
 		Path: path,
 		Metadata: store.CalendarMetadata{
-			Name:                  "Test calendar",
-			Description:           "A calendar used in tests",
-			SupportedComponentSet: []string{"VEVENT", "VTODO"},
-			MaxResourceSize:       1024,
-			Color:                 "#ff0000",
-			Tag:                   "test",
-			DeadProperties: store.DeadProperties{
-				xml.Name{Space: "DAV:", Local: "details"}: "<details xmlns=\"DAV:\">My Name</details>",
+			Properties: store.CalendarProperties{
+				{Space: "DAV:", Local: "displayname"}:                                   `<displayname xmlns="DAV:">Test calendar</displayname>`,
+				{Space: "urn:ietf:params:xml:ns:caldav", Local: "calendar-description"}: `<calendar-description xmlns="urn:ietf:params:xml:ns:caldav">A calendar used in tests</calendar-description>`,
+				{Space: "urn:ietf:params:xml:ns:caldav", Local: "supported-calendar-component-set"}: `<supported-calendar-component-set xmlns="urn:ietf:params:xml:ns:caldav">` +
+					`<comp name="VEVENT"></comp><comp name="VTODO"></comp></supported-calendar-component-set>`,
+				{Space: "urn:ietf:params:xml:ns:caldav", Local: "max-resource-size"}: `<max-resource-size xmlns="urn:ietf:params:xml:ns:caldav">1024</max-resource-size>`,
+				{Space: "http://apple.com/ns/ical/", Local: "calendar-color"}:        `<calendar-color xmlns="http://apple.com/ns/ical/">#ff0000</calendar-color>`,
+				{Space: "DAV:", Local: "details"}:                                    "<details xmlns=\"DAV:\">My Name</details>",
 			},
 		},
 	}
@@ -213,12 +213,27 @@ func TestOnlineIntegrationCalendarUpdate(t *testing.T) {
 
 	assert.True(t, putCalendar(t, o, calendar))
 
-	calendar.Metadata.Name = "Updated calendar"
+	calendar.Metadata.Properties[displayNameProperty] = `<displayname xmlns="DAV:">Updated calendar</displayname>`
 	assert.False(t, putCalendar(t, o, calendar))
 
 	got, err := o.GetCalendar(t.Context(), calendar.Path)
 	require.NoError(t, err)
-	assert.Equal(t, "Updated calendar", got.Metadata.Name)
+	assert.Equal(t, "Updated calendar", displayName(got.Metadata.Properties))
+}
+
+var displayNameProperty = xml.Name{Space: "DAV:", Local: "displayname"}
+
+func displayName(properties store.CalendarProperties) string {
+	value := properties[displayNameProperty]
+	raw := struct {
+		Name string `xml:",chardata"`
+	}{}
+
+	if err := xml.Unmarshal([]byte(value), &raw); err != nil {
+		return ""
+	}
+
+	return raw.Name
 }
 
 func TestOnlineIntegrationCalendarCommitRollback(t *testing.T) {

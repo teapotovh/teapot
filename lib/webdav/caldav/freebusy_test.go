@@ -251,11 +251,11 @@ func TestCalendarTimeZone(t *testing.T) {
 	t.Parallel()
 
 	cal := &Calendar{
-		DeadProperties: map[xml.Name]string{
+		Properties: NewCalendarProperties(map[xml.Name]string{
 			calendarTimeZoneName: `<calendar-timezone xmlns="urn:ietf:params:xml:ns:caldav">` +
 				testTimeZoneCalendar +
 				`</calendar-timezone>`,
-		},
+		}),
 	}
 
 	location, err := calendarLocation(cal)
