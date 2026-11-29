@@ -11,7 +11,7 @@ var liveRefsQuery = `
 
 // LiveRefs returns the distinct blob refs referenced by live file inodes.
 func (p *PSQL) LiveRefs(ctx context.Context) ([]string, error) {
-	rows, err := p.pool.Query(ctx, liveRefsQuery, fileKind)
+	rows, err := p.pool.Query(ctx, liveRefsQuery, storedFile)
 	if err != nil {
 		return nil, fmt.Errorf("error while reading live refs: %w", err)
 	}

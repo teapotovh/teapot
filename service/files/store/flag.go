@@ -1,8 +1,6 @@
 package store
 
 import (
-	"time"
-
 	flag "github.com/spf13/pflag"
 
 	"github.com/teapotovh/teapot/lib/s3cache"
@@ -15,33 +13,16 @@ func StoreFlagSet() (*flag.FlagSet, func() Config) {
 	fs := flag.NewFlagSet("files/store", flag.ExitOnError)
 
 	psqlURL := fs.String("files-store-psql-url", "", "PostgreSQL connection string for the file store")
-
-	retryDelay := fs.Duration(
-		"files-store-retry-delay",
-		time.Second,
-		"initial delay between write retries on a revision conflict",
-	)
-	maxRetries := fs.Uint64(
-		"files-store-retry-max-retries",
-		5,
-		"maximum number of write retries on a revision conflict",
-	)
 	quota := fs.Int64("files-store-quota", defaultQuota, "maximum bytes each user can store, 0 for no limit")
-
-	cacheFS, getCacheConfig := CacheFlagSet()
-	fs.AddFlagSet(cacheFS)
 
 	s3FS, getS3Config := S3FlagSet()
 	fs.AddFlagSet(s3FS)
 
 	return fs, func() Config {
 		return Config{
-			URL:        *psqlURL,
-			Cache:      getCacheConfig(),
-			S3:         getS3Config(),
-			RetryDelay: *retryDelay,
-			MaxRetries: *maxRetries,
-			Quota:      *quota,
+			URL:   *psqlURL,
+			S3:    getS3Config(),
+			Quota: *quota,
 		}
 	}
 }

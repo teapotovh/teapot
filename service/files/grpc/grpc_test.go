@@ -2,11 +2,8 @@ package grpc
 
 import (
 	"context"
-	"errors"
-	"io"
 	"log/slog"
 	"net"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -14,7 +11,6 @@ import (
 	grpcpkg "google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
-	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 	"google.golang.org/grpc/test/bufconn"
 
@@ -23,10 +19,10 @@ import (
 	"github.com/teapotovh/teapot/service/files/store"
 )
 
-func TestRevisionTooOld(t *testing.T) {
+func TestServerStat(t *testing.T) {
 	t.Parallel()
 
-	st, ctx := newMemoryStore(t)
+	client, st, ctx := newTestClient(t)
 	fs := st.For(1)
 
 	if err := fs.Mkdir(ctx, "/a"); err != nil {
@@ -37,124 +33,86 @@ func TestRevisionTooOld(t *testing.T) {
 		t.Fatalf("Put: %v", err)
 	}
 
-	stream := &watchStream{ctx: ctx}
+	inode, err := client.Stat(ctx, &filespb.StatRequest{Uid: 1, Path: "/a/f"})
+	if err != nil {
+		t.Fatalf("Stat: %v", err)
+	}
 
-	err := NewServer(filesStore{st}).Watch(&filespb.WatchRequest{
-		AfterRevision: st.Revision() - 1,
-	}, stream)
-	if status.Code(err) != codes.OutOfRange {
-		t.Fatalf("Watch code = %v, want %v", status.Code(err), codes.OutOfRange)
+	if inode.GetName() != "f" || inode.GetFile().GetSize() != 5 {
+		t.Fatalf("Stat = %#v, want file f with size 5", inode)
+	}
+
+	root, err := client.Stat(ctx, &filespb.StatRequest{Uid: 1, Path: "/"})
+	if err != nil {
+		t.Fatalf("Stat root: %v", err)
+	}
+
+	if root.GetDirectory() == nil {
+		t.Fatalf("Stat root = %#v, want a directory", root)
 	}
 }
 
-func TestServerEndToEnd(t *testing.T) {
+func TestServerList(t *testing.T) {
 	t.Parallel()
 
-	st, ctx := newMemoryStore(t)
-	fs := st.For(4242)
+	client, st, ctx := newTestClient(t)
+	fs := st.For(2)
 
 	if err := fs.Mkdir(ctx, "/a"); err != nil {
 		t.Fatalf("Mkdir: %v", err)
 	}
 
-	if err := fs.Put(ctx, "/a/f", strings.NewReader("hello")); err != nil {
+	for _, name := range []string{"b", "a"} {
+		if err := fs.Put(ctx, "/a/"+name, strings.NewReader("x")); err != nil {
+			t.Fatalf("Put(%q): %v", name, err)
+		}
+	}
+
+	page, err := client.List(ctx, &filespb.ListRequest{Uid: 2, Path: "/a"})
+	if err != nil {
+		t.Fatalf("List: %v", err)
+	}
+
+	if len(page.GetInodes()) != 2 || page.GetInodes()[0].GetName() != "a" ||
+		page.GetInodes()[1].GetName() != "b" || page.GetCursor() != "" {
+		t.Fatalf("List = %#v, want [a b] without a cursor", page)
+	}
+}
+
+func TestServerErrorMapping(t *testing.T) {
+	t.Parallel()
+
+	client, st, ctx := newTestClient(t)
+	fs := st.For(3)
+
+	if err := fs.Mkdir(ctx, "/a"); err != nil {
+		t.Fatalf("Mkdir: %v", err)
+	}
+
+	if err := fs.Put(ctx, "/a/f", strings.NewReader("x")); err != nil {
 		t.Fatalf("Put: %v", err)
 	}
 
-	listener := bufconn.Listen(1 << 20)
-	server := grpcpkg.NewServer()
-	filespb.RegisterFilesServer(server, NewServer(filesStore{st}))
-
-	go func() {
-		if err := server.Serve(listener); err != nil {
-			t.Logf("gRPC server stopped: %v", err)
-		}
-	}()
-
-	conn, err := grpcpkg.NewClient(
-		"passthrough:///bufconn",
-		grpcpkg.WithContextDialer(func(ctx context.Context, _ string) (net.Conn, error) {
-			return listener.DialContext(ctx)
-		}),
-		grpcpkg.WithTransportCredentials(insecure.NewCredentials()),
-	)
-	if err != nil {
-		t.Fatalf("NewClient: %v", err)
+	_, err := client.Stat(ctx, &filespb.StatRequest{Uid: 3, Path: "/missing"})
+	if status.Code(err) != codes.NotFound {
+		t.Fatalf("Stat missing code = %v, want %v", status.Code(err), codes.NotFound)
 	}
 
-	t.Cleanup(func() {
-		_ = conn.Close()
-
-		server.Stop()
-
-		_ = listener.Close()
-	})
-
-	client := filespb.NewFilesClient(conn)
-
-	stream, err := client.Snapshot(ctx, &filespb.SnapshotRequest{})
-	if err != nil {
-		t.Fatalf("Snapshot: %v", err)
+	_, err = client.List(ctx, &filespb.ListRequest{Uid: 3, Path: "/a/f"})
+	if status.Code(err) != codes.FailedPrecondition {
+		t.Fatalf("List file code = %v, want %v", status.Code(err), codes.FailedPrecondition)
 	}
 
-	names := []string{}
-
-	var revision uint64
-
-	for {
-		page, err := stream.Recv()
-		if errors.Is(err, io.EOF) {
-			break
-		}
-
-		if err != nil {
-			t.Fatalf("Snapshot Recv: %v", err)
-		}
-
-		revision = page.GetRevision()
-
-		for _, inode := range page.GetInodes() {
-			names = append(names, inode.GetName())
-		}
-	}
-
-	if revision == 0 {
-		t.Fatal("snapshot revision = 0, want a positive value")
-	}
-
-	if !slices.Contains(names, "f") {
-		t.Fatalf("snapshot names = %v, want f", names)
-	}
-
-	watchCtx, watchCancel := context.WithCancel(ctx)
-	defer watchCancel()
-
-	watch, err := client.Watch(watchCtx, &filespb.WatchRequest{AfterRevision: st.Revision()})
-	if err != nil {
-		t.Fatalf("Watch: %v", err)
-	}
-
-	time.Sleep(10 * time.Millisecond)
-
-	if err := fs.Put(ctx, "/a/g", strings.NewReader("world")); err != nil {
-		t.Fatalf("Put: %v", err)
-	}
-
-	event, err := watch.Recv()
-	if err != nil {
-		t.Fatalf("Watch Recv: %v", err)
-	}
-
-	inode := event.GetEvent().GetUpdate().GetInode()
-	if inode.GetName() != "g" {
-		t.Fatalf("watch event name = %q, want g", inode.GetName())
+	_, err = client.Stat(ctx, &filespb.StatRequest{Uid: 3, Path: "relative"})
+	if status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("Stat relative code = %v, want %v", status.Code(err), codes.InvalidArgument)
 	}
 }
 
 func newMemoryStore(t *testing.T) (*store.Store, context.Context) {
 	t.Helper()
 
-	st, err := store.NewMem(slog.New(slog.DiscardHandler))
+	st, err := store.NewMem()
 	if err != nil {
 		t.Fatalf("NewMem: %v", err)
 	}
@@ -192,6 +150,43 @@ func newMemoryStore(t *testing.T) (*store.Store, context.Context) {
 	return st, ctx
 }
 
+func newTestClient(t *testing.T) (filespb.FilesClient, *store.Store, context.Context) {
+	t.Helper()
+
+	st, ctx := newMemoryStore(t)
+
+	listener := bufconn.Listen(1 << 20)
+	server := grpcpkg.NewServer()
+	filespb.RegisterFilesServer(server, NewServer(filesStore{st}))
+
+	go func() {
+		if err := server.Serve(listener); err != nil {
+			t.Logf("gRPC server stopped: %v", err)
+		}
+	}()
+
+	conn, err := grpcpkg.NewClient(
+		"passthrough:///bufconn",
+		grpcpkg.WithContextDialer(func(ctx context.Context, _ string) (net.Conn, error) {
+			return listener.DialContext(ctx)
+		}),
+		grpcpkg.WithTransportCredentials(insecure.NewCredentials()),
+	)
+	if err != nil {
+		t.Fatalf("NewClient: %v", err)
+	}
+
+	t.Cleanup(func() {
+		_ = conn.Close()
+
+		server.Stop()
+
+		_ = listener.Close()
+	})
+
+	return filespb.NewFilesClient(conn), st, ctx
+}
+
 type filesStore struct {
 	st *store.Store
 }
@@ -213,24 +208,5 @@ func (s readyService) Run(step run.Step) error {
 
 	<-step.Context().Done()
 
-	return nil
-}
-
-type stream struct {
-	ctx context.Context
-}
-
-func (s *stream) SetHeader(metadata.MD) error  { return nil }
-func (s *stream) SendHeader(metadata.MD) error { return nil }
-func (s *stream) SetTrailer(metadata.MD)       {}
-func (s *stream) Context() context.Context     { return s.ctx }
-func (s *stream) SendMsg(any) error            { return nil }
-func (s *stream) RecvMsg(any) error            { return nil }
-
-type watchStream struct {
-	stream
-}
-
-func (s *watchStream) Send(*filespb.WatchEvent) error {
 	return nil
 }

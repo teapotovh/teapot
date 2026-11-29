@@ -3,8 +3,6 @@ load("@rules_go//go:def.bzl", "go_library", "go_test")
 go_library(
     name = "store",
     srcs = [
-        "cache.go",
-        "cache_flag.go",
         "files.go",
         "flag.go",
         "fs.go",
@@ -13,7 +11,6 @@ go_library(
         "metrics.go",
         "name.go",
         "psql.go",
-        "snapshot.go",
         "store.go",
         "types.go",
         "z.go",
@@ -22,16 +19,13 @@ go_library(
     importpath = "github.com/teapotovh/teapot/service/files/store",
     visibility = ["//visibility:public"],
     deps = [
-        "//lib/broker",
         "//lib/fs",
         "//lib/observability",
-        "//lib/pagedbtree",
-        "//lib/pgnotify",
         "//lib/run",
         "//lib/s3cache",
         "//proto/files:files_go_proto",
-        "@com_github_cenkalti_backoff_v5//:backoff",
         "@com_github_jackc_pgx_v5//:pgx",
+        "@com_github_jackc_pgx_v5//pgconn",
         "@com_github_jackc_pgx_v5//pgxpool",
         "@com_github_jackc_pgx_v5//stdlib",
         "@com_github_prometheus_client_golang//prometheus",
@@ -45,10 +39,7 @@ go_library(
 
 go_test(
     name = "store_test",
-    srcs = [
-        "store_test.go",
-        "watch_test.go",
-    ],
+    srcs = ["store_test.go"],
     embed = [":store"],
     deps = ["//lib/run"],
 )

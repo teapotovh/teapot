@@ -1,6 +1,7 @@
 package grpc
 
 import (
+	"context"
 	"errors"
 
 	"google.golang.org/grpc"
@@ -29,34 +30,43 @@ func NewServer(files Files) *Server {
 	return &Server{store: files.Store()}
 }
 
-// Snapshot implements filespb.FilesServer.
-func (s *Server) Snapshot(_ *filespb.SnapshotRequest, stream filespb.Files_SnapshotServer) error {
-	return toStatusError(s.store.Snapshot(
-		stream.Context(),
-		func(revision uint64, inodes []store.Inode) error {
-			page := &filespb.SnapshotPage{
-				Revision: revision,
-				Inodes:   make([]*filespb.Inode, 0, len(inodes)),
-			}
+// Stat implements filespb.FilesServer.
+func (s *Server) Stat(ctx context.Context, request *filespb.StatRequest) (*filespb.Inode, error) {
+	inode, err := s.store.For(request.GetUid()).Stat(ctx, request.GetPath())
+	if err != nil {
+		return nil, toStatusError(err)
+	}
 
-			for _, inode := range inodes {
-				page.Inodes = append(page.Inodes, inode.Proto())
-			}
-
-			return stream.Send(page)
-		},
-	))
+	return inode.Proto(), nil
 }
 
-// Watch implements filespb.FilesServer.
-func (s *Server) Watch(request *filespb.WatchRequest, stream filespb.Files_WatchServer) error {
-	return toStatusError(s.store.Watch(
-		stream.Context(),
-		request.GetAfterRevision(),
-		func(event store.Event) error {
-			return stream.Send(&filespb.WatchEvent{Event: event.Proto()})
-		},
-	))
+// List implements filespb.FilesServer.
+func (s *Server) List(ctx context.Context, request *filespb.ListRequest) (*filespb.ListPage, error) {
+	var cursor *store.Cursor
+
+	if request.GetCursor() != "" {
+		next := store.Cursor(request.GetCursor())
+		cursor = &next
+	}
+
+	page, err := s.store.For(request.GetUid()).List(ctx, request.GetPath(), cursor)
+	if err != nil {
+		return nil, toStatusError(err)
+	}
+
+	response := &filespb.ListPage{
+		Inodes: make([]*filespb.Inode, 0, len(page.Inodes)),
+	}
+
+	for _, inode := range page.Inodes {
+		response.Inodes = append(response.Inodes, inode.Proto())
+	}
+
+	if page.Cursor != nil {
+		response.Cursor = string(*page.Cursor)
+	}
+
+	return response, nil
 }
 
 // Register implements grpcsrv.GRPCService.
@@ -69,12 +79,17 @@ func toStatusError(err error) error {
 		return nil
 	}
 
-	if errors.Is(err, store.ErrRevisionTooOld) {
-		return status.Error(codes.OutOfRange, err.Error())
-	}
-
-	if _, ok := status.FromError(err); ok {
-		return err
+	switch {
+	case errors.Is(err, context.Canceled):
+		return status.Error(codes.Canceled, err.Error())
+	case errors.Is(err, context.DeadlineExceeded):
+		return status.Error(codes.DeadlineExceeded, err.Error())
+	case errors.Is(err, store.ErrNotFound):
+		return status.Error(codes.NotFound, err.Error())
+	case errors.Is(err, store.ErrNotDirectory):
+		return status.Error(codes.FailedPrecondition, err.Error())
+	case errors.Is(err, store.ErrInvalidPath):
+		return status.Error(codes.InvalidArgument, err.Error())
 	}
 
 	return status.Error(codes.Internal, err.Error())

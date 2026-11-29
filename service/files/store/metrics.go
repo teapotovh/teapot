@@ -20,13 +20,15 @@ const (
 	metricsOperationMkdir  = "mkdir"
 	metricsOperationDelete = "delete"
 	metricsOperationRename = "rename"
-	metricsOperationGet    = "get"
 )
 
+// blobMetrics is implemented by blob stores that expose metrics.
+type blobMetrics interface {
+	Metrics() []prometheus.Collector
+}
+
 type metrics struct {
-	operationDuration     *prometheus.HistogramVec
-	blobOperationDuration *prometheus.HistogramVec
-	revision              prometheus.Gauge
+	operationDuration *prometheus.HistogramVec
 }
 
 func (m *metrics) initMetrics() {
@@ -40,26 +42,6 @@ func (m *metrics) initMetrics() {
 		},
 		[]string{"operation", "status"},
 	)
-
-	m.blobOperationDuration = prometheus.NewHistogramVec(
-		prometheus.HistogramOpts{
-			Namespace: metricsNamespace,
-			Subsystem: metricsSubsystem,
-			Name:      "blob_operation_duration_seconds",
-			Help:      "Duration of blob store operations in seconds",
-			Buckets:   prometheus.DefBuckets,
-		},
-		[]string{"operation", "status"},
-	)
-
-	m.revision = prometheus.NewGauge(
-		prometheus.GaugeOpts{
-			Namespace: metricsNamespace,
-			Subsystem: metricsSubsystem,
-			Name:      "revision",
-			Help:      "Current revision applied to the store",
-		},
-	)
 }
 
 func (m *metrics) observeOperation(operation string, start time.Time, err error) {
@@ -71,24 +53,14 @@ func (m *metrics) observeOperation(operation string, start time.Time, err error)
 	m.operationDuration.WithLabelValues(operation, status).Observe(time.Since(start).Seconds())
 }
 
-func (m *metrics) observeBlobOperation(operation string, start time.Time, err error) {
-	status := metricsStatusSuccess
-	if err != nil {
-		status = metricsStatusError
-	}
-
-	m.blobOperationDuration.WithLabelValues(operation, status).Observe(time.Since(start).Seconds())
-}
-
-func (m *metrics) setRevision(revision uint64) {
-	m.revision.Set(float64(revision))
-}
-
 // Metrics implements observability.Metrics.
 func (s *Store) Metrics() []prometheus.Collector {
-	return []prometheus.Collector{
-		s.metrics.operationDuration,
-		s.metrics.blobOperationDuration,
-		s.metrics.revision,
+	collectors := []prometheus.Collector{s.metrics.operationDuration}
+
+	// The blob interface does not expose metrics, so check for them separately.
+	if m, ok := s.blob.(blobMetrics); ok {
+		collectors = append(collectors, m.Metrics()...)
 	}
+
+	return collectors
 }

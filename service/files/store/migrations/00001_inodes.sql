@@ -10,14 +10,15 @@ CREATE TABLE inodes (
   hash TEXT NOT NULL,
   size BIGINT NOT NULL,
   mtime TIMESTAMPTZ NOT NULL,
-  PRIMARY KEY (uid, node_id)
+  PRIMARY KEY (uid, node_id),
+  UNIQUE (uid, parent_id, name)
 );
 
-CREATE INDEX inodes_children_idx ON inodes (uid, parent_id, name);
-
-CREATE TABLE revision (
-  id INT PRIMARY KEY CHECK (id = 1),
+CREATE TABLE revisions (
+  uid BIGINT PRIMARY KEY,
   value BIGINT NOT NULL
 );
 
-INSERT INTO revision (id, value) VALUES (1, 0);
+-- +brant Down
+DROP TABLE inodes;
+DROP TABLE revisions;

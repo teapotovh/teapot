@@ -44,13 +44,9 @@ spec:
         - --files-store-psql-url=postgresql://$(DB_USERNAME):$(DB_PASSWORD)@postgresql01-pooler.storage/files
         - --files-store-s3-url=http://$(S3_ID):$(S3_KEY)@garage01-garage.storage:3900
         - --files-store-s3-region=garage
-        - --files-store-cache-path=/cache/inodes
-        - --files-store-cache-inodes-memory=67108864
-        - --files-store-cache-children-memory=67108864
-        - --files-store-cache-disk=1073741824
         - --files-store-quota=8589934592
         - --s3cache-bucket=files
-        - --s3cache-path=/cache/s3
+        - --s3cache-path=/s3cache
         - --httpauth-jwt-secret=$(JWT_SECRET)
         env:
         - name: LDAP_BIND_DN
@@ -114,20 +110,9 @@ spec:
           successThreshold: 1
           timeoutSeconds: 5
         volumeMounts:
-        - name: inodes
-          mountPath: /cache/inodes
         - name: s3cache
-          mountPath: /cache/s3
+          mountPath: /s3cache
       volumes:
-      - name: inodes
-        ephemeral:
-          volumeClaimTemplate:
-            spec:
-              accessModes: ["ReadWriteOnce"]
-              storageClassName: "local-path-storageclass"
-              resources:
-                requests:
-                  storage: "2Gi"
       - name: s3cache
         ephemeral:
           volumeClaimTemplate:
