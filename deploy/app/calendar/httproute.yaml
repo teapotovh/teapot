@@ -6,7 +6,7 @@ spec:
   parentRefs:
   - name: gateway
   hostnames:
-  - calendar2.teapot.ovh
+  - calendar.teapot.ovh
   rules:
   - backendRefs:
     - group: ""

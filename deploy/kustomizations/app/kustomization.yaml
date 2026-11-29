@@ -8,7 +8,6 @@ resources:
 - mail.yaml
 - dex.yaml
 - vaultwarden.yaml
-- radicale.yaml
 - kontakte.yaml
 - calendar.yaml
 - files.yaml
