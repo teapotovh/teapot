@@ -169,8 +169,9 @@ func (obs *Observability) Run(step run.Step) error {
 		return fmt.Errorf("error while registering all metrics: %w", err)
 	}
 
-	var ch chan error
-	defer close(ch)
+	// Buffered so the server goroutine can report its result and return even if
+	// Run exits without receiving it.
+	ch := make(chan error, 1)
 
 	obs.inner.BaseContext = func(l net.Listener) context.Context { return ctx }
 
@@ -198,11 +199,12 @@ func (obs *Observability) Run(step run.Step) error {
 				name string
 			}
 
-			for _, svc := range []svc{{obs.inner, "observability"}, {obs.tracing, "tracing"}} {
-				if svc.shutdown == nil {
-					continue
-				}
+			services := []svc{{obs.inner, "observability"}}
+			if obs.tracing != nil {
+				services = append(services, svc{obs.tracing, "tracing"})
+			}
 
+			for _, svc := range services {
 				ctx, cancel := context.WithTimeout(context.Background(), shutdownDelay)
 				defer cancel()
 
