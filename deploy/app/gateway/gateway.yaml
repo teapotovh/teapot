@@ -55,15 +55,6 @@ spec:
       certificateRefs:
       - name: calendar-teapot-ovh-tls
 
-  - name: calendar2-teapot-ovh
-    protocol: HTTPS
-    port: 443
-    hostname: calendar2.teapot.ovh
-    tls:
-      mode: Terminate
-      certificateRefs:
-      - name: calendar2-teapot-ovh-tls
-
   - name: files-teapot-ovh
     protocol: HTTPS
     port: 443
