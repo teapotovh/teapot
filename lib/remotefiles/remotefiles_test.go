@@ -10,14 +10,15 @@ import (
 	"testing"
 
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
+	"github.com/teapotovh/teapot/lib/run"
 	"github.com/teapotovh/teapot/lib/s3cache"
 	filespb "github.com/teapotovh/teapot/proto/files"
 )
 
 const testUID = 42
-
-var errNotFound = errors.New("not found")
 
 func TestStat(t *testing.T) {
 	t.Parallel()
@@ -34,7 +35,7 @@ func TestStat(t *testing.T) {
 			case "/a/b":
 				return file(testUID, 3, 2, "b", 3, "blob-b", "etag-b", "hello"), nil
 			default:
-				return nil, errNotFound
+				return nil, status.Error(codes.NotFound, "missing")
 			}
 		},
 	}
@@ -60,8 +61,8 @@ func TestStat(t *testing.T) {
 		t.Fatalf("Stat(/a/b) = %#v, want file b", stat)
 	}
 
-	if _, err := fs.Stat(context.Background(), "/missing"); !errors.Is(err, errNotFound) {
-		t.Fatalf("Stat(/missing) error = %v, want %v", err, errNotFound)
+	if _, err := fs.Stat(context.Background(), "/missing"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("Stat(/missing) error = %v, want %v", err, ErrNotFound)
 	}
 }
 
@@ -204,8 +205,8 @@ func TestNewRemoteFiles(t *testing.T) {
 		t.Fatalf("NewRemoteFiles: %v", err)
 	}
 
-	if err := files.Close(); err != nil {
-		t.Fatalf("Close: %v", err)
+	if files.config.Address != "127.0.0.1:1" {
+		t.Fatalf("Address = %q, want %q", files.config.Address, "127.0.0.1:1")
 	}
 }
 
@@ -218,6 +219,44 @@ func TestRemoteFilesFlagSet(t *testing.T) {
 		t.Fatalf("default address = %q, want %q", got, "127.0.0.1:8147")
 	}
 }
+
+func TestRun(t *testing.T) {
+	t.Parallel()
+
+	files, err := NewRemoteFiles(Config{Address: "127.0.0.1:1"}, fakeBlobs{}, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatalf("NewRemoteFiles: %v", err)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	if err := files.Run(&fakeStep{ctx: ctx}); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+
+	if files.client == nil {
+		t.Fatal("Run did not create the files client")
+	}
+}
+
+type fakeStep struct {
+	ctx context.Context
+}
+
+// Context implements run.Step.
+func (s *fakeStep) Context() context.Context {
+	return s.ctx
+}
+
+// Notify implements run.Step.
+func (s *fakeStep) Notify() {}
+
+// Add implements run.Step.
+func (s *fakeStep) Add(string, run.Runnable) {}
+
+// Wait implements run.Step.
+func (s *fakeStep) Wait() {}
 
 type fakeClient struct {
 	stat func(ctx context.Context, req *filespb.StatRequest) (*filespb.Inode, error)

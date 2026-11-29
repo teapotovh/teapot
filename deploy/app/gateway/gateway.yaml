@@ -75,3 +75,12 @@ spec:
     allowedRoutes:
       namespaces:
         from: All
+
+  - name: teapot-ovh
+    protocol: HTTPS
+    port: 443
+    hostname: teapot.ovh
+    tls:
+      mode: Terminate
+      certificateRefs:
+      - name: teapot-ovh-tls

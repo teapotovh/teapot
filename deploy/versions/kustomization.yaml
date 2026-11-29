@@ -25,3 +25,5 @@ images:
   newTag: latest
 - name: ghcr.io/teapotovh/netd
   newTag: latest
+- name: ghcr.io/teapotovh/staticsited
+  newTag: latest

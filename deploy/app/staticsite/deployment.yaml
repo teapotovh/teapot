@@ -1,0 +1,104 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: server
+spec:
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  replicas: 3
+  template:
+    metadata:
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8146"
+    spec:
+      topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: DoNotSchedule
+        nodeTaintsPolicy: Honor
+        labelSelector:
+          matchLabels: {}
+      containers:
+      - name: staticsite
+        image: ghcr.io/teapotovh/staticsited:latest
+        args:
+        - --log-format=json
+        - --observability-tracing-endpoint=opentelemetry-collector-server.storage:4317
+        - --ldap-url=ldap://bottin-server.storage:389
+        - --ldap-root-dn=$(LDAP_BIND_DN)
+        - --ldap-root-passwd=$(LDAP_BIND_PASSWORD)
+        - --remotefiles-files-url=files-server:8147
+        - --staticsite-s3-url=http://$(S3_ID):$(S3_KEY)@garage01-garage.storage:3900
+        - --staticsite-s3-region=garage
+        - --s3cache-bucket=files
+        - --s3cache-path=/s3cache
+        env:
+        - name: LDAP_BIND_DN
+          valueFrom:
+            secretKeyRef:
+              name: bottin-admin
+              key: username
+        - name: LDAP_BIND_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: bottin-admin
+              key: password
+        - name: S3_ID
+          valueFrom:
+            secretKeyRef:
+              name: garage01-key-files
+              key: id
+        - name: S3_KEY
+          valueFrom:
+            secretKeyRef:
+              name: garage01-key-files
+              key: key
+        ports:
+        - name: http
+          protocol: TCP
+          containerPort: 8145
+        - name: observability
+          protocol: TCP
+          containerPort: 8146
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            cpu: 200m
+            memory: 256Mi
+        livenessProbe:
+          failureThreshold: 2
+          httpGet:
+            path: /livez
+            port: observability
+          initialDelaySeconds: 10
+          periodSeconds: 30
+          successThreshold: 1
+          timeoutSeconds: 5
+        startupProbe:
+          failureThreshold: 6
+          httpGet:
+            path: /readyz
+            port: observability
+          initialDelaySeconds: 5
+          periodSeconds: 10
+          successThreshold: 1
+          timeoutSeconds: 5
+        volumeMounts:
+        - name: s3cache
+          mountPath: /s3cache
+      volumes:
+      - name: s3cache
+        ephemeral:
+          volumeClaimTemplate:
+            spec:
+              accessModes: ["ReadWriteOnce"]
+              storageClassName: "local-path-storageclass"
+              resources:
+                requests:
+                  storage: "8Gi"

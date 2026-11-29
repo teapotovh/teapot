@@ -9,7 +9,7 @@ func RemoteFilesFlagSet() (*flag.FlagSet, func() Config) {
 	fs := flag.NewFlagSet("remotefiles", flag.ExitOnError)
 
 	address := fs.String(
-		"remotefiles-grpc-address",
+		"remotefiles-files-url",
 		"127.0.0.1:8147",
 		"gRPC address of the files service",
 	)

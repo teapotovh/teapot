@@ -7,8 +7,11 @@ import (
 	"log/slog"
 
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/status"
 
+	"github.com/teapotovh/teapot/lib/run"
 	"github.com/teapotovh/teapot/lib/s3cache"
 	filespb "github.com/teapotovh/teapot/proto/files"
 )
@@ -27,9 +30,10 @@ type Config struct {
 // RemoteFiles is a read-only view of the files service.
 type RemoteFiles struct {
 	logger *slog.Logger
-	client filespb.FilesClient
+
+	config Config
 	blobs  s3cache.Blob
-	conn   *grpc.ClientConn
+	client filespb.FilesClient
 }
 
 // NewRemoteFiles creates a remote file system.
@@ -38,21 +42,12 @@ func NewRemoteFiles(config Config, blobs s3cache.Blob, logger *slog.Logger) (*Re
 		return nil, ErrInvalidConfig
 	}
 
-	conn, err := grpc.NewClient(config.Address, grpc.WithTransportCredentials(insecure.NewCredentials()))
-	if err != nil {
-		return nil, fmt.Errorf("could not create files gRPC client: %w", err)
-	}
+	return &RemoteFiles{
+		logger: logger,
 
-	files, err := newRemoteFiles(filespb.NewFilesClient(conn), blobs, logger)
-	if err != nil {
-		_ = conn.Close()
-
-		return nil, err
-	}
-
-	files.conn = conn
-
-	return files, nil
+		config: config,
+		blobs:  blobs,
+	}, nil
 }
 
 func newRemoteFiles(client filespb.FilesClient, blobs s3cache.Blob, logger *slog.Logger) (*RemoteFiles, error) {
@@ -62,18 +57,29 @@ func newRemoteFiles(client filespb.FilesClient, blobs s3cache.Blob, logger *slog
 
 	return &RemoteFiles{
 		logger: logger,
-		client: client,
 		blobs:  blobs,
+		client: client,
 	}, nil
 }
 
-// Close closes the gRPC connection.
-func (r *RemoteFiles) Close() error {
-	if r.conn == nil {
-		return nil
+// Run implements run.Runnable.
+func (r *RemoteFiles) Run(step run.Step) (err error) {
+	conn, err := grpc.NewClient(r.config.Address, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		return fmt.Errorf("could not create files gRPC client: %w", err)
 	}
 
-	return r.conn.Close()
+	defer func() {
+		err = errors.Join(err, conn.Close())
+	}()
+
+	r.client = filespb.NewFilesClient(conn)
+
+	step.Notify()
+
+	<-step.Context().Done()
+
+	return nil
 }
 
 // For returns the file system view for one user.
@@ -91,7 +97,7 @@ type RemoteFS struct {
 func (fs *RemoteFS) Stat(ctx context.Context, path string) (Inode, error) {
 	inode, err := fs.files.client.Stat(ctx, &filespb.StatRequest{Uid: fs.uid, Path: path})
 	if err != nil {
-		return Inode{}, err
+		return Inode{}, wrapError(err)
 	}
 
 	return toInode(inode), nil
@@ -106,7 +112,7 @@ func (fs *RemoteFS) List(ctx context.Context, path string, cursor *Cursor) (Page
 
 	response, err := fs.files.client.List(ctx, request)
 	if err != nil {
-		return Page{}, err
+		return Page{}, wrapError(err)
 	}
 
 	page := Page{Inodes: make([]Inode, 0, len(response.GetInodes()))}
@@ -154,6 +160,14 @@ func isDirectory(inode *filespb.Inode) bool {
 	return inode.GetDirectory() != nil
 }
 
+func wrapError(err error) error {
+	if status.Code(err) == codes.NotFound {
+		return fmt.Errorf("%w: %w", ErrNotFound, err)
+	}
+
+	return err
+}
+
 func toInode(inode *filespb.Inode) Inode {
 	out := Inode{
 		ParentID: inode.GetParentId(),
@@ -182,3 +196,6 @@ func toInode(inode *filespb.Inode) Inode {
 
 // Ensure RemoteFS implements FileSystem.
 var _ FileSystem = (*RemoteFS)(nil)
+
+// Ensure RemoteFiles implements run.Runnable.
+var _ run.Runnable = (*RemoteFiles)(nil)
