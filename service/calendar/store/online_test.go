@@ -88,6 +88,12 @@ func newMockOnline(t *testing.T) (*Online, pgxmock.PgxPoolIface) {
 	return &o, pool
 }
 
+func testMetadata(displayName string) CalendarMetadata {
+	return CalendarMetadata{Properties: CalendarProperties{
+		{Space: "DAV:", Local: "displayname"}: `<displayname xmlns="DAV:">` + displayName + `</displayname>`,
+	}}
+}
+
 func testCalendarRows(t *testing.T, path Path, metadata CalendarMetadata) *pgxmock.Rows {
 	t.Helper()
 
@@ -118,7 +124,7 @@ func TestOnlineGetCalendar(t *testing.T) {
 
 	o, pool := newMockOnline(t)
 	path := Path("/user/calendars/test")
-	metadata := CalendarMetadata{Name: "Test", Color: "#ff0000"}
+	metadata := testMetadata("Test")
 
 	pool.ExpectQuery(getCalendarQuery).
 		WithArgs(path.String()).
@@ -239,7 +245,7 @@ func TestOnlinePutCalendar(t *testing.T) {
 	o, pool := newMockOnline(t)
 	calendar := Calendar{
 		Path:     "/user/calendars/test",
-		Metadata: CalendarMetadata{Name: "Test"},
+		Metadata: testMetadata("Test"),
 	}
 	rawMetadata, err := json.Marshal(calendar.Metadata)
 	require.NoError(t, err)
@@ -265,14 +271,14 @@ func TestOnlinePutCalendarUpdate(t *testing.T) {
 	o, pool := newMockOnline(t)
 	calendar := Calendar{
 		Path:     "/user/calendars/test",
-		Metadata: CalendarMetadata{Name: "Updated"},
+		Metadata: testMetadata("Updated"),
 	}
 	rawMetadata, err := json.Marshal(calendar.Metadata)
 	require.NoError(t, err)
 
 	pool.ExpectQuery(getCalendarQuery).
 		WithArgs(calendar.Path.String()).
-		WillReturnRows(testCalendarRows(t, calendar.Path, CalendarMetadata{Name: "Original"}))
+		WillReturnRows(testCalendarRows(t, calendar.Path, testMetadata("Original")))
 	pool.ExpectBegin()
 	pool.ExpectExec(storeCalendarQuery).
 		WithArgs(calendar.Path.String(), rawMetadata).
@@ -291,19 +297,22 @@ func TestOnlinePutCalendarRollback(t *testing.T) {
 	o, pool := newMockOnline(t)
 	calendar := Calendar{
 		Path:     "/user/calendars/test",
-		Metadata: CalendarMetadata{Name: "Test"},
+		Metadata: testMetadata("Test"),
 	}
+
+	rawMetadata, err := json.Marshal(calendar.Metadata)
+	require.NoError(t, err)
 
 	pool.ExpectQuery(getCalendarQuery).
 		WithArgs(calendar.Path.String()).
 		WillReturnRows(pgxmock.NewRows([]string{testColumnPath, testColumnMetadata}))
 	pool.ExpectBegin()
 	pool.ExpectExec(storeCalendarQuery).
-		WithArgs(calendar.Path.String(), []byte(`{"name":"Test"}`)).
+		WithArgs(calendar.Path.String(), rawMetadata).
 		WillReturnError(errOnlineTest)
 	pool.ExpectRollback()
 
-	_, err := o.PutCalendar(t.Context(), calendar)
+	_, err = o.PutCalendar(t.Context(), calendar)
 	require.ErrorIs(t, err, errOnlineTest)
 	require.NoError(t, pool.ExpectationsWereMet())
 }
