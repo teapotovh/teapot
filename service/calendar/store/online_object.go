@@ -16,7 +16,7 @@ import (
 	"github.com/teapotovh/teapot/lib/s3cache"
 )
 
-const MaxRequestsInParallel = 8
+const MaxRequestsInParallel = 32
 
 // ObjectRef is a calendar object reference stored in psql.
 type ObjectRef struct {
