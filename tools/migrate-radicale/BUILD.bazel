@@ -1,0 +1,55 @@
+load("@rules_go//go:def.bzl", "go_binary", "go_library", "go_test")
+
+go_library(
+    name = "migrate-radicale_lib",
+    srcs = [
+        "backfill.go",
+        "db.go",
+        "errors.go",
+        "main.go",
+        "metadata.go",
+        "migrate.go",
+        "plan.go",
+        "radicale.go",
+        "report.go",
+    ],
+    importpath = "github.com/teapotovh/teapot/tools/migrate-radicale",
+    visibility = ["//visibility:private"],
+    deps = [
+        "//lib/httpauth",
+        "//lib/s3cache",
+        "//lib/webdav/caldav",
+        "//service/calendar/backend",
+        "//service/calendar/store",
+        "@com_github_arran4_golang_ical//:golang-ical",
+        "@com_github_jackc_pgx_v5//:pgx",
+        "@com_github_jackc_pgx_v5//pgxpool",
+        "@com_github_spf13_pflag//:pflag",
+    ],
+)
+
+go_binary(
+    name = "migrate-radicale",
+    embed = [":migrate-radicale_lib"],
+    visibility = ["//visibility:public"],
+)
+
+go_test(
+    name = "migrate-radicale_test",
+    srcs = [
+        "backfill_integration_test.go",
+        "backfill_test.go",
+        "metadata_test.go",
+        "plan_test.go",
+    ],
+    embed = [":migrate-radicale_lib"],
+    deps = [
+        "//lib/s3cache",
+        "//lib/webdav/caldav",
+        "//service/calendar/store",
+        "@com_github_fergusstrange_embedded_postgres_v2//:embedded-postgres",
+        "@com_github_fergusstrange_embedded_postgres_v2//eptest",
+        "@com_github_stretchr_testify//assert",
+        "@com_github_stretchr_testify//require",
+    ],
+)
