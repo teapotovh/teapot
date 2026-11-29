@@ -91,7 +91,7 @@ func NewGarbageCollector(
 	config Config,
 	logger *slog.Logger,
 ) (*GarbageCollector, error) {
-	refs, err := store.NewPSQLDB(ctx, config.URL)
+	refs, err := store.NewPSQLDB(ctx, config.URL, 0)
 	if err != nil {
 		return nil, err
 	}

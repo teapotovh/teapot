@@ -5,172 +5,367 @@ import (
 	"context"
 	"crypto/md5" //nolint:gosec
 	"encoding/hex"
+	"errors"
 	"io"
-	"log/slog"
-	"maps"
 	"os"
+	"path"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/teapotovh/teapot/lib/fs"
-	"github.com/teapotovh/teapot/lib/pgnotify"
 	"github.com/teapotovh/teapot/lib/s3cache"
 )
 
-const (
-	memCachePath   = "memory"
-	memCacheMemory = 1 << 20
-)
-
 // NewMem creates an in-memory store.
-func NewMem(logger *slog.Logger) (*Store, error) {
-	return newStore(
-		Config{
-			Cache: CacheConfig{
-				Path:           memCachePath,
-				InodesMemory:   memCacheMemory,
-				ChildrenMemory: memCacheMemory,
-			},
-			RetryDelay: time.Second,
-			MaxRetries: 5,
-		},
-		newMemDB(),
-		newMemBlob(),
-		newMemNotifications(),
-		fs.NewMemoryFS(),
-		logger,
-	)
+func NewMem() (*Store, error) {
+	return NewStore(newMemDB(0), newMemBlob())
 }
 
 type memState struct {
-	revision uint64
-	inodes   map[int64]map[uint64]Inode
+	revisions map[int64]uint64
+	inodes    map[int64]map[uint64]Inode
 }
 
 type memDB struct {
 	mu    sync.Mutex
 	state *memState
+	quota int64
 }
 
-func newMemDB() *memDB {
-	return &memDB{state: &memState{inodes: map[int64]map[uint64]Inode{}}}
+func newMemDB(quota int64) *memDB {
+	return &memDB{
+		state: &memState{
+			revisions: map[int64]uint64{},
+			inodes:    map[int64]map[uint64]Inode{},
+		},
+		quota: quota,
+	}
 }
 
-// Begin implements DB.
-func (d *memDB) Begin(_ context.Context, expected uint64) (Tx, error) {
+// Resolve implements DB.
+func (d *memDB) Resolve(_ context.Context, uid int64, pth string) (Inode, error) {
+	clean, err := fs.CleanPath(pth)
+	if err != nil {
+		return Inode{}, err
+	}
+
 	d.mu.Lock()
 	defer d.mu.Unlock()
 
-	if d.state.revision != expected {
-		return nil, ErrRevisionConflict
-	}
-
-	d.state.revision++
-	state := d.copyLocked()
-
-	return &memTx{db: d, state: state, revision: state.revision}, nil
+	return d.resolveLocked(uid, clean)
 }
 
-// Load implements DB.
-func (d *memDB) Load(_ context.Context, fn func(uint64, []Inode) error) error {
+// List implements DB.
+func (d *memDB) List(_ context.Context, uid int64, parentID uint64, after string, limit int) ([]Inode, error) {
 	d.mu.Lock()
-	state := d.copyLocked()
+
+	inodes := make([]Inode, 0, limit)
+
+	for _, inode := range d.state.inodes[uid] {
+		if inode.Deleted || inode.ParentID != parentID || inode.Name <= after {
+			continue
+		}
+
+		inodes = append(inodes, inode)
+	}
+
 	d.mu.Unlock()
 
-	inodes := make([]Inode, 0)
+	slices.SortFunc(inodes, func(a, b Inode) int {
+		return strings.Compare(a.Name, b.Name)
+	})
 
-	for _, nodes := range state.inodes {
-		for _, inode := range nodes {
-			if !inode.Deleted {
-				inodes = append(inodes, inode)
+	if len(inodes) > limit {
+		inodes = inodes[:limit]
+	}
+
+	return inodes, nil
+}
+
+// Put implements DB.
+func (d *memDB) Put(_ context.Context, uid int64, pth, s3Key string, hash Hash, size int64) error {
+	parentPath, name, err := splitPath(pth)
+	if err != nil {
+		return err
+	}
+
+	clean := path.Join(parentPath, name)
+
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	parent := syntheticRoot(uid)
+	if parentPath != fs.PathSeparator {
+		parent, err = d.resolveLocked(uid, parentPath)
+		if err != nil {
+			return err
+		}
+	}
+
+	if parent.Kind != KindDirectory {
+		return ErrNotDirectory
+	}
+
+	existing, err := d.resolveLocked(uid, clean)
+	switch {
+	case err == nil:
+		if existing.Kind == KindDirectory {
+			return ErrIsDirectory
+		}
+	case errors.Is(err, ErrNotFound):
+		existing = Inode{}
+	default:
+		return err
+	}
+
+	if d.quota > 0 {
+		var usage int64
+
+		for _, inode := range d.state.inodes[uid] {
+			if inode.Deleted || inode.Kind != KindFile || inode.NodeID == existing.NodeID {
+				continue
+			}
+
+			usage += inode.Size
+		}
+
+		if usage+size > d.quota {
+			return ErrQuotaExceeded
+		}
+	}
+
+	revision := d.allocateRevisionLocked(uid)
+
+	nodeID := existing.NodeID
+	if nodeID == 0 {
+		nodeID = revision
+	}
+
+	nodes := d.nodesLocked(uid)
+
+	nodes[nodeID] = Inode{
+		UID:      uid,
+		NodeID:   nodeID,
+		ParentID: parent.NodeID,
+		Name:     name,
+		Kind:     KindFile,
+		Size:     size,
+		ModTime:  time.Now().UTC(),
+		Hash:     hash,
+		S3Key:    s3Key,
+		Revision: revision,
+	}
+
+	return nil
+}
+
+// Mkdir implements DB.
+func (d *memDB) Mkdir(_ context.Context, uid int64, pth string) error {
+	clean, err := fs.CleanPath(pth)
+	if err != nil {
+		return err
+	}
+
+	if clean == fs.PathSeparator {
+		return ErrInvalidPath
+	}
+
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	parent := syntheticRoot(uid)
+
+	names := strings.Split(strings.TrimPrefix(clean, fs.PathSeparator), fs.PathSeparator)
+	parentPath := fs.PathSeparator
+
+	for i, rawName := range names {
+		name, err := NormalizeName(rawName)
+		if err != nil {
+			return err
+		}
+
+		if parent.Kind != KindDirectory {
+			return ErrNotDirectory
+		}
+
+		childPath := path.Join(parentPath, name)
+
+		child, err := d.resolveLocked(uid, childPath)
+		switch {
+		case err == nil:
+			if i == len(names)-1 {
+				return ErrAlreadyExists
+			}
+
+			parent = child
+		case errors.Is(err, ErrNotFound):
+			revision := d.allocateRevisionLocked(uid)
+
+			child = Inode{
+				UID:      uid,
+				NodeID:   revision,
+				ParentID: parent.NodeID,
+				Name:     name,
+				Kind:     KindDirectory,
+				ModTime:  time.Now().UTC(),
+				Revision: revision,
+			}
+
+			d.nodesLocked(uid)[revision] = child
+			parent = child
+		default:
+			return err
+		}
+
+		parentPath = childPath
+	}
+
+	return nil
+}
+
+// Delete implements DB.
+func (d *memDB) Delete(_ context.Context, uid int64, pth string) error {
+	clean, err := fs.CleanPath(pth)
+	if err != nil {
+		return err
+	}
+
+	if _, _, err := splitPath(clean); err != nil {
+		return err
+	}
+
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	inode, err := d.resolveLocked(uid, clean)
+	if err != nil {
+		return err
+	}
+
+	if inode.Kind == KindDirectory {
+		for _, child := range d.state.inodes[uid] {
+			if !child.Deleted && child.ParentID == inode.NodeID {
+				return ErrNotEmpty
 			}
 		}
 	}
 
-	return fn(state.revision, inodes)
+	d.allocateRevisionLocked(uid)
+
+	delete(d.state.inodes[uid], inode.NodeID)
+
+	return nil
+}
+
+// Rename implements DB.
+func (d *memDB) Rename(_ context.Context, uid int64, oldPath, newPath string) error {
+	oldParent, oldName, err := splitPath(oldPath)
+	if err != nil {
+		return err
+	}
+
+	newParentPath, newName, err := splitPath(newPath)
+	if err != nil {
+		return err
+	}
+
+	oldClean := path.Join(oldParent, oldName)
+	newClean := path.Join(newParentPath, newName)
+
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	inode, err := d.resolveLocked(uid, oldClean)
+	if err != nil {
+		return err
+	}
+
+	parent := syntheticRoot(uid)
+	if newParentPath != fs.PathSeparator {
+		parent, err = d.resolveLocked(uid, newParentPath)
+		if err != nil {
+			return err
+		}
+	}
+
+	if parent.Kind != KindDirectory {
+		return ErrNotDirectory
+	}
+
+	if _, err := d.resolveLocked(uid, newClean); err == nil {
+		return ErrAlreadyExists
+	} else if !errors.Is(err, ErrNotFound) {
+		return err
+	}
+
+	if inode.Kind == KindDirectory &&
+		(newClean == oldClean || strings.HasPrefix(newClean, oldClean+fs.PathSeparator)) {
+		return ErrInvalidPath
+	}
+
+	inode.ParentID = parent.NodeID
+	inode.Name = newName
+	inode.ModTime = time.Now().UTC()
+	inode.Revision = d.allocateRevisionLocked(uid)
+	d.state.inodes[uid][inode.NodeID] = inode
+
+	return nil
 }
 
 func (d *memDB) Close() {}
 
-func (d *memDB) copyLocked() *memState {
-	state := &memState{revision: d.state.revision, inodes: map[int64]map[uint64]Inode{}}
-	for uid, nodes := range d.state.inodes {
-		copied := map[uint64]Inode{}
-		maps.Copy(copied, nodes)
+func (d *memDB) resolveLocked(uid int64, clean string) (Inode, error) {
+	nodes := d.state.inodes[uid]
+	root := syntheticRoot(uid)
 
-		state.inodes[uid] = copied
+	if clean == fs.PathSeparator {
+		return root, nil
 	}
 
-	return state
-}
+	current := root
 
-type memTx struct {
-	db        *memDB
-	state     *memState
-	revision  uint64
-	committed bool
-}
+	for name := range strings.SplitSeq(strings.TrimPrefix(clean, fs.PathSeparator), fs.PathSeparator) {
+		var found Inode
 
-// Revision implements Tx.
-func (t *memTx) Revision() uint64 {
-	return t.revision
-}
+		ok := false
 
-// Put implements Tx.
-func (t *memTx) Put(_ context.Context, inode Inode) (uint64, error) {
-	nodes := t.state.inodes[inode.UID]
-	if nodes == nil {
-		nodes = map[uint64]Inode{}
-		t.state.inodes[inode.UID] = nodes
-	}
-
-	if inode.NodeID == 0 {
-		var maxID uint64
-		for id := range nodes {
-			if id > maxID {
-				maxID = id
+		for _, inode := range nodes {
+			if inode.Deleted || inode.ParentID != current.NodeID || inode.Name != name {
+				continue
 			}
+
+			found = inode
+			ok = true
+
+			break
 		}
 
-		inode.NodeID = maxID + 1
+		if !ok {
+			return Inode{}, ErrNotFound
+		}
+
+		current = found
 	}
 
-	inode.Revision = t.revision
-	nodes[inode.NodeID] = inode
-
-	return inode.NodeID, nil
+	return current, nil
 }
 
-// Delete implements Tx.
-func (t *memTx) Delete(_ context.Context, uid int64, nodeID uint64) error {
-	delete(t.state.inodes[uid], nodeID)
+func (d *memDB) allocateRevisionLocked(uid int64) uint64 {
+	d.state.revisions[uid]++
 
-	return nil
+	return d.state.revisions[uid]
 }
 
-// Commit implements Tx.
-func (t *memTx) Commit(context.Context, []byte) error {
-	t.db.mu.Lock()
-	defer t.db.mu.Unlock()
-
-	t.db.state = t.state
-	t.committed = true
-
-	return nil
-}
-
-// Rollback implements Tx.
-func (t *memTx) Rollback(context.Context) error {
-	t.db.mu.Lock()
-	defer t.db.mu.Unlock()
-
-	if t.committed || t.db.state.revision != t.revision {
-		return nil
+func (d *memDB) nodesLocked(uid int64) map[uint64]Inode {
+	nodes := d.state.inodes[uid]
+	if nodes == nil {
+		nodes = map[uint64]Inode{}
+		d.state.inodes[uid] = nodes
 	}
 
-	t.db.state.revision--
-
-	return nil
+	return nodes
 }
 
 type memBlob struct {
@@ -229,41 +424,8 @@ type readSeekCloser struct {
 
 func (r *readSeekCloser) Close() error { return nil }
 
-type memNotifications struct {
-	ch chan []byte
-}
-
-func newMemNotifications() *memNotifications {
-	return &memNotifications{ch: make(chan []byte, 16)}
-}
-
-func (n *memNotifications) Listen(context.Context, string) error { return nil }
-
-func (n *memNotifications) Next(ctx context.Context) (string, []byte, error) {
-	select {
-	case <-ctx.Done():
-		return "", nil, ctx.Err()
-	case payload := <-n.ch:
-		return "files_test", payload, nil
-	}
-}
-
-func (n *memNotifications) Notify(context.Context, pgnotify.Executor, string, []byte) error {
-	return nil
-}
-
-func (n *memNotifications) Close() error {
-	return nil
-}
-
 // Ensure *memDB implements DB.
 var _ DB = (*memDB)(nil)
 
-// Ensure *memTx implements Tx.
-var _ Tx = (*memTx)(nil)
-
 // Ensure *memBlob implements s3cache.Blob.
 var _ s3cache.Blob = (*memBlob)(nil)
-
-// Ensure *memNotifications implements pgnotify.Notifications.
-var _ pgnotify.Notifications = (*memNotifications)(nil)

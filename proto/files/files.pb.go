@@ -296,31 +296,28 @@ func (*Inode_Directory) isInode_Kind() {}
 
 func (*Inode_File) isInode_Kind() {}
 
-type Event struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Types that are valid to be assigned to Event:
-	//
-	//	*Event_Update
-	//	*Event_Delete
-	Event         isEvent_Event `protobuf_oneof:"event"`
+type StatRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Uid           int64                  `protobuf:"varint,1,opt,name=uid,proto3" json:"uid,omitempty"`
+	Path          string                 `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *Event) Reset() {
-	*x = Event{}
+func (x *StatRequest) Reset() {
+	*x = StatRequest{}
 	mi := &file_proto_files_files_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *Event) String() string {
+func (x *StatRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*Event) ProtoMessage() {}
+func (*StatRequest) ProtoMessage() {}
 
-func (x *Event) ProtoReflect() protoreflect.Message {
+func (x *StatRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_proto_files_files_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -332,172 +329,49 @@ func (x *Event) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use Event.ProtoReflect.Descriptor instead.
-func (*Event) Descriptor() ([]byte, []int) {
+// Deprecated: Use StatRequest.ProtoReflect.Descriptor instead.
+func (*StatRequest) Descriptor() ([]byte, []int) {
 	return file_proto_files_files_proto_rawDescGZIP(), []int{4}
 }
 
-func (x *Event) GetEvent() isEvent_Event {
+func (x *StatRequest) GetUid() int64 {
 	if x != nil {
-		return x.Event
-	}
-	return nil
-}
-
-func (x *Event) GetUpdate() *Update {
-	if x != nil {
-		if x, ok := x.Event.(*Event_Update); ok {
-			return x.Update
-		}
-	}
-	return nil
-}
-
-func (x *Event) GetDelete() *Delete {
-	if x != nil {
-		if x, ok := x.Event.(*Event_Delete); ok {
-			return x.Delete
-		}
-	}
-	return nil
-}
-
-type isEvent_Event interface {
-	isEvent_Event()
-}
-
-type Event_Update struct {
-	Update *Update `protobuf:"bytes,1,opt,name=update,proto3,oneof"`
-}
-
-type Event_Delete struct {
-	Delete *Delete `protobuf:"bytes,2,opt,name=delete,proto3,oneof"`
-}
-
-func (*Event_Update) isEvent_Event() {}
-
-func (*Event_Delete) isEvent_Event() {}
-
-type Update struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Inode         *Inode                 `protobuf:"bytes,1,opt,name=inode,proto3" json:"inode,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *Update) Reset() {
-	*x = Update{}
-	mi := &file_proto_files_files_proto_msgTypes[5]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *Update) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*Update) ProtoMessage() {}
-
-func (x *Update) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_files_files_proto_msgTypes[5]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use Update.ProtoReflect.Descriptor instead.
-func (*Update) Descriptor() ([]byte, []int) {
-	return file_proto_files_files_proto_rawDescGZIP(), []int{5}
-}
-
-func (x *Update) GetInode() *Inode {
-	if x != nil {
-		return x.Inode
-	}
-	return nil
-}
-
-type Delete struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Identifier    *InodeIdentifier       `protobuf:"bytes,1,opt,name=identifier,proto3" json:"identifier,omitempty"`
-	Revision      uint64                 `protobuf:"varint,2,opt,name=revision,proto3" json:"revision,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *Delete) Reset() {
-	*x = Delete{}
-	mi := &file_proto_files_files_proto_msgTypes[6]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *Delete) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*Delete) ProtoMessage() {}
-
-func (x *Delete) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_files_files_proto_msgTypes[6]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use Delete.ProtoReflect.Descriptor instead.
-func (*Delete) Descriptor() ([]byte, []int) {
-	return file_proto_files_files_proto_rawDescGZIP(), []int{6}
-}
-
-func (x *Delete) GetIdentifier() *InodeIdentifier {
-	if x != nil {
-		return x.Identifier
-	}
-	return nil
-}
-
-func (x *Delete) GetRevision() uint64 {
-	if x != nil {
-		return x.Revision
+		return x.Uid
 	}
 	return 0
 }
 
-type SnapshotPage struct {
+func (x *StatRequest) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+type ListRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Inodes        []*Inode               `protobuf:"bytes,1,rep,name=inodes,proto3" json:"inodes,omitempty"`
-	Revision      uint64                 `protobuf:"varint,2,opt,name=revision,proto3" json:"revision,omitempty"`
+	Uid           int64                  `protobuf:"varint,1,opt,name=uid,proto3" json:"uid,omitempty"`
+	Path          string                 `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
 	Cursor        string                 `protobuf:"bytes,3,opt,name=cursor,proto3" json:"cursor,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *SnapshotPage) Reset() {
-	*x = SnapshotPage{}
-	mi := &file_proto_files_files_proto_msgTypes[7]
+func (x *ListRequest) Reset() {
+	*x = ListRequest{}
+	mi := &file_proto_files_files_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *SnapshotPage) String() string {
+func (x *ListRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*SnapshotPage) ProtoMessage() {}
+func (*ListRequest) ProtoMessage() {}
 
-func (x *SnapshotPage) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_files_files_proto_msgTypes[7]
+func (x *ListRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_files_files_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -508,54 +382,55 @@ func (x *SnapshotPage) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use SnapshotPage.ProtoReflect.Descriptor instead.
-func (*SnapshotPage) Descriptor() ([]byte, []int) {
-	return file_proto_files_files_proto_rawDescGZIP(), []int{7}
+// Deprecated: Use ListRequest.ProtoReflect.Descriptor instead.
+func (*ListRequest) Descriptor() ([]byte, []int) {
+	return file_proto_files_files_proto_rawDescGZIP(), []int{5}
 }
 
-func (x *SnapshotPage) GetInodes() []*Inode {
+func (x *ListRequest) GetUid() int64 {
 	if x != nil {
-		return x.Inodes
-	}
-	return nil
-}
-
-func (x *SnapshotPage) GetRevision() uint64 {
-	if x != nil {
-		return x.Revision
+		return x.Uid
 	}
 	return 0
 }
 
-func (x *SnapshotPage) GetCursor() string {
+func (x *ListRequest) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *ListRequest) GetCursor() string {
 	if x != nil {
 		return x.Cursor
 	}
 	return ""
 }
 
-type WatchEvent struct {
+type ListPage struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Event         *Event                 `protobuf:"bytes,1,opt,name=event,proto3" json:"event,omitempty"`
+	Inodes        []*Inode               `protobuf:"bytes,1,rep,name=inodes,proto3" json:"inodes,omitempty"`
+	Cursor        string                 `protobuf:"bytes,2,opt,name=cursor,proto3" json:"cursor,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *WatchEvent) Reset() {
-	*x = WatchEvent{}
-	mi := &file_proto_files_files_proto_msgTypes[8]
+func (x *ListPage) Reset() {
+	*x = ListPage{}
+	mi := &file_proto_files_files_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *WatchEvent) String() string {
+func (x *ListPage) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*WatchEvent) ProtoMessage() {}
+func (*ListPage) ProtoMessage() {}
 
-func (x *WatchEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_files_files_proto_msgTypes[8]
+func (x *ListPage) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_files_files_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -566,96 +441,23 @@ func (x *WatchEvent) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use WatchEvent.ProtoReflect.Descriptor instead.
-func (*WatchEvent) Descriptor() ([]byte, []int) {
-	return file_proto_files_files_proto_rawDescGZIP(), []int{8}
+// Deprecated: Use ListPage.ProtoReflect.Descriptor instead.
+func (*ListPage) Descriptor() ([]byte, []int) {
+	return file_proto_files_files_proto_rawDescGZIP(), []int{6}
 }
 
-func (x *WatchEvent) GetEvent() *Event {
+func (x *ListPage) GetInodes() []*Inode {
 	if x != nil {
-		return x.Event
+		return x.Inodes
 	}
 	return nil
 }
 
-type SnapshotRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *SnapshotRequest) Reset() {
-	*x = SnapshotRequest{}
-	mi := &file_proto_files_files_proto_msgTypes[9]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *SnapshotRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*SnapshotRequest) ProtoMessage() {}
-
-func (x *SnapshotRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_files_files_proto_msgTypes[9]
+func (x *ListPage) GetCursor() string {
 	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
+		return x.Cursor
 	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use SnapshotRequest.ProtoReflect.Descriptor instead.
-func (*SnapshotRequest) Descriptor() ([]byte, []int) {
-	return file_proto_files_files_proto_rawDescGZIP(), []int{9}
-}
-
-type WatchRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	AfterRevision uint64                 `protobuf:"varint,1,opt,name=after_revision,json=afterRevision,proto3" json:"after_revision,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *WatchRequest) Reset() {
-	*x = WatchRequest{}
-	mi := &file_proto_files_files_proto_msgTypes[10]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *WatchRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*WatchRequest) ProtoMessage() {}
-
-func (x *WatchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_files_files_proto_msgTypes[10]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use WatchRequest.ProtoReflect.Descriptor instead.
-func (*WatchRequest) Descriptor() ([]byte, []int) {
-	return file_proto_files_files_proto_rawDescGZIP(), []int{10}
-}
-
-func (x *WatchRequest) GetAfterRevision() uint64 {
-	if x != nil {
-		return x.AfterRevision
-	}
-	return 0
+	return ""
 }
 
 var File_proto_files_files_proto protoreflect.FileDescriptor
@@ -682,31 +484,20 @@ const file_proto_files_files_proto_rawDesc = "" +
 	"\x04file\x18\x06 \x01(\v2\x0f.files.FileKindH\x00R\x04file\x12;\n" +
 	"\vmodified_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"modifiedAtB\x06\n" +
-	"\x04kind\"b\n" +
-	"\x05Event\x12'\n" +
-	"\x06update\x18\x01 \x01(\v2\r.files.UpdateH\x00R\x06update\x12'\n" +
-	"\x06delete\x18\x02 \x01(\v2\r.files.DeleteH\x00R\x06deleteB\a\n" +
-	"\x05event\",\n" +
-	"\x06Update\x12\"\n" +
-	"\x05inode\x18\x01 \x01(\v2\f.files.InodeR\x05inode\"\\\n" +
-	"\x06Delete\x126\n" +
-	"\n" +
-	"identifier\x18\x01 \x01(\v2\x16.files.InodeIdentifierR\n" +
-	"identifier\x12\x1a\n" +
-	"\brevision\x18\x02 \x01(\x04R\brevision\"h\n" +
-	"\fSnapshotPage\x12$\n" +
-	"\x06inodes\x18\x01 \x03(\v2\f.files.InodeR\x06inodes\x12\x1a\n" +
-	"\brevision\x18\x02 \x01(\x04R\brevision\x12\x16\n" +
-	"\x06cursor\x18\x03 \x01(\tR\x06cursor\"0\n" +
-	"\n" +
-	"WatchEvent\x12\"\n" +
-	"\x05event\x18\x01 \x01(\v2\f.files.EventR\x05event\"\x11\n" +
-	"\x0fSnapshotRequest\"5\n" +
-	"\fWatchRequest\x12%\n" +
-	"\x0eafter_revision\x18\x01 \x01(\x04R\rafterRevision2y\n" +
-	"\x05Files\x12;\n" +
-	"\bSnapshot\x12\x16.files.SnapshotRequest\x1a\x13.files.SnapshotPage\"\x000\x01\x123\n" +
-	"\x05Watch\x12\x13.files.WatchRequest\x1a\x11.files.WatchEvent\"\x000\x01B/Z-github.com/teapotovh/teapot/proto/files;filesb\x06proto3"
+	"\x04kind\"3\n" +
+	"\vStatRequest\x12\x10\n" +
+	"\x03uid\x18\x01 \x01(\x03R\x03uid\x12\x12\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\"K\n" +
+	"\vListRequest\x12\x10\n" +
+	"\x03uid\x18\x01 \x01(\x03R\x03uid\x12\x12\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\x12\x16\n" +
+	"\x06cursor\x18\x03 \x01(\tR\x06cursor\"H\n" +
+	"\bListPage\x12$\n" +
+	"\x06inodes\x18\x01 \x03(\v2\f.files.InodeR\x06inodes\x12\x16\n" +
+	"\x06cursor\x18\x02 \x01(\tR\x06cursor2b\n" +
+	"\x05Files\x12*\n" +
+	"\x04Stat\x12\x12.files.StatRequest\x1a\f.files.Inode\"\x00\x12-\n" +
+	"\x04List\x12\x12.files.ListRequest\x1a\x0f.files.ListPage\"\x00B/Z-github.com/teapotovh/teapot/proto/files;filesb\x06proto3"
 
 var (
 	file_proto_files_files_proto_rawDescOnce sync.Once
@@ -720,41 +511,32 @@ func file_proto_files_files_proto_rawDescGZIP() []byte {
 	return file_proto_files_files_proto_rawDescData
 }
 
-var file_proto_files_files_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_proto_files_files_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
 var file_proto_files_files_proto_goTypes = []any{
 	(*DirectoryKind)(nil),         // 0: files.DirectoryKind
 	(*FileKind)(nil),              // 1: files.FileKind
 	(*InodeIdentifier)(nil),       // 2: files.InodeIdentifier
 	(*Inode)(nil),                 // 3: files.Inode
-	(*Event)(nil),                 // 4: files.Event
-	(*Update)(nil),                // 5: files.Update
-	(*Delete)(nil),                // 6: files.Delete
-	(*SnapshotPage)(nil),          // 7: files.SnapshotPage
-	(*WatchEvent)(nil),            // 8: files.WatchEvent
-	(*SnapshotRequest)(nil),       // 9: files.SnapshotRequest
-	(*WatchRequest)(nil),          // 10: files.WatchRequest
-	(*timestamppb.Timestamp)(nil), // 11: google.protobuf.Timestamp
+	(*StatRequest)(nil),           // 4: files.StatRequest
+	(*ListRequest)(nil),           // 5: files.ListRequest
+	(*ListPage)(nil),              // 6: files.ListPage
+	(*timestamppb.Timestamp)(nil), // 7: google.protobuf.Timestamp
 }
 var file_proto_files_files_proto_depIdxs = []int32{
-	2,  // 0: files.Inode.identifier:type_name -> files.InodeIdentifier
-	0,  // 1: files.Inode.directory:type_name -> files.DirectoryKind
-	1,  // 2: files.Inode.file:type_name -> files.FileKind
-	11, // 3: files.Inode.modified_at:type_name -> google.protobuf.Timestamp
-	5,  // 4: files.Event.update:type_name -> files.Update
-	6,  // 5: files.Event.delete:type_name -> files.Delete
-	3,  // 6: files.Update.inode:type_name -> files.Inode
-	2,  // 7: files.Delete.identifier:type_name -> files.InodeIdentifier
-	3,  // 8: files.SnapshotPage.inodes:type_name -> files.Inode
-	4,  // 9: files.WatchEvent.event:type_name -> files.Event
-	9,  // 10: files.Files.Snapshot:input_type -> files.SnapshotRequest
-	10, // 11: files.Files.Watch:input_type -> files.WatchRequest
-	7,  // 12: files.Files.Snapshot:output_type -> files.SnapshotPage
-	8,  // 13: files.Files.Watch:output_type -> files.WatchEvent
-	12, // [12:14] is the sub-list for method output_type
-	10, // [10:12] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	2, // 0: files.Inode.identifier:type_name -> files.InodeIdentifier
+	0, // 1: files.Inode.directory:type_name -> files.DirectoryKind
+	1, // 2: files.Inode.file:type_name -> files.FileKind
+	7, // 3: files.Inode.modified_at:type_name -> google.protobuf.Timestamp
+	3, // 4: files.ListPage.inodes:type_name -> files.Inode
+	4, // 5: files.Files.Stat:input_type -> files.StatRequest
+	5, // 6: files.Files.List:input_type -> files.ListRequest
+	3, // 7: files.Files.Stat:output_type -> files.Inode
+	6, // 8: files.Files.List:output_type -> files.ListPage
+	7, // [7:9] is the sub-list for method output_type
+	5, // [5:7] is the sub-list for method input_type
+	5, // [5:5] is the sub-list for extension type_name
+	5, // [5:5] is the sub-list for extension extendee
+	0, // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_proto_files_files_proto_init() }
@@ -766,17 +548,13 @@ func file_proto_files_files_proto_init() {
 		(*Inode_Directory)(nil),
 		(*Inode_File)(nil),
 	}
-	file_proto_files_files_proto_msgTypes[4].OneofWrappers = []any{
-		(*Event_Update)(nil),
-		(*Event_Delete)(nil),
-	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_proto_files_files_proto_rawDesc), len(file_proto_files_files_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   11,
+			NumMessages:   7,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
@@ -801,8 +579,8 @@ const _ = grpc.SupportPackageIsVersion6
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://godoc.org/google.golang.org/grpc#ClientConn.NewStream.
 type FilesClient interface {
-	Snapshot(ctx context.Context, in *SnapshotRequest, opts ...grpc.CallOption) (Files_SnapshotClient, error)
-	Watch(ctx context.Context, in *WatchRequest, opts ...grpc.CallOption) (Files_WatchClient, error)
+	Stat(ctx context.Context, in *StatRequest, opts ...grpc.CallOption) (*Inode, error)
+	List(ctx context.Context, in *ListRequest, opts ...grpc.CallOption) (*ListPage, error)
 }
 
 type filesClient struct {
@@ -813,148 +591,94 @@ func NewFilesClient(cc grpc.ClientConnInterface) FilesClient {
 	return &filesClient{cc}
 }
 
-func (c *filesClient) Snapshot(ctx context.Context, in *SnapshotRequest, opts ...grpc.CallOption) (Files_SnapshotClient, error) {
-	stream, err := c.cc.NewStream(ctx, &_Files_serviceDesc.Streams[0], "/files.Files/Snapshot", opts...)
+func (c *filesClient) Stat(ctx context.Context, in *StatRequest, opts ...grpc.CallOption) (*Inode, error) {
+	out := new(Inode)
+	err := c.cc.Invoke(ctx, "/files.Files/Stat", in, out, opts...)
 	if err != nil {
 		return nil, err
 	}
-	x := &filesSnapshotClient{stream}
-	if err := x.ClientStream.SendMsg(in); err != nil {
-		return nil, err
-	}
-	if err := x.ClientStream.CloseSend(); err != nil {
-		return nil, err
-	}
-	return x, nil
+	return out, nil
 }
 
-type Files_SnapshotClient interface {
-	Recv() (*SnapshotPage, error)
-	grpc.ClientStream
-}
-
-type filesSnapshotClient struct {
-	grpc.ClientStream
-}
-
-func (x *filesSnapshotClient) Recv() (*SnapshotPage, error) {
-	m := new(SnapshotPage)
-	if err := x.ClientStream.RecvMsg(m); err != nil {
-		return nil, err
-	}
-	return m, nil
-}
-
-func (c *filesClient) Watch(ctx context.Context, in *WatchRequest, opts ...grpc.CallOption) (Files_WatchClient, error) {
-	stream, err := c.cc.NewStream(ctx, &_Files_serviceDesc.Streams[1], "/files.Files/Watch", opts...)
+func (c *filesClient) List(ctx context.Context, in *ListRequest, opts ...grpc.CallOption) (*ListPage, error) {
+	out := new(ListPage)
+	err := c.cc.Invoke(ctx, "/files.Files/List", in, out, opts...)
 	if err != nil {
 		return nil, err
 	}
-	x := &filesWatchClient{stream}
-	if err := x.ClientStream.SendMsg(in); err != nil {
-		return nil, err
-	}
-	if err := x.ClientStream.CloseSend(); err != nil {
-		return nil, err
-	}
-	return x, nil
-}
-
-type Files_WatchClient interface {
-	Recv() (*WatchEvent, error)
-	grpc.ClientStream
-}
-
-type filesWatchClient struct {
-	grpc.ClientStream
-}
-
-func (x *filesWatchClient) Recv() (*WatchEvent, error) {
-	m := new(WatchEvent)
-	if err := x.ClientStream.RecvMsg(m); err != nil {
-		return nil, err
-	}
-	return m, nil
+	return out, nil
 }
 
 // FilesServer is the server API for Files service.
 type FilesServer interface {
-	Snapshot(*SnapshotRequest, Files_SnapshotServer) error
-	Watch(*WatchRequest, Files_WatchServer) error
+	Stat(context.Context, *StatRequest) (*Inode, error)
+	List(context.Context, *ListRequest) (*ListPage, error)
 }
 
 // UnimplementedFilesServer can be embedded to have forward compatible implementations.
 type UnimplementedFilesServer struct {
 }
 
-func (*UnimplementedFilesServer) Snapshot(*SnapshotRequest, Files_SnapshotServer) error {
-	return status.Errorf(codes.Unimplemented, "method Snapshot not implemented")
+func (*UnimplementedFilesServer) Stat(context.Context, *StatRequest) (*Inode, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method Stat not implemented")
 }
-func (*UnimplementedFilesServer) Watch(*WatchRequest, Files_WatchServer) error {
-	return status.Errorf(codes.Unimplemented, "method Watch not implemented")
+func (*UnimplementedFilesServer) List(context.Context, *ListRequest) (*ListPage, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method List not implemented")
 }
 
 func RegisterFilesServer(s *grpc.Server, srv FilesServer) {
 	s.RegisterService(&_Files_serviceDesc, srv)
 }
 
-func _Files_Snapshot_Handler(srv interface{}, stream grpc.ServerStream) error {
-	m := new(SnapshotRequest)
-	if err := stream.RecvMsg(m); err != nil {
-		return err
+func _Files_Stat_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(StatRequest)
+	if err := dec(in); err != nil {
+		return nil, err
 	}
-	return srv.(FilesServer).Snapshot(m, &filesSnapshotServer{stream})
-}
-
-type Files_SnapshotServer interface {
-	Send(*SnapshotPage) error
-	grpc.ServerStream
-}
-
-type filesSnapshotServer struct {
-	grpc.ServerStream
-}
-
-func (x *filesSnapshotServer) Send(m *SnapshotPage) error {
-	return x.ServerStream.SendMsg(m)
-}
-
-func _Files_Watch_Handler(srv interface{}, stream grpc.ServerStream) error {
-	m := new(WatchRequest)
-	if err := stream.RecvMsg(m); err != nil {
-		return err
+	if interceptor == nil {
+		return srv.(FilesServer).Stat(ctx, in)
 	}
-	return srv.(FilesServer).Watch(m, &filesWatchServer{stream})
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: "/files.Files/Stat",
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(FilesServer).Stat(ctx, req.(*StatRequest))
+	}
+	return interceptor(ctx, in, info, handler)
 }
 
-type Files_WatchServer interface {
-	Send(*WatchEvent) error
-	grpc.ServerStream
-}
-
-type filesWatchServer struct {
-	grpc.ServerStream
-}
-
-func (x *filesWatchServer) Send(m *WatchEvent) error {
-	return x.ServerStream.SendMsg(m)
+func _Files_List_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(FilesServer).List(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: "/files.Files/List",
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(FilesServer).List(ctx, req.(*ListRequest))
+	}
+	return interceptor(ctx, in, info, handler)
 }
 
 var _Files_serviceDesc = grpc.ServiceDesc{
 	ServiceName: "files.Files",
 	HandlerType: (*FilesServer)(nil),
-	Methods:     []grpc.MethodDesc{},
-	Streams: []grpc.StreamDesc{
+	Methods: []grpc.MethodDesc{
 		{
-			StreamName:    "Snapshot",
-			Handler:       _Files_Snapshot_Handler,
-			ServerStreams: true,
+			MethodName: "Stat",
+			Handler:    _Files_Stat_Handler,
 		},
 		{
-			StreamName:    "Watch",
-			Handler:       _Files_Watch_Handler,
-			ServerStreams: true,
+			MethodName: "List",
+			Handler:    _Files_List_Handler,
 		},
 	},
+	Streams:  []grpc.StreamDesc{},
 	Metadata: "proto/files/files.proto",
 }

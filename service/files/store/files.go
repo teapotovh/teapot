@@ -32,8 +32,6 @@ type FileSystem interface {
 	List(ctx context.Context, path string, cursor *Cursor) (Page, error)
 	// Open opens the file at path.
 	Open(ctx context.Context, path string) (File, error)
-	// Revision returns the current revision of the view.
-	Revision() uint64
 }
 
 // MutableFileSystem is a file interface that also allows writes.

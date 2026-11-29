@@ -109,7 +109,7 @@ func newTestStore(t *testing.T) (*store.Store, context.Context) {
 
 	logger := slog.New(slog.DiscardHandler)
 
-	storage, err := store.NewMem(logger)
+	storage, err := store.NewMem()
 	if err != nil {
 		t.Fatalf("NewMem: %v", err)
 	}

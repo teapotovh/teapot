@@ -7,11 +7,11 @@ import "google/protobuf/timestamp.proto";
 
 // Files carries the inode metadata of the files service.
 service Files {
-  // Snapshot sends the full tree as inodes, one page at a time.
-  rpc Snapshot (SnapshotRequest) returns (stream SnapshotPage) {}
+  // Stat returns the inode at a path.
+  rpc Stat (StatRequest) returns (Inode) {}
 
-  // Watch sends the events after the requested revision.
-  rpc Watch (WatchRequest) returns (stream WatchEvent) {}
+  // List returns one page of the children of a directory.
+  rpc List (ListRequest) returns (ListPage) {}
 }
 
 // DirectoryKind marks an inode as a directory.
@@ -65,60 +65,32 @@ message Inode {
   google.protobuf.Timestamp modified_at = 7;
 }
 
-// Event is a change to an inode.
-message Event {
-  // Event is the change to apply.
-  oneof event {
-    // Update carries the new state of an inode.
-    Update update = 1;
+// StatRequest asks for the inode at a path.
+message StatRequest {
+  // Uid is the user id of the tree owner.
+  int64 uid = 1;
 
-    // Delete marks an inode as removed.
-    Delete delete = 2;
-  }
+  // Path is the absolute path of the inode.
+  string path = 2;
 }
 
-// Update carries the new state of an inode.
-message Update {
-  // Inode is the new state.
-  Inode inode = 1;
-}
+// ListRequest asks for one page of the children of a directory.
+message ListRequest {
+  // Uid is the user id of the tree owner.
+  int64 uid = 1;
 
-// Delete marks an inode as removed. It carries no inode.
-message Delete {
-  // Identifier is the uid of the tree owner and the node id of the
-  // removed inode.
-  InodeIdentifier identifier = 1;
+  // Path is the absolute path of the directory.
+  string path = 2;
 
-  // Revision is the revision of the removal.
-  uint64 revision = 2;
-}
-
-// SnapshotPage is one page of a snapshot.
-message SnapshotPage {
-  // Inodes are the inodes in this page.
-  repeated Inode inodes = 1;
-
-  // Revision is the global revision at the start of the snapshot.
-  // It is valid only after the stream ends.
-  uint64 revision = 2;
-
-  // Cursor is an opaque token that marks the last delivered page.
-  //
-  // Clients must not depend on its contents.
+  // Cursor is the cursor of the page to return. An empty cursor asks for the first page.
   string cursor = 3;
 }
 
-// WatchEvent is an event sent on the watch stream.
-message WatchEvent {
-  // Event is the change to apply.
-  Event event = 1;
-}
+// ListPage is one page of the children of a directory.
+message ListPage {
+  // Inodes are the children in this page.
+  repeated Inode inodes = 1;
 
-// SnapshotRequest asks for a page of the snapshot.
-message SnapshotRequest {}
-
-// WatchRequest asks for the events after a revision.
-message WatchRequest {
-  // AfterRevision is the revision to start from. The stream sends later events.
-  uint64 after_revision = 1;
+  // Cursor is the cursor of the next page. An empty cursor means the last page.
+  string cursor = 2;
 }
