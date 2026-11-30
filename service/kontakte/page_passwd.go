@@ -61,7 +61,7 @@ func (k *Kontakte) Passwd(w http.ResponseWriter, r *http.Request) (ui.Component,
 			return dialogError{err: fmt.Errorf("invalid passwd request: %w", ErrMismatchedPasswords)}, nil
 		}
 
-		if auth.Username != username && !auth.Admin {
+		if !canEditUser(auth, username) {
 			w.WriteHeader(http.StatusUnauthorized)
 
 			return dialogError{

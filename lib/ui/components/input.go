@@ -71,7 +71,12 @@ func FileInput(ctx ui.Context, id, label string, opts ...g.Node) g.Node {
 }
 
 func ValueInput(ctx ui.Context, id, typ, label, value string, enabled bool, opts ...g.Node) g.Node {
-	inputOpts := []g.Node{h.Type(typ), h.ID(id), h.Name(id), h.Value(value)}
+	return ValueInputNamed(ctx, id, id, typ, label, value, enabled, opts...)
+}
+
+// ValueInputNamed returns an input with a custom form name.
+func ValueInputNamed(ctx ui.Context, id, name, typ, label, value string, enabled bool, opts ...g.Node) g.Node {
+	inputOpts := []g.Node{h.Type(typ), h.ID(id), h.Name(name), h.Value(value)}
 	if !enabled {
 		inputOpts = append(inputOpts, h.Disabled())
 	}

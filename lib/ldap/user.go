@@ -9,23 +9,25 @@ import (
 
 	"github.com/go-ldap/ldap/v3"
 	"go.opentelemetry.io/otel/attribute"
+	"golang.org/x/crypto/ssh"
 
 	"github.com/teapotovh/teapot/lib/observability"
 )
 
 // User is an abstracted view over a user entry in LDAP.
 type User struct {
-	DN        string
-	Username  string
-	Firstname string
-	Lastname  string
-	Mail      string
-	Home      string
-	Groups    []string
-	Accesses  []string
-	UID       int
-	GID       int
-	Admin     bool
+	DN            string
+	Username      string
+	Firstname     string
+	Lastname      string
+	Mail          string
+	Home          string
+	SSHPublicKeys []ssh.PublicKey
+	Groups        []string
+	Accesses      []string
+	UID           int
+	GID           int
+	Admin         bool
 }
 
 func filterDN(dns []string, suffix string) (result []string) {
@@ -60,20 +62,34 @@ func (c *Client) mapUser(entry *ldap.Entry) (*User, error) {
 
 	home := entry.GetAttributeValue("homedirectory")
 
+	sshPublicKeys := []ssh.PublicKey{}
+
+	for _, raw := range entry.GetEqualFoldAttributeValues("sshPublicKey") {
+		key, _, _, _, err := ssh.ParseAuthorizedKey([]byte(raw))
+		if err != nil {
+			c.logger.Warn("error while parsing SSH public key", "username", username, "err", err)
+
+			continue
+		}
+
+		sshPublicKeys = append(sshPublicKeys, key)
+	}
+
 	memberof := entry.GetAttributeValues("memberof")
 	admin := slices.Contains(memberof, c.adminGroupDN)
 	groups := filterDN(memberof, c.groupsDN)
 	accesses := filterDN(memberof, c.accessesDN)
 
 	return &User{
-		DN:        dn,
-		Username:  username,
-		Firstname: firstname,
-		Lastname:  lastname,
-		Mail:      mail,
-		UID:       uid,
-		GID:       gid,
-		Home:      home,
+		DN:            dn,
+		Username:      username,
+		Firstname:     firstname,
+		Lastname:      lastname,
+		Mail:          mail,
+		UID:           uid,
+		GID:           gid,
+		Home:          home,
+		SSHPublicKeys: sshPublicKeys,
 
 		Groups:   groups,
 		Accesses: accesses,
@@ -143,4 +159,50 @@ func (c *Client) User(ctx context.Context, username string) (user *User, err err
 	}
 
 	return c.mapUser(entry)
+}
+
+// UpdateUser replaces the editable attributes of a user in LDAP.
+func (c *Client) UpdateUser(ctx context.Context, user *User) (err error) {
+	ctx, span := observability.TracerFromContext(ctx).Start(ctx, "Client.UpdateUser")
+	defer func() { observability.SpanEnd(span, err) }()
+
+	span.SetAttributes(attribute.String("username", user.Username))
+
+	defer func() {
+		if err != nil {
+			c.errored = true
+		}
+	}()
+
+	entry, err := c.findUser(ctx, user.Username)
+	if err != nil {
+		return fmt.Errorf("error while looking up user: %w", err)
+	}
+
+	modifyRequest := ldap.NewModifyRequest(entry.DN, nil)
+	modifyRequest.Replace("givenname", []string{user.Firstname})
+	modifyRequest.Replace("sn", []string{user.Lastname})
+	modifyRequest.Replace("mail", []string{user.Mail})
+	modifyRequest.Replace("homedirectory", []string{user.Home})
+	modifyRequest.Replace("uidnumber", []string{strconv.Itoa(user.UID)})
+	modifyRequest.Replace("gidnumber", []string{strconv.Itoa(user.GID)})
+
+	if len(user.SSHPublicKeys) == 0 {
+		if len(entry.GetEqualFoldAttributeValues("sshPublicKey")) > 0 {
+			modifyRequest.Delete("sshPublicKey", nil)
+		}
+	} else {
+		keys := make([]string, 0, len(user.SSHPublicKeys))
+		for _, key := range user.SSHPublicKeys {
+			keys = append(keys, strings.TrimSpace(string(ssh.MarshalAuthorizedKey(key))))
+		}
+
+		modifyRequest.Replace("sshPublicKey", keys)
+	}
+
+	if err := modify(ctx, c.metrics, c.conn, modifyRequest); err != nil {
+		return fmt.Errorf("error while modifying user: %w", err)
+	}
+
+	return nil
 }

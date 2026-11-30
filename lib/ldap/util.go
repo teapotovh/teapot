@@ -60,6 +60,30 @@ func search(
 	return res, err
 }
 
+func modify(
+	ctx context.Context,
+	metrics *metrics,
+	conn *ldap.Conn,
+	modifyRequest *ldap.ModifyRequest,
+) (err error) {
+	_, span := observability.TracerFromContext(ctx).Start(ctx, "ldap.modify")
+	defer func() { observability.SpanEnd(span, err) }()
+
+	start := time.Now()
+
+	modifyRequest.Controls = append(modifyRequest.Controls, TraceControlsFromContext(ctx)...)
+	err = conn.Modify(modifyRequest)
+
+	status := metricsStatusSuccess
+	if err != nil {
+		status = metricsStatusError
+	}
+
+	metrics.observeOperation(metricsOperationModify, status, time.Since(start))
+
+	return err
+}
+
 func passwd(
 	metrics *metrics,
 	conn *ldap.Conn,

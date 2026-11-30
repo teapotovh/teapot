@@ -1,4 +1,4 @@
-load("@rules_go//go:def.bzl", "go_library")
+load("@rules_go//go:def.bzl", "go_library", "go_test")
 
 go_library(
     name = "ldap",
@@ -30,6 +30,19 @@ go_library(
         "@io_opentelemetry_go_otel//attribute",
         "@io_opentelemetry_go_otel//propagation",
         "@io_opentelemetry_go_otel_trace//:trace",
+        "@org_golang_x_crypto//ssh",
         "@org_golang_x_sync//errgroup",
+    ],
+)
+
+go_test(
+    name = "ldap_test",
+    srcs = ["user_test.go"],
+    embed = [":ldap"],
+    deps = [
+        "@com_github_go_ldap_ldap_v3//:ldap",
+        "@com_github_stretchr_testify//assert",
+        "@com_github_stretchr_testify//require",
+        "@org_golang_x_crypto//ssh",
     ],
 )

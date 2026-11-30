@@ -1,4 +1,4 @@
-load("@rules_go//go:def.bzl", "go_library")
+load("@rules_go//go:def.bzl", "go_library", "go_test")
 
 go_library(
     name = "kontakte",
@@ -33,5 +33,13 @@ go_library(
         "@dev_maragu_gomponents//:gomponents",
         "@dev_maragu_gomponents//html",
         "@dev_maragu_gomponents_htmx//:gomponents-htmx",
+        "@org_golang_x_crypto//ssh",
     ],
+)
+
+go_test(
+    name = "kontakte_test",
+    srcs = ["page_user_test.go"],
+    embed = [":kontakte"],
+    deps = ["@org_golang_x_crypto//ssh"],
 )
