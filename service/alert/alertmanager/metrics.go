@@ -10,6 +10,9 @@ type metrics struct {
 }
 
 const (
+	metricsNamespace = "alert"
+	metricsSubsystem = "alertmanager"
+
 	metricsStatusSuccess = "success"
 	metricsStatusFailed  = "failed"
 )
@@ -17,16 +20,20 @@ const (
 func (am *AlertManager) initMetrics() {
 	am.metrics.total = prometheus.NewCounterVec(
 		prometheus.CounterOpts{
-			Name: "alert_alertmanager_webhook_total",
-			Help: "Total number of AlertManager webhook invocations",
+			Namespace: metricsNamespace,
+			Subsystem: metricsSubsystem,
+			Name:      "webhook_total",
+			Help:      "Total number of AlertManager webhook invocations",
 		},
 		[]string{"status"},
 	)
 
 	am.metrics.alerts = prometheus.NewCounterVec(
 		prometheus.CounterOpts{
-			Name: "alert_alertmanager_webhook_alerts",
-			Help: "Number of alerts received from AlertManager grouped by status",
+			Namespace: metricsNamespace,
+			Subsystem: metricsSubsystem,
+			Name:      "webhook_alerts",
+			Help:      "Number of alerts received from AlertManager grouped by status",
 		},
 		[]string{"status"},
 	)

@@ -6,6 +6,8 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 )
 
+const metricsNamespace = "ldapsrv"
+
 type metrics struct {
 	active   prometheus.Gauge
 	total    prometheus.Counter
@@ -15,24 +17,27 @@ type metrics struct {
 func (s *LDAPSrv[T]) initMetrics() {
 	s.metrics.active = prometheus.NewGauge(
 		prometheus.GaugeOpts{
-			Name: "ldapsrv_connections_active",
-			Help: "Current number of active LDAP connections",
+			Namespace: metricsNamespace,
+			Name:      "connections_active",
+			Help:      "Current number of active LDAP connections",
 		},
 	)
 
 	s.metrics.total = prometheus.NewCounter(
 		prometheus.CounterOpts{
-			Name: "ldapsrv_connections_total",
-			Help: "Total number of LDAP connection attempts",
+			Namespace: metricsNamespace,
+			Name:      "connections_total",
+			Help:      "Total number of LDAP connection attempts",
 		},
 	)
 
 	// Operation metrics
 	s.metrics.duration = prometheus.NewHistogramVec(
 		prometheus.HistogramOpts{
-			Name:    "ldapsrv_operation_duration_seconds",
-			Help:    "LDAP operation latency",
-			Buckets: prometheus.DefBuckets,
+			Namespace: metricsNamespace,
+			Name:      "operation_duration_seconds",
+			Help:      "LDAP operation latency",
+			Buckets:   prometheus.DefBuckets,
 		},
 		[]string{"operation", "status"},
 	)

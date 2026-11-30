@@ -6,6 +6,8 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 )
 
+const metricsNamespace = "log"
+
 type metrics struct {
 	total    *prometheus.CounterVec
 	duration *prometheus.HistogramVec
@@ -15,25 +17,28 @@ type metrics struct {
 func (l *Log) initMetrics() {
 	l.metrics.total = prometheus.NewCounterVec(
 		prometheus.CounterOpts{
-			Name: "log_lines_total",
-			Help: "Total number of log lines stored",
+			Namespace: metricsNamespace,
+			Name:      "lines_total",
+			Help:      "Total number of log lines stored",
 		},
 		[]string{"source", "level"},
 	)
 
 	l.metrics.duration = prometheus.NewHistogramVec(
 		prometheus.HistogramOpts{
-			Name:    "log_line_flush_duration",
-			Help:    "Duration of how long a log line stays in the queue until it's flushed to disk",
-			Buckets: prometheus.DefBuckets,
+			Namespace: metricsNamespace,
+			Name:      "line_flush_duration",
+			Help:      "Duration of how long a log line stays in the queue until it's flushed to disk",
+			Buckets:   prometheus.DefBuckets,
 		},
 		[]string{"source", "level"},
 	)
 
 	l.metrics.size = prometheus.NewGaugeVec(
 		prometheus.GaugeOpts{
-			Name: "log_file_size_total",
-			Help: "Number of bytes in the current log file",
+			Namespace: metricsNamespace,
+			Name:      "file_size_total",
+			Help:      "Number of bytes in the current log file",
 		},
 		[]string{"source"},
 	)

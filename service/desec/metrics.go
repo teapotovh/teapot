@@ -7,6 +7,12 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 )
 
+const (
+	metricsNamespace = "desec"
+
+	metricsSubsystemProvider = "provider"
+)
+
 type metrics struct {
 	total    *prometheus.CounterVec
 	duration *prometheus.HistogramVec
@@ -18,34 +24,40 @@ type metrics struct {
 func (d *Desec) initMetrics() {
 	d.metrics.total = prometheus.NewCounterVec(
 		prometheus.CounterOpts{
-			Name: "desec_calls_total",
-			Help: "Total number of deSEC API calls",
+			Namespace: metricsNamespace,
+			Name:      "calls_total",
+			Help:      "Total number of deSEC API calls",
 		},
 		[]string{"operation", "error"},
 	)
 
 	d.metrics.duration = prometheus.NewHistogramVec(
 		prometheus.HistogramOpts{
-			Name:    "desec_calls_duration",
-			Help:    "deSEC API calls latency",
-			Buckets: prometheus.DefBuckets,
+			Namespace: metricsNamespace,
+			Name:      "calls_duration",
+			Help:      "deSEC API calls latency",
+			Buckets:   prometheus.DefBuckets,
 		},
 		[]string{"operation", "error"},
 	)
 
 	d.metrics.providerTotal = prometheus.NewCounterVec(
 		prometheus.CounterOpts{
-			Name: "desec_provider_calls_total",
-			Help: "Total number external-dns provider calls",
+			Namespace: metricsNamespace,
+			Subsystem: metricsSubsystemProvider,
+			Name:      "calls_total",
+			Help:      "Total number external-dns provider calls",
 		},
 		[]string{"path", "code"},
 	)
 
 	d.metrics.providerDuration = prometheus.NewHistogramVec(
 		prometheus.HistogramOpts{
-			Name:    "desec_provider_calls_duration",
-			Help:    "external-dns API call latency",
-			Buckets: prometheus.DefBuckets,
+			Namespace: metricsNamespace,
+			Subsystem: metricsSubsystemProvider,
+			Name:      "calls_duration",
+			Help:      "external-dns API call latency",
+			Buckets:   prometheus.DefBuckets,
 		},
 		[]string{"path", "code"},
 	)
