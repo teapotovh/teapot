@@ -141,43 +141,48 @@ func (h *HTTPSrv) initMetrics() {
 	// Request metrics
 	h.metrics.total = prometheus.NewCounterVec(
 		prometheus.CounterOpts{
-			Name: "httpsrv_requests_total",
-			Help: "Total number of HTTP requests",
+			Namespace: metricsNamespace,
+			Name:      "requests_total",
+			Help:      "Total number of HTTP requests",
 		},
 		[]string{"method", "status"},
 	)
 
 	h.metrics.duration = prometheus.NewHistogramVec(
 		prometheus.HistogramOpts{
-			Name:    "httpsrv_request_duration_seconds",
-			Help:    "HTTP request latency in seconds",
-			Buckets: prometheus.DefBuckets,
+			Namespace: metricsNamespace,
+			Name:      "request_duration_seconds",
+			Help:      "HTTP request latency in seconds",
+			Buckets:   prometheus.DefBuckets,
 		},
 		[]string{"method"},
 	)
 
 	h.metrics.requestSize = prometheus.NewHistogramVec(
 		prometheus.HistogramOpts{
-			Name:    "httpsrv_request_size_bytes",
-			Help:    "HTTP request size in bytes",
-			Buckets: httpSizeBucket,
+			Namespace: metricsNamespace,
+			Name:      "request_size_bytes",
+			Help:      "HTTP request size in bytes",
+			Buckets:   httpSizeBucket,
 		},
 		[]string{"method"},
 	)
 
 	h.metrics.responseSize = prometheus.NewHistogramVec(
 		prometheus.HistogramOpts{
-			Name:    "httpsrv_response_size_bytes",
-			Help:    "HTTP response size in bytes",
-			Buckets: httpSizeBucket,
+			Namespace: metricsNamespace,
+			Name:      "response_size_bytes",
+			Help:      "HTTP response size in bytes",
+			Buckets:   httpSizeBucket,
 		},
 		[]string{"method"},
 	)
 
 	h.metrics.active = prometheus.NewGauge(
 		prometheus.GaugeOpts{
-			Name: "httpsrv_requests_active",
-			Help: "Current number of HTTP requests being served",
+			Namespace: metricsNamespace,
+			Name:      "requests_active",
+			Help:      "Current number of HTTP requests being served",
 		},
 	)
 }

@@ -12,7 +12,7 @@ type metrics struct {
 	duration *prometheus.HistogramVec
 }
 
-const namespace = "httpauth"
+const metricsNamespace = "httpauth"
 
 const (
 	metricsMethodBasic = "basic"
@@ -26,7 +26,7 @@ const (
 func (m *metrics) init() {
 	m.duration = prometheus.NewHistogramVec(
 		prometheus.HistogramOpts{
-			Namespace: namespace,
+			Namespace: metricsNamespace,
 			Name:      "authentication_duration_seconds",
 			Help:      "Authentication attempt latency in seconds",
 			Buckets:   prometheus.DefBuckets,

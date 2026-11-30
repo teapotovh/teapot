@@ -13,9 +13,9 @@ type metrics struct {
 	duration *prometheus.HistogramVec
 }
 
-const namespace = "ldap"
-
 const (
+	metricsNamespace = "ldap"
+
 	metricsStatusSuccess   = "success"
 	metricsStatusError     = "error"
 	metricsOperationBind   = "bind"
@@ -26,7 +26,7 @@ const (
 func (f *Factory) initMetrics() {
 	f.metrics.dial = prometheus.NewHistogram(
 		prometheus.HistogramOpts{
-			Namespace: namespace,
+			Namespace: metricsNamespace,
 			Name:      "connection_dial_seconds",
 			Help:      "LDAP connection dialing seconds",
 			Buckets:   prometheus.DefBuckets,
@@ -35,7 +35,7 @@ func (f *Factory) initMetrics() {
 
 	f.metrics.active = prometheus.NewGauge(
 		prometheus.GaugeOpts{
-			Namespace: namespace,
+			Namespace: metricsNamespace,
 			Name:      "connections_active",
 			Help:      "Current number of active LDAP connections",
 		},
@@ -43,7 +43,7 @@ func (f *Factory) initMetrics() {
 
 	f.metrics.total = prometheus.NewCounterVec(
 		prometheus.CounterOpts{
-			Namespace: namespace,
+			Namespace: metricsNamespace,
 			Name:      "connections_total",
 			Help:      "Total number of LDAP connection attempts",
 		},
@@ -53,7 +53,7 @@ func (f *Factory) initMetrics() {
 	// Operation metrics
 	f.metrics.duration = prometheus.NewHistogramVec(
 		prometheus.HistogramOpts{
-			Namespace: namespace,
+			Namespace: metricsNamespace,
 			Name:      "operation_duration_seconds",
 			Help:      "LDAP operation latency",
 			Buckets:   prometheus.DefBuckets,

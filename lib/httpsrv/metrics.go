@@ -12,6 +12,8 @@ import (
 // We should add a "path" label to each metric, but it should not be the
 // actual request path, but rather the path that the handler was registered for.
 
+const metricsNamespace = "httpsrv"
+
 type metrics struct {
 	total        *prometheus.CounterVec
 	duration     *prometheus.HistogramVec

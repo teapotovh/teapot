@@ -4,6 +4,11 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 )
 
+const (
+	metricsNamespace = "alert"
+	metricsSubsystem = "github"
+)
+
 type metrics struct {
 	total    *prometheus.CounterVec
 	duration *prometheus.HistogramVec
@@ -12,17 +17,21 @@ type metrics struct {
 func (a *Alert) initMetrics() {
 	a.metrics.total = prometheus.NewCounterVec(
 		prometheus.CounterOpts{
-			Name: "alert_github_calls_total",
-			Help: "Total number of GitHub API calls",
+			Namespace: metricsNamespace,
+			Subsystem: metricsSubsystem,
+			Name:      "calls_total",
+			Help:      "Total number of GitHub API calls",
 		},
 		[]string{"code"},
 	)
 
 	a.metrics.duration = prometheus.NewHistogramVec(
 		prometheus.HistogramOpts{
-			Name:    "alert_github_calls_duration",
-			Help:    "GitHub API calls latency",
-			Buckets: prometheus.DefBuckets,
+			Namespace: metricsNamespace,
+			Subsystem: metricsSubsystem,
+			Name:      "calls_duration",
+			Help:      "GitHub API calls latency",
+			Buckets:   prometheus.DefBuckets,
 		},
 		[]string{"code"},
 	)
