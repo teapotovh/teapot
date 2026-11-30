@@ -12,6 +12,7 @@ const (
 	DependencyTypeInvalid DependencyType = iota // should not be used
 	DependencyTypeStyle
 	DependencyTypeScript
+	DependencyTypeIcon
 )
 
 var (
@@ -25,6 +26,8 @@ func ParseDependencyType(raw string) (DependencyType, error) {
 		return DependencyTypeStyle, nil
 	case "script":
 		return DependencyTypeScript, nil
+	case "icon":
+		return DependencyTypeIcon, nil
 	default:
 		return DependencyTypeInvalid, fmt.Errorf(
 			"could not parse dependency type %q: %w",
@@ -40,11 +43,28 @@ func (dt DependencyType) String() string {
 		return "style"
 	case DependencyTypeScript:
 		return "script"
+	case DependencyTypeIcon:
+		return "icon"
 	case DependencyTypeInvalid:
 		return "invalid"
 	}
 
 	return "invalid"
+}
+
+// ContentType returns the MIME type used to serve the dependency.
+func (dt DependencyType) ContentType() string {
+	switch dt {
+	case DependencyTypeStyle:
+		return "text/css"
+	case DependencyTypeScript:
+		return "application/javascript"
+	case DependencyTypeIcon:
+		return "image/svg+xml"
+	case DependencyTypeInvalid:
+	}
+
+	return ""
 }
 
 type Dependency struct {

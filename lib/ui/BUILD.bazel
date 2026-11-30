@@ -1,4 +1,4 @@
-load("@rules_go//go:def.bzl", "go_library")
+load("@rules_go//go:def.bzl", "go_library", "go_test")
 
 go_library(
     name = "ui",
@@ -7,9 +7,11 @@ go_library(
         "context.go",
         "flag.go",
         "linearize.go",
+        "logo.go",
         "render.go",
         "style.go",
     ],
+    embedsrcs = ["logo.svg"],
     importpath = "github.com/teapotovh/teapot/lib/ui",
     visibility = ["//visibility:public"],
     deps = [
@@ -23,5 +25,16 @@ go_library(
         "@dev_maragu_gomponents//components",
         "@dev_maragu_gomponents//html",
         "@dev_maragu_gomponents_htmx//:gomponents-htmx",
+    ],
+)
+
+go_test(
+    name = "ui_test",
+    srcs = ["render_test.go"],
+    embed = [":ui"],
+    deps = [
+        "@com_github_stretchr_testify//require",
+        "@dev_maragu_gomponents//:gomponents",
+        "@dev_maragu_gomponents//components",
     ],
 )
