@@ -16,7 +16,6 @@ go_library(
         "styles.go",
         "wireframe.go",
     ],
-    embedsrcs = ["logo.svg"],
     importpath = "github.com/teapotovh/teapot/lib/ui/components",
     visibility = ["//visibility:public"],
     deps = [

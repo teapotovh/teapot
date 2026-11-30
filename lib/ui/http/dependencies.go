@@ -19,15 +19,8 @@ func ServeDependencies(renderer *ui.Renderer, logger *slog.Logger) httphandler.H
 
 		logger.Debug("serving dependency", "dependency", dep, "bytes", len(bytes))
 
-		ct := "text/plain"
-
-		switch dep.Type {
-		case dependency.DependencyTypeStyle:
-			ct = "text/css"
-		case dependency.DependencyTypeScript:
-			ct = "application/javascript"
-		case dependency.DependencyTypeInvalid:
-		default:
+		ct := dep.Type.ContentType()
+		if ct == "" {
 			err = fmt.Errorf("could not serve: %w", dependency.ErrInvalidDependencyType)
 			return httphandler.NewInternalError(err, nil)
 		}

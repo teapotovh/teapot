@@ -5,12 +5,7 @@ import (
 	h "maragu.dev/gomponents/html"
 
 	"github.com/teapotovh/teapot/lib/ui"
-
-	_ "embed"
 )
-
-//go:embed logo.svg
-var logoSVG []byte
 
 var LogoStyle = ui.MustParseStyle(`
 	height: var(--size-7);
@@ -18,5 +13,5 @@ var LogoStyle = ui.MustParseStyle(`
 `)
 
 func Logo(ctx ui.Context) g.Node {
-	return h.Div(ctx.Class(LogoStyle), g.Raw(string(logoSVG)))
+	return h.Div(ctx.Class(LogoStyle), g.Raw(string(ui.LogoSVG)))
 }

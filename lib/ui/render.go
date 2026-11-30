@@ -61,6 +61,7 @@ func NewRenderer(config RendererConfig, logger *slog.Logger) (*Renderer, error) 
 		teapot.Dependencies,
 		htmx.Dependencies,
 		openprops.Dependencies,
+		faviconDependencies,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("error while registering default dependencies: %w", err)
@@ -224,8 +225,18 @@ func (rer *Renderer) RenderPage(
 		return err
 	}
 
+	faviconPath, err := rer.dependencyPath(favicon)
+	if err != nil {
+		return fmt.Errorf("error while getting favicon path: %w", err)
+	}
+
 	// Preprend hx-ext before all body elements
 	opts.Body = append([]g.Node{hx.Ext("head-support")}, opts.Body...)
+	opts.Head = append(opts.Head, h.Link(
+		h.Rel("icon"),
+		h.Type(dependency.DependencyTypeIcon.ContentType()),
+		h.Href(faviconPath),
+	))
 	opts.Head = append(opts.Head, styles...)
 	opts.Head = append(opts.Head, scripts...)
 	opts.Body = append(opts.Body, node)
@@ -295,6 +306,8 @@ func (rer *Renderer) renderWithDependencies(
 			links = append(links, h.Link(hx.Preserve("true"), h.Rel("stylesheet"), h.Href(url)))
 		case dependency.DependencyTypeScript:
 			scripts = append(scripts, h.Script(hx.Preserve("true"), h.Src(url)))
+		case dependency.DependencyTypeIcon:
+			// Icons are referenced directly in the page head.
 		case dependency.DependencyTypeInvalid:
 		default:
 			return nil, nil, nil, dependency.ErrInvalidDependency
