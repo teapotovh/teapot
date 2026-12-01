@@ -2,6 +2,8 @@ package main
 
 import (
 	"encoding/xml"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 )
@@ -84,6 +86,70 @@ func TestIsGlobalChange(t *testing.T) {
 	for file, want := range tests {
 		if got := isGlobalChange(file); got != want {
 			t.Errorf("isGlobalChange(%q) = %v, want %v", file, got, want)
+		}
+	}
+}
+
+func TestAffectedPackagesLintConfig(t *testing.T) {
+	t.Parallel()
+
+	dirs, everything, err := affectedPackages(t.TempDir(), []string{".golangci.yaml"}, nil)
+	if err != nil {
+		t.Fatalf("affectedPackages() error = %v", err)
+	}
+
+	if !everything {
+		t.Fatal("affectedPackages() everything = false, want true")
+	}
+
+	if len(dirs) != 0 {
+		t.Errorf("affectedPackages() dirs = %v, want none", dirs)
+	}
+}
+
+func TestPackageDirs(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	files := []string{
+		"lib/a/a.go",
+		"lib/a/a_test.go",
+		"lib/b/b.proto",
+		"lib/d/d.go",
+	}
+
+	for _, file := range files {
+		path := filepath.Join(root, file)
+		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+			t.Fatalf("os.MkdirAll(%q) error = %v", file, err)
+		}
+
+		if err := os.WriteFile(path, nil, 0o600); err != nil {
+			t.Fatalf("os.WriteFile(%q) error = %v", file, err)
+		}
+	}
+
+	labels := []string{"//lib/a:a.go", "//lib/a:a_test.go", "//lib/b:b.proto", "//lib/d:d.go", "//lib/a:a"}
+
+	want := []string{"lib/a", "lib/d"}
+	if got := packageDirs(root, labels); !slices.Equal(got, want) {
+		t.Errorf("packageDirs() = %v, want %v", got, want)
+	}
+}
+
+func TestLabelPackage(t *testing.T) {
+	t.Parallel()
+
+	tests := map[string]string{
+		"//lib/fs:fs":       "lib/fs",
+		"//lib/fs:fs.go":    "lib/fs",
+		"//:README":         "",
+		"//service:service": "service",
+	}
+
+	for label, want := range tests {
+		if got := labelPackage(label); got != want {
+			t.Errorf("labelPackage(%q) = %q, want %q", label, got, want)
 		}
 	}
 }
