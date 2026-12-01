@@ -2,6 +2,7 @@ package ldap
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -13,6 +14,11 @@ import (
 
 	"github.com/teapotovh/teapot/lib/observability"
 )
+
+// ErrUserAlreadyExists means the LDAP directory already has a user with this name.
+var ErrUserAlreadyExists = errors.New("user already exists")
+
+const minPOSIXID = 2000
 
 // User is an abstracted view over a user entry in LDAP.
 type User struct {
@@ -38,6 +44,52 @@ func filterDN(dns []string, suffix string) (result []string) {
 	}
 
 	return result
+}
+
+func nextUID(users []*User) int {
+	id := minPOSIXID - 1
+
+	for _, user := range users {
+		id = max(id, user.UID)
+	}
+
+	return id + 1
+}
+
+func nextGID(users []*User, groups []*Group) int {
+	id := minPOSIXID - 1
+
+	for _, user := range users {
+		id = max(id, user.GID)
+	}
+
+	for _, group := range groups {
+		id = max(id, group.GID)
+	}
+
+	return id + 1
+}
+
+func userAttributes(user User) map[string][]string {
+	attributes := map[string][]string{
+		"givenname":     {user.Firstname},
+		"sn":            {user.Lastname},
+		"mail":          {user.Mail},
+		"homedirectory": {user.Home},
+		"uidnumber":     {strconv.Itoa(user.UID)},
+		"gidnumber":     {strconv.Itoa(user.GID)},
+	}
+
+	if len(user.SSHPublicKeys) > 0 {
+		keys := make([]string, 0, len(user.SSHPublicKeys))
+		for _, key := range user.SSHPublicKeys {
+			keys = append(keys, strings.TrimSpace(string(ssh.MarshalAuthorizedKey(key))))
+		}
+
+		attributes["sshpublickey"] = keys
+	}
+
+	return attributes
 }
 
 func (c *Client) mapUser(entry *ldap.Entry) (*User, error) {
@@ -180,24 +232,16 @@ func (c *Client) UpdateUser(ctx context.Context, user *User) (err error) {
 	}
 
 	modifyRequest := ldap.NewModifyRequest(entry.DN, nil)
-	modifyRequest.Replace("givenname", []string{user.Firstname})
-	modifyRequest.Replace("sn", []string{user.Lastname})
-	modifyRequest.Replace("mail", []string{user.Mail})
-	modifyRequest.Replace("homedirectory", []string{user.Home})
-	modifyRequest.Replace("uidnumber", []string{strconv.Itoa(user.UID)})
-	modifyRequest.Replace("gidnumber", []string{strconv.Itoa(user.GID)})
 
-	if len(user.SSHPublicKeys) == 0 {
+	attributes := userAttributes(*user)
+	for name, values := range attributes {
+		modifyRequest.Replace(name, values)
+	}
+
+	if _, ok := attributes["sshpublickey"]; !ok {
 		if len(entry.GetEqualFoldAttributeValues("sshPublicKey")) > 0 {
-			modifyRequest.Delete("sshPublicKey", nil)
+			modifyRequest.Delete("sshpublickey", nil)
 		}
-	} else {
-		keys := make([]string, 0, len(user.SSHPublicKeys))
-		for _, key := range user.SSHPublicKeys {
-			keys = append(keys, strings.TrimSpace(string(ssh.MarshalAuthorizedKey(key))))
-		}
-
-		modifyRequest.Replace("sshPublicKey", keys)
 	}
 
 	if err := modify(ctx, c.metrics, c.conn, modifyRequest); err != nil {
@@ -205,4 +249,70 @@ func (c *Client) UpdateUser(ctx context.Context, user *User) (err error) {
 	}
 
 	return nil
+}
+
+// CreateUser adds a new user entry to LDAP.
+func (c *Client) CreateUser(ctx context.Context, user User) (err error) {
+	ctx, span := observability.TracerFromContext(ctx).Start(ctx, "Client.CreateUser")
+	defer func() { observability.SpanEnd(span, err) }()
+
+	span.SetAttributes(attribute.String("username", user.Username))
+
+	defer func() {
+		if err != nil {
+			c.errored = true
+		}
+	}()
+
+	dn := fmt.Sprintf("cn=%s,%s", user.Username, c.usersDN)
+
+	addRequest := ldap.NewAddRequest(dn, nil)
+	addRequest.Attribute("objectClass", []string{
+		"top", "person", "organizationalPerson", "inetOrgPerson", "posixAccount",
+	})
+	addRequest.Attribute("cn", []string{user.Username})
+	addRequest.Attribute("uid", []string{user.Username})
+
+	for name, values := range userAttributes(user) {
+		if len(values) == 1 && values[0] == "" {
+			continue
+		}
+
+		addRequest.Attribute(name, values)
+	}
+
+	if err := add(ctx, c.metrics, c.conn, addRequest); err != nil {
+		if ldap.IsErrorWithCode(err, ldap.LDAPResultEntryAlreadyExists) {
+			return fmt.Errorf("%w: %q", ErrUserAlreadyExists, user.Username)
+		}
+
+		return fmt.Errorf("error while adding user: %w", err)
+	}
+
+	return nil
+}
+
+// NextUID returns the next free POSIX UID for a new user.
+func (c *Client) NextUID(ctx context.Context) (int, error) {
+	users, err := c.Users(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("error while listing users: %w", err)
+	}
+
+	return nextUID(users), nil
+}
+
+// NextGID returns the next free POSIX GID for a new user or group.
+func (c *Client) NextGID(ctx context.Context) (int, error) {
+	users, err := c.Users(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("error while listing users: %w", err)
+	}
+
+	groups, err := c.Groups(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("error while listing groups: %w", err)
+	}
+
+	return nextGID(users, groups), nil
 }

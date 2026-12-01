@@ -22,6 +22,7 @@ const (
 	metricsOperationSearch = "search"
 	metricsOperationPasswd = "passwd"
 	metricsOperationModify = "modify"
+	metricsOperationAdd    = "add"
 )
 
 func (f *Factory) initMetrics() {

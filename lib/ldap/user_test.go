@@ -51,3 +51,41 @@ func TestMapUserSSHPublicKeys(t *testing.T) {
 		assert.Equal(t, keys[i].Marshal(), user.SSHPublicKeys[i].Marshal())
 	}
 }
+
+func TestNextUID(t *testing.T) {
+	t.Parallel()
+
+	users := []*User{
+		{UID: 2000, GID: 2000},
+		{UID: 2002, GID: 2010},
+	}
+
+	assert.Equal(t, 2003, nextUID(users))
+}
+
+func TestNextUIDEmpty(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, minPOSIXID, nextUID(nil))
+}
+
+func TestNextGID(t *testing.T) {
+	t.Parallel()
+
+	users := []*User{
+		{UID: 2000, GID: 2000},
+		{UID: 2002, GID: 2002},
+	}
+	groups := []*Group{
+		{GID: 2001},
+		{GID: 2005},
+	}
+
+	assert.Equal(t, 2006, nextGID(users, groups))
+}
+
+func TestNextGIDEmpty(t *testing.T) {
+	t.Parallel()
+
+	assert.Equal(t, minPOSIXID, nextGID(nil, nil))
+}
