@@ -280,6 +280,8 @@ func relativePath(file, pkg string) string {
 }
 
 func findPackage(dir string) (string, bool) {
+	dir = normalizePackage(dir)
+
 	for {
 		if hasBuildFile(dir) {
 			return dir, true
@@ -289,11 +291,18 @@ func findPackage(dir string) (string, bool) {
 			return "", false
 		}
 
-		dir = path.Dir(dir)
-		if dir == "." {
-			dir = ""
-		}
+		dir = normalizePackage(path.Dir(dir))
 	}
+}
+
+// normalizePackage converts the root directory, which path uses as ".", to
+// the empty package name that Bazel expects.
+func normalizePackage(dir string) string {
+	if dir == "." {
+		return ""
+	}
+
+	return dir
 }
 
 func packageFiles(cache map[string][]string, pkg string) ([]string, bool, error) {

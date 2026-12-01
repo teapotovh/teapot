@@ -51,6 +51,23 @@ func TestRelativePath(t *testing.T) {
 	}
 }
 
+func TestNormalizePackage(t *testing.T) {
+	t.Parallel()
+
+	tests := map[string]string{
+		".":       "",
+		"":        "",
+		"lib/fs":  "lib/fs",
+		"service": "service",
+	}
+
+	for dir, want := range tests {
+		if got := normalizePackage(dir); got != want {
+			t.Errorf("normalizePackage(%q) = %q, want %q", dir, got, want)
+		}
+	}
+}
+
 func TestIsGlobalChange(t *testing.T) {
 	t.Parallel()
 
