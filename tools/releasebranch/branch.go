@@ -10,7 +10,6 @@ import (
 	"strings"
 	"text/template"
 
-	"sigs.k8s.io/kustomize/api/types"
 	"sigs.k8s.io/yaml"
 
 	"github.com/teapotovh/teapot/tools/util"
@@ -161,13 +160,13 @@ func pushImage(rule queryRule) (string, bool) {
 // writeVersions writes the version component that kustomize uses to set the
 // tag of every image pushed by this release.
 func writeVersions(root string, images []string) error {
-	component := types.Kustomization{
-		APIVersion: types.ComponentVersion,
-		Kind:       types.ComponentKind,
+	component := kustomization{
+		APIVersion: componentAPIVersion,
+		Kind:       componentKind,
 	}
 
 	for _, image := range images {
-		component.Images = append(component.Images, types.Image{Name: image, NewTag: *tag})
+		component.Images = append(component.Images, kustomizeImage{Name: image, NewTag: *tag})
 	}
 
 	data, err := yaml.Marshal(component)

@@ -11,12 +11,6 @@ updates:
         update-types:
           - version-update:semver-minor
           - version-update:semver-major
-      # kyaml 0.21.2 and later embed a file from a subdirectory that is also a
-      # Go package. Gazelle cannot list that file in embedsrcs, so the Bazel
-      # build fails. Remove this when the build can handle the new layout.
-      - dependency-name: "sigs.k8s.io/kustomize/api"
-        update-types:
-          - version-update:semver-patch
 
   - package-ecosystem: "pip"
     directory: "/"

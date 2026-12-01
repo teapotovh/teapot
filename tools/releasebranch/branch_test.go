@@ -5,7 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	"sigs.k8s.io/kustomize/api/types"
 	"sigs.k8s.io/yaml"
 )
 
@@ -22,12 +21,12 @@ func TestWriteVersions(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	var component types.Kustomization
+	var component kustomization
 	if err := yaml.Unmarshal([]byte(readFile(t, root+"/"+versionsFile)), &component); err != nil {
 		t.Fatal(err)
 	}
 
-	if component.Kind != types.ComponentKind {
+	if component.Kind != componentKind {
 		t.Errorf("expected component, got %s", component.Kind)
 	}
 
