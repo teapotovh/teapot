@@ -50,7 +50,7 @@ go_test(
         "//lib/webdav/caldav",
         "@com_github_arran4_golang_ical//:golang-ical",
         "@com_github_jackc_pgx_v5//pgtype",
-        "@com_github_pashagolub_pgxmock_v5//:pgxmock",
+        "@com_github_pashagolub_pgxmock_v6//:pgxmock",
         "@com_github_stretchr_testify//assert",
         "@com_github_stretchr_testify//require",
     ],

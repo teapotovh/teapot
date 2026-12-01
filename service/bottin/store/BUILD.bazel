@@ -41,7 +41,7 @@ go_test(
     ],
     embed = [":store"],
     deps = [
-        "@com_github_pashagolub_pgxmock_v5//:pgxmock",
+        "@com_github_pashagolub_pgxmock_v6//:pgxmock",
         "@com_github_stretchr_testify//assert",
         "@com_github_stretchr_testify//require",
     ],
