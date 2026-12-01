@@ -107,6 +107,8 @@ func (k *Kontakte) Handler(prefix string) http.Handler {
 	mux.Handle(PathPasswd("{username}"), k.webHandler.Adapt(k.Passwd))
 	mux.Handle(PathUserGroupMembership("{username}"), k.webHandler.Adapt(k.UserGroupMembership))
 	mux.Handle(PathUserAccessMembership("{username}"), k.webHandler.Adapt(k.UserAccessMembership))
+	mux.Handle(PathUserGroupRemoval("{username}"), k.webHandler.Adapt(k.UserGroupRemoval))
+	mux.Handle(PathUserAccessRemoval("{username}"), k.webHandler.Adapt(k.UserAccessRemoval))
 
 	mux.Handle(PathGroups, k.webHandler.Adapt(k.Groups))
 	mux.Handle(PathGroup("{groupname}"), k.webHandler.Adapt(k.Group))

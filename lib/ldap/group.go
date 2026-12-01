@@ -12,8 +12,12 @@ import (
 	"github.com/teapotovh/teapot/lib/observability"
 )
 
-// ErrGroupAlreadyExists means the LDAP directory already has a group with this name.
-var ErrGroupAlreadyExists = errors.New("group already exists")
+var (
+	// ErrGroupAlreadyExists means the LDAP directory already has a group with this name.
+	ErrGroupAlreadyExists = errors.New("group already exists")
+	// ErrRemovePrimaryGroup means a user cannot be removed from their primary group.
+	ErrRemovePrimaryGroup = errors.New("cannot remove a user from their primary group")
+)
 
 // Group is an abstracted view over a group entry in LDAP.
 type Group struct {
@@ -170,6 +174,46 @@ func (c *Client) AddUserToGroup(ctx context.Context, username, groupname string)
 
 	if err := modify(ctx, c.metrics, c.conn, modifyRequest); err != nil {
 		return fmt.Errorf("error while adding user %q to group %q: %w", username, groupname, err)
+	}
+
+	return nil
+}
+
+// RemoveUserFromGroup removes a user from a group.
+func (c *Client) RemoveUserFromGroup(ctx context.Context, username, groupname string) (err error) {
+	ctx, span := observability.TracerFromContext(ctx).Start(ctx, "Client.RemoveUserFromGroup")
+	defer func() { observability.SpanEnd(span, err) }()
+
+	span.SetAttributes(
+		attribute.String("username", username),
+		attribute.String("groupname", groupname),
+	)
+
+	defer func() {
+		if err != nil {
+			c.errored = true
+		}
+	}()
+
+	user, err := c.User(ctx, username)
+	if err != nil {
+		return fmt.Errorf("error while looking up user: %w", err)
+	}
+
+	group, err := c.Group(ctx, groupname)
+	if err != nil {
+		return fmt.Errorf("error while looking up group: %w", err)
+	}
+
+	if user.GID == group.GID {
+		return fmt.Errorf("user %q is in primary group %q: %w", username, groupname, ErrRemovePrimaryGroup)
+	}
+
+	modifyRequest := ldap.NewModifyRequest(group.DN, nil)
+	modifyRequest.Delete("member", []string{user.DN})
+
+	if err := modify(ctx, c.metrics, c.conn, modifyRequest); err != nil {
+		return fmt.Errorf("error while removing user %q from group %q: %w", username, groupname, err)
 	}
 
 	return nil

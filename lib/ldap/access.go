@@ -98,3 +98,39 @@ func (c *Client) AddUserToAccess(ctx context.Context, username, accessname strin
 
 	return nil
 }
+
+// RemoveUserFromAccess removes a user from an access.
+func (c *Client) RemoveUserFromAccess(ctx context.Context, username, accessname string) (err error) {
+	ctx, span := observability.TracerFromContext(ctx).Start(ctx, "Client.RemoveUserFromAccess")
+	defer func() { observability.SpanEnd(span, err) }()
+
+	span.SetAttributes(
+		attribute.String("username", username),
+		attribute.String("accessname", accessname),
+	)
+
+	defer func() {
+		if err != nil {
+			c.errored = true
+		}
+	}()
+
+	user, err := c.findUser(ctx, username)
+	if err != nil {
+		return fmt.Errorf("error while looking up user: %w", err)
+	}
+
+	access, err := c.findAccess(ctx, accessname)
+	if err != nil {
+		return fmt.Errorf("error while looking up access: %w", err)
+	}
+
+	modifyRequest := ldap.NewModifyRequest(access.DN, nil)
+	modifyRequest.Delete("member", []string{user.DN})
+
+	if err := modify(ctx, c.metrics, c.conn, modifyRequest); err != nil {
+		return fmt.Errorf("error while removing user %q from access %q: %w", username, accessname, err)
+	}
+
+	return nil
+}

@@ -64,9 +64,18 @@ func TestUserMembershipForm(t *testing.T) {
 	t.Parallel()
 
 	component := user{
-		user: &ldap.User{Username: "alice"},
+		user: &ldap.User{
+			Username: "alice",
+			GID:      2000,
+			Groups: []string{
+				"cn=users,ou=groups,dc=teapot,dc=ovh",
+				"cn=developers,ou=groups,dc=teapot,dc=ovh",
+			},
+			Accesses: []string{"cn=mail,ou=accesses,dc=teapot,dc=ovh"},
+		},
 		groups: []*ldap.Group{
-			{Groupname: "developers"},
+			{Groupname: "users", GID: 2000},
+			{Groupname: "developers", GID: 2001},
 		},
 		accesses: []*ldap.Access{
 			{Accessname: "mail"},
@@ -85,12 +94,36 @@ func TestUserMembershipForm(t *testing.T) {
 	for _, value := range []string{
 		`hx-post="/users/alice/groups"`,
 		`hx-post="/users/alice/accesses"`,
+		`hx-post="/users/alice/groups/remove"`,
+		`hx-post="/users/alice/accesses/remove"`,
 		`value="developers"`,
 		`value="mail"`,
+		`name="group" value="users"`,
+		`name="group" value="developers"`,
+		`name="access" value="mail"`,
+		`>Remove<`,
 	} {
 		if !strings.Contains(html, value) {
 			t.Errorf("membership forms do not contain %s", value)
 		}
+	}
+
+	primary := strings.Index(html, `name="group" value="users"`)
+	if primary < 0 {
+		t.Fatal("primary group removal form not found")
+	}
+
+	if !strings.Contains(html[primary:primary+300], "disabled") {
+		t.Error("primary group removal button is not disabled")
+	}
+
+	secondary := strings.Index(html, `name="group" value="developers"`)
+	if secondary < 0 {
+		t.Fatal("secondary group removal form not found")
+	}
+
+	if strings.Contains(html[secondary:secondary+300], "disabled") {
+		t.Error("secondary group removal button is disabled")
 	}
 
 	component.admin = false
@@ -101,7 +134,9 @@ func TestUserMembershipForm(t *testing.T) {
 		t.Fatalf("Render: %v", err)
 	}
 
-	if strings.Contains(buf.String(), "Add group") || strings.Contains(buf.String(), "Add access") {
+	if strings.Contains(buf.String(), "Add group") ||
+		strings.Contains(buf.String(), "Add access") ||
+		strings.Contains(buf.String(), "Remove") {
 		t.Error("non-admin user can see the membership forms")
 	}
 }
