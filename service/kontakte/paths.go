@@ -36,6 +36,14 @@ func PathUserAccessMembership(username string) string {
 	return filepath.Join(PathUsers, username, "accesses")
 }
 
+func PathUserGroupRemoval(username string) string {
+	return filepath.Join(PathUsers, username, "groups", "remove")
+}
+
+func PathUserAccessRemoval(username string) string {
+	return filepath.Join(PathUsers, username, "accesses", "remove")
+}
+
 func PathGroup(name string) string {
 	return filepath.Join(PathGroups, name)
 }
