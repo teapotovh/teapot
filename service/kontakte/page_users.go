@@ -66,9 +66,23 @@ var UsersLineStyle = ui.MustParseStyle(`
   text-decoration: none;
 `)
 
+var UsersHeaderStyle = ui.MustParseStyle(`
+	display: flex;
+	flex-direction: row;
+	justify-content: space-between;
+	align-items: center;
+`)
+
 func (u users) Render(ctx ui.Context) g.Node {
 	return h.Section(
-		h.H2(ctx.Class(HeaderStyle), g.Text("Users")),
+		h.Div(ctx.Class(UsersHeaderStyle),
+			h.H2(ctx.Class(HeaderStyle), g.Text("Users")),
+			h.A(ctx.Class(components.ButtonStyle),
+				hx.Boost("true"),
+				h.Href(PathNewUser),
+				g.Text("Add User"),
+			),
+		),
 		g.Map(u.users, func(user *ldap.User) g.Node {
 			return h.Div(ctx.Class(UsersLineStyle),
 				h.A(

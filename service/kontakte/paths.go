@@ -16,6 +16,8 @@ const (
 	PathIndex  = "/"
 	PathUsers  = "/users"
 	PathGroups = "/groups"
+
+	PathNewUser = "/users/new"
 )
 
 func PathUser(username string) string {

@@ -9,6 +9,7 @@ go_library(
         "page_group.go",
         "page_groups.go",
         "page_index.go",
+        "page_new_user.go",
         "page_passwd.go",
         "page_user.go",
         "page_users.go",
@@ -39,7 +40,10 @@ go_library(
 
 go_test(
     name = "kontakte_test",
-    srcs = ["page_user_test.go"],
+    srcs = [
+        "page_new_user_test.go",
+        "page_user_test.go",
+    ],
     embed = [":kontakte"],
     deps = [
         "//lib/ldap",

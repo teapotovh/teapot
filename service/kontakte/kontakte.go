@@ -102,6 +102,7 @@ func (k *Kontakte) Handler(prefix string) http.Handler {
 	mux.Handle(PathLogout, k.webHandler.Adapt(k.webAuth.Logout))
 
 	mux.Handle(PathUsers, k.webHandler.Adapt(k.Users))
+	mux.Handle(PathNewUser, k.webHandler.Adapt(k.NewUser))
 	mux.Handle(PathUser("{username}"), k.webHandler.Adapt(k.User))
 	mux.Handle(PathPasswd("{username}"), k.webHandler.Adapt(k.Passwd))
 

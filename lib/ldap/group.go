@@ -2,6 +2,7 @@ package ldap
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strconv"
 
@@ -10,6 +11,9 @@ import (
 
 	"github.com/teapotovh/teapot/lib/observability"
 )
+
+// ErrGroupAlreadyExists means the LDAP directory already has a group with this name.
+var ErrGroupAlreadyExists = errors.New("group already exists")
 
 // Group is an abstracted view over a group entry in LDAP.
 type Group struct {
@@ -102,4 +106,71 @@ func (c *Client) Groups(ctx context.Context) (groups []*Group, err error) {
 	}
 
 	return groups, nil
+}
+
+// CreateGroup adds a new group entry to LDAP.
+func (c *Client) CreateGroup(ctx context.Context, group *Group) (err error) {
+	ctx, span := observability.TracerFromContext(ctx).Start(ctx, "Client.CreateGroup")
+	defer func() { observability.SpanEnd(span, err) }()
+
+	span.SetAttributes(attribute.String("groupname", group.Groupname))
+
+	defer func() {
+		if err != nil {
+			c.errored = true
+		}
+	}()
+
+	dn := fmt.Sprintf("cn=%s,%s", group.Groupname, c.groupsDN)
+
+	addRequest := ldap.NewAddRequest(dn, nil)
+	addRequest.Attribute("objectClass", []string{"top", "posixGroup"})
+	addRequest.Attribute("cn", []string{group.Groupname})
+	addRequest.Attribute("gidNumber", []string{strconv.Itoa(group.GID)})
+
+	if err := add(ctx, c.metrics, c.conn, addRequest); err != nil {
+		if ldap.IsErrorWithCode(err, ldap.LDAPResultEntryAlreadyExists) {
+			return fmt.Errorf("%w: %q", ErrGroupAlreadyExists, group.Groupname)
+		}
+
+		return fmt.Errorf("error while adding group: %w", err)
+	}
+
+	return nil
+}
+
+// AddUserToGroup adds a user to a group.
+func (c *Client) AddUserToGroup(ctx context.Context, username, groupname string) (err error) {
+	ctx, span := observability.TracerFromContext(ctx).Start(ctx, "Client.AddUserToGroup")
+	defer func() { observability.SpanEnd(span, err) }()
+
+	span.SetAttributes(
+		attribute.String("username", username),
+		attribute.String("groupname", groupname),
+	)
+
+	defer func() {
+		if err != nil {
+			c.errored = true
+		}
+	}()
+
+	user, err := c.findUser(ctx, username)
+	if err != nil {
+		return fmt.Errorf("error while looking up user: %w", err)
+	}
+
+	group, err := c.findGroup(ctx, groupname)
+	if err != nil {
+		return fmt.Errorf("error while looking up group: %w", err)
+	}
+
+	modifyRequest := ldap.NewModifyRequest(group.DN, nil)
+	modifyRequest.Add("member", []string{user.DN})
+
+	if err := modify(ctx, c.metrics, c.conn, modifyRequest); err != nil {
+		return fmt.Errorf("error while adding user %q to group %q: %w", username, groupname, err)
+	}
+
+	return nil
 }
