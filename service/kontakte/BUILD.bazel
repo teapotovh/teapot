@@ -41,5 +41,10 @@ go_test(
     name = "kontakte_test",
     srcs = ["page_user_test.go"],
     embed = [":kontakte"],
-    deps = ["@org_golang_x_crypto//ssh"],
+    deps = [
+        "//lib/ldap",
+        "//lib/ui",
+        "@dev_maragu_gomponents//:gomponents",
+        "@org_golang_x_crypto//ssh",
+    ],
 )

@@ -72,7 +72,11 @@ func (k *Kontakte) User(w http.ResponseWriter, r *http.Request) (ui.Component, e
 			)
 		}
 
-		component := user{user: usr, editable: canEditUser(auth, username)}
+		component := user{
+			user:     usr,
+			editable: canEditUser(auth, username),
+			admin:    auth.Admin,
+		}
 
 		return webhandler.NewPage(
 			pagetitle.Title(username+"'s profile", App),
@@ -118,6 +122,10 @@ func (k *Kontakte) User(w http.ResponseWriter, r *http.Request) (ui.Component, e
 		usr.Firstname = r.FormValue(firstNameID)
 		usr.Lastname = r.FormValue(lastNameID)
 		usr.SSHPublicKeys = sshPublicKeys
+
+		if auth.Admin {
+			usr.Mail = r.FormValue(mailID)
+		}
 
 		if err := client.UpdateUser(r.Context(), usr); err != nil {
 			w.WriteHeader(http.StatusInternalServerError)
@@ -166,6 +174,7 @@ func parseSSHPublicKeys(values []string) ([]ssh.PublicKey, error) {
 type user struct {
 	user     *ldap.User
 	editable bool
+	admin    bool
 }
 
 var UserDNStyle = ui.MustParseStyle(`
@@ -271,7 +280,7 @@ func (u user) Render(ctx ui.Context) g.Node {
 
 				components.ValueInput(ctx, firstNameID, "text", "First Name", u.user.Firstname, u.editable),
 				components.ValueInput(ctx, lastNameID, "text", "Last Name", u.user.Lastname, u.editable),
-				components.ValueInput(ctx, mailID, "text", "Mail", u.user.Mail, false),
+				components.ValueInput(ctx, mailID, "text", "Mail", u.user.Mail, u.admin),
 				components.ValueInput(ctx, homeID, "text", "Unix Home", u.user.Home, false),
 				components.ValueInput(ctx, uidID, "text", "Unix UID", strconv.Itoa(u.user.UID), false),
 				components.ValueInput(ctx, userGIDID, "text", "Unix GID", strconv.Itoa(u.user.GID), false),
