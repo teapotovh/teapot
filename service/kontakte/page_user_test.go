@@ -1,6 +1,7 @@
 package kontakte
 
 import (
+	"bytes"
 	"crypto/ed25519"
 	"crypto/rand"
 	"errors"
@@ -8,7 +9,18 @@ import (
 	"testing"
 
 	"golang.org/x/crypto/ssh"
+	g "maragu.dev/gomponents"
+
+	"github.com/teapotovh/teapot/lib/ldap"
+	"github.com/teapotovh/teapot/lib/ui"
 )
+
+type testContext struct{}
+
+// Class implements ui.Context.
+func (testContext) Class(_ ...*ui.Style) g.Node {
+	return nil
+}
 
 func TestParseSSHPublicKeys(t *testing.T) {
 	t.Parallel()
@@ -45,5 +57,51 @@ func TestParseSSHPublicKeysInvalid(t *testing.T) {
 	_, err := parseSSHPublicKeys([]string{"not a key"})
 	if !errors.Is(err, ErrInvalidSSHPublicKey) {
 		t.Fatalf("parseSSHPublicKeys error = %v, want %v", err, ErrInvalidSSHPublicKey)
+	}
+}
+
+func TestUserMailInput(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name     string
+		admin    bool
+		disabled bool
+	}{
+		{name: "admin", admin: true, disabled: false},
+		{name: "not admin", admin: false, disabled: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			component := user{
+				user:  &ldap.User{Username: "alice", Mail: "alice@example.com"},
+				admin: tc.admin,
+			}
+
+			var buf bytes.Buffer
+
+			if err := component.Render(testContext{}).Render(&buf); err != nil {
+				t.Fatalf("Render: %v", err)
+			}
+
+			html := buf.String()
+
+			start := strings.Index(html, `id="mail"`)
+			if start < 0 {
+				t.Fatal("mail input not found")
+			}
+
+			end := strings.Index(html[start:], ">")
+			if end < 0 {
+				t.Fatal("mail input is not terminated")
+			}
+
+			input := html[start : start+end]
+
+			if got := strings.Contains(input, "disabled"); got != tc.disabled {
+				t.Errorf("mail input disabled = %t, want %t", got, tc.disabled)
+			}
+		})
 	}
 }
