@@ -15,7 +15,7 @@ import (
 )
 
 // ErrUsage reports a missing or unknown subcommand.
-var ErrUsage = errors.New("usage: affected <targets|matches> [flags]")
+var ErrUsage = errors.New("usage: affected <targets|matches|packages> [flags]")
 
 // ErrNoBase reports that no base revision was given.
 var ErrNoBase = errors.New("no base revision, pass -base")
@@ -27,8 +27,9 @@ var ErrNoFilter = errors.New("no filter, pass -filter go, build, or manifests")
 var ErrUnknownFilter = errors.New("unknown filter")
 
 const (
-	cmdMatches = "matches"
-	cmdTargets = "targets"
+	cmdMatches  = "matches"
+	cmdPackages = "packages"
+	cmdTargets  = "targets"
 
 	filterBuild     = "build"
 	filterGo        = "go"
@@ -91,7 +92,7 @@ func run(args []string) error {
 	}
 
 	command := args[0]
-	if command != cmdTargets && command != cmdMatches {
+	if command != cmdTargets && command != cmdMatches && command != cmdPackages {
 		return fmt.Errorf("%w: %s", ErrUsage, command)
 	}
 
@@ -175,6 +176,23 @@ func run(args []string) error {
 		}
 
 		fmt.Println(false)
+
+		return nil
+	case cmdPackages:
+		dirs, everything, err := affectedPackages(root, changed, deleted)
+		if err != nil {
+			return err
+		}
+
+		if everything {
+			fmt.Println("./...")
+
+			return nil
+		}
+
+		for _, dir := range dirs {
+			fmt.Println(dotPath(dir))
+		}
 
 		return nil
 	}
@@ -269,6 +287,87 @@ func affectedLabels(changed, deleted []string) ([]string, bool, error) {
 	slices.Sort(result)
 
 	return result, false, nil
+}
+
+func affectedPackages(root string, changed, deleted []string) ([]string, bool, error) {
+	// Lint configuration is not a Bazel input, so lint every package when it
+	// changes.
+	if slices.Contains(changed, ".golangci.yaml") || slices.Contains(changed, ".golangci.yml") {
+		return nil, true, nil
+	}
+
+	labels, everything, err := affectedLabels(changed, deleted)
+	if err != nil {
+		return nil, false, err
+	}
+
+	if everything {
+		return nil, true, nil
+	}
+
+	if len(labels) == 0 {
+		return nil, false, nil
+	}
+
+	expression := "rdeps(//..., set(" + strings.Join(labels, " ") + "))"
+
+	result, err := util.Query[queryNames](expression)
+	if err != nil {
+		return nil, false, err
+	}
+
+	return packageDirs(root, result.names), false, nil
+}
+
+func packageDirs(root string, labels []string) []string {
+	dirs := make(map[string]bool)
+
+	for _, label := range labels {
+		dir := labelPackage(label)
+		if !hasGoFiles(root, dir) {
+			continue
+		}
+
+		dirs[dir] = true
+	}
+
+	result := make([]string, 0, len(dirs))
+	for dir := range dirs {
+		result = append(result, dir)
+	}
+
+	slices.Sort(result)
+
+	return result
+}
+
+func labelPackage(label string) string {
+	pkg, _, _ := strings.Cut(strings.TrimPrefix(label, "//"), ":")
+
+	return pkg
+}
+
+func dotPath(dir string) string {
+	if dir == "" || dir == "." {
+		return "./"
+	}
+
+	return "./" + dir
+}
+
+func hasGoFiles(root, dir string) bool {
+	entries, err := os.ReadDir(filepath.Join(root, dir))
+	if err != nil {
+		return false
+	}
+
+	for _, entry := range entries {
+		if !entry.IsDir() && strings.HasSuffix(entry.Name(), ".go") {
+			return true
+		}
+	}
+
+	return false
 }
 
 func relativePath(file, pkg string) string {
