@@ -60,6 +60,52 @@ func TestParseSSHPublicKeysInvalid(t *testing.T) {
 	}
 }
 
+func TestUserMembershipForm(t *testing.T) {
+	t.Parallel()
+
+	component := user{
+		user: &ldap.User{Username: "alice"},
+		groups: []*ldap.Group{
+			{Groupname: "developers"},
+		},
+		accesses: []*ldap.Access{
+			{Accessname: "mail"},
+		},
+		admin: true,
+	}
+
+	var buf bytes.Buffer
+
+	if err := component.Render(testContext{}).Render(&buf); err != nil {
+		t.Fatalf("Render: %v", err)
+	}
+
+	html := buf.String()
+
+	for _, value := range []string{
+		`hx-post="/users/alice/groups"`,
+		`hx-post="/users/alice/accesses"`,
+		`value="developers"`,
+		`value="mail"`,
+	} {
+		if !strings.Contains(html, value) {
+			t.Errorf("membership forms do not contain %s", value)
+		}
+	}
+
+	component.admin = false
+
+	buf.Reset()
+
+	if err := component.Render(testContext{}).Render(&buf); err != nil {
+		t.Fatalf("Render: %v", err)
+	}
+
+	if strings.Contains(buf.String(), "Add group") || strings.Contains(buf.String(), "Add access") {
+		t.Error("non-admin user can see the membership forms")
+	}
+}
+
 func TestUserMailInput(t *testing.T) {
 	t.Parallel()
 

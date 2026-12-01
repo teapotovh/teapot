@@ -1,6 +1,7 @@
 package kontakte
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -38,6 +39,9 @@ const (
 	uidID          = "uid"
 	userGIDID      = "gid"
 	sshPublicKeyID = "ssh-public-keys"
+
+	membershipGroupID  = "group"
+	membershipAccessID = "access"
 )
 
 func canViewUser(auth *httpauth.Auth, username string) bool {
@@ -72,8 +76,22 @@ func (k *Kontakte) User(w http.ResponseWriter, r *http.Request) (ui.Component, e
 			)
 		}
 
+		var (
+			groups   []*ldap.Group
+			accesses []*ldap.Access
+		)
+
+		if auth.Admin {
+			groups, accesses, err = k.listMemberships(r.Context(), client)
+			if err != nil {
+				return nil, webhandler.NewInternalError(err, nil)
+			}
+		}
+
 		component := user{
 			user:     usr,
+			groups:   groups,
+			accesses: accesses,
 			editable: canEditUser(auth, username),
 			admin:    auth.Admin,
 		}
@@ -143,6 +161,115 @@ func (k *Kontakte) User(w http.ResponseWriter, r *http.Request) (ui.Component, e
 	return nil, fmt.Errorf("invalid method %q: %w", r.Method, webhandler.ErrBadRequest)
 }
 
+func (k *Kontakte) listMemberships(
+	ctx context.Context,
+	client *ldap.Client,
+) ([]*ldap.Group, []*ldap.Access, error) {
+	groups, err := client.Groups(ctx)
+	if err != nil {
+		return nil, nil, fmt.Errorf("error while enumerating groups from LDAP: %w", err)
+	}
+
+	accesses, err := client.Accesses(ctx)
+	if err != nil {
+		return nil, nil, fmt.Errorf("error while enumerating accesses from LDAP: %w", err)
+	}
+
+	return groups, accesses, nil
+}
+
+func (k *Kontakte) UserGroupMembership(w http.ResponseWriter, r *http.Request) (ui.Component, error) {
+	username := r.PathValue("username")
+
+	auth := webauth.GetAuth(r)
+	if auth == nil || !auth.Admin {
+		return nil, webhandler.NewRedirectError(PathIndex, http.StatusFound)
+	}
+
+	switch r.Method {
+	case http.MethodPost:
+		if err := r.ParseForm(); err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+
+			return dialogError{err: fmt.Errorf("invalid form: %w", err)}, nil
+		}
+
+		groupname := r.FormValue(membershipGroupID)
+		if groupname == "" {
+			w.WriteHeader(http.StatusBadRequest)
+
+			return dialogError{err: fmt.Errorf("missing group name: %w", webhandler.ErrBadRequest)}, nil
+		}
+
+		client, err := k.ldapFactory.NewClient(r.Context())
+		if err != nil {
+			return nil, webhandler.NewInternalError(err, nil)
+		}
+		defer client.Close()
+
+		if err := client.AddUserToGroup(r.Context(), username, groupname); err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+
+			return dialogError{err: fmt.Errorf("error while adding user to group: %w", err)}, nil
+		}
+
+		w.WriteHeader(http.StatusOK)
+
+		return dialogSuccess{
+			username: username,
+			message:  "The user has been added to the group successfully.",
+		}, nil
+	}
+
+	return nil, fmt.Errorf("invalid method %q: %w", r.Method, webhandler.ErrBadRequest)
+}
+
+func (k *Kontakte) UserAccessMembership(w http.ResponseWriter, r *http.Request) (ui.Component, error) {
+	username := r.PathValue("username")
+
+	auth := webauth.GetAuth(r)
+	if auth == nil || !auth.Admin {
+		return nil, webhandler.NewRedirectError(PathIndex, http.StatusFound)
+	}
+
+	switch r.Method {
+	case http.MethodPost:
+		if err := r.ParseForm(); err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+
+			return dialogError{err: fmt.Errorf("invalid form: %w", err)}, nil
+		}
+
+		accessname := r.FormValue(membershipAccessID)
+		if accessname == "" {
+			w.WriteHeader(http.StatusBadRequest)
+
+			return dialogError{err: fmt.Errorf("missing access name: %w", webhandler.ErrBadRequest)}, nil
+		}
+
+		client, err := k.ldapFactory.NewClient(r.Context())
+		if err != nil {
+			return nil, webhandler.NewInternalError(err, nil)
+		}
+		defer client.Close()
+
+		if err := client.AddUserToAccess(r.Context(), username, accessname); err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+
+			return dialogError{err: fmt.Errorf("error while granting access: %w", err)}, nil
+		}
+
+		w.WriteHeader(http.StatusOK)
+
+		return dialogSuccess{
+			username: username,
+			message:  "The access has been granted successfully.",
+		}, nil
+	}
+
+	return nil, fmt.Errorf("invalid method %q: %w", r.Method, webhandler.ErrBadRequest)
+}
+
 func parseSSHPublicKeys(values []string) ([]ssh.PublicKey, error) {
 	keys := []ssh.PublicKey{}
 	seen := map[string]unit{}
@@ -173,6 +300,8 @@ func parseSSHPublicKeys(values []string) ([]ssh.PublicKey, error) {
 
 type user struct {
 	user     *ldap.User
+	groups   []*ldap.Group
+	accesses []*ldap.Access
 	editable bool
 	admin    bool
 }
@@ -238,6 +367,21 @@ var UserChangePasswordStyle = ui.MustParseStyle(`
 
 	&:focus {
 		outline-color: var(--theme-error-1) !important;
+	}
+`)
+
+var UserMembershipStyle = ui.MustParseStyle(`
+	margin-top: var(--size-3);
+`)
+
+var UserMembershipRowStyle = ui.MustParseStyle(`
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: var(--size-2);
+
+	& select {
+		flex: 1;
 	}
 `)
 
@@ -307,16 +451,68 @@ func (u user) Render(ctx ui.Context) g.Node {
 		components.HorizontalLine(ctx),
 
 		h.H2(ctx.Class(HeaderStyle), g.Text("Groups")),
-		h.Section(g.Map(u.user.Groups, func(group string) g.Node {
-			return groupLink(ctx, group)
-		})),
+		h.Section(
+			g.Map(u.user.Groups, func(group string) g.Node {
+				return groupLink(ctx, group)
+			}),
+
+			g.If(u.admin && len(u.groups) > 0, h.Form(
+				ctx.Class(UserMembershipStyle),
+				hx.Ext("response-targets"),
+				hx.Post(PathUserGroupMembership(u.user.Username)),
+				hx.Swap("innerHTML"),
+				g.Attr("hx-target-error", "#group-membership-error"),
+
+				h.Div(ctx.Class(UserMembershipRowStyle),
+					components.Select(
+						ctx,
+						h.ID(membershipGroupID),
+						h.Name(membershipGroupID),
+						g.Attr("aria-label", "Group"),
+						h.Option(h.Value(""), h.Disabled(), h.Selected(), g.Text("Select a group")),
+						g.Map(u.groups, func(group *ldap.Group) g.Node {
+							return h.Option(h.Value(group.Groupname), g.Text(group.Groupname))
+						}),
+					),
+					components.Button(ctx, h.Type("submit"), g.Text("Add group")),
+				),
+
+				h.Div(h.ID("group-membership-error")),
+			)),
+		),
 
 		components.HorizontalLine(ctx),
 
 		h.H2(ctx.Class(HeaderStyle), g.Text("Accesses")),
-		h.Section(g.Map(u.user.Accesses, func(access string) g.Node {
-			return accessLink(ctx, access)
-		})),
+		h.Section(
+			g.Map(u.user.Accesses, func(access string) g.Node {
+				return accessLink(ctx, access)
+			}),
+
+			g.If(u.admin && len(u.accesses) > 0, h.Form(
+				ctx.Class(UserMembershipStyle),
+				hx.Ext("response-targets"),
+				hx.Post(PathUserAccessMembership(u.user.Username)),
+				hx.Swap("innerHTML"),
+				g.Attr("hx-target-error", "#access-membership-error"),
+
+				h.Div(ctx.Class(UserMembershipRowStyle),
+					components.Select(
+						ctx,
+						h.ID(membershipAccessID),
+						h.Name(membershipAccessID),
+						g.Attr("aria-label", "Access"),
+						h.Option(h.Value(""), h.Disabled(), h.Selected(), g.Text("Select an access")),
+						g.Map(u.accesses, func(access *ldap.Access) g.Node {
+							return h.Option(h.Value(access.Accessname), g.Text(access.Accessname))
+						}),
+					),
+					components.Button(ctx, h.Type("submit"), g.Text("Add access")),
+				),
+
+				h.Div(h.ID("access-membership-error")),
+			)),
+		),
 	}
 }
 
