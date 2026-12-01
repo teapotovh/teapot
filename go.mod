@@ -61,7 +61,7 @@ require (
 	k8s.io/client-go v0.37.3
 	k8s.io/klog/v2 v2.140.0
 	k8s.io/kube-openapi v0.0.0-20260721132016-d427ff9ee9ad
-	maragu.dev/gomponents v1.3.0
+	maragu.dev/gomponents v1.4.0
 	maragu.dev/gomponents-htmx v0.6.1
 	sigs.k8s.io/controller-runtime v0.25.2
 	sigs.k8s.io/external-dns v0.24.0
