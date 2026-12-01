@@ -32,3 +32,7 @@ to `bazel/bin/go`, which runs the `rules_go`'s Go version.
 ## TMPDIR
 
 You may find the `TMPDIR` points to a non-existing directory. Feel free to use `TMPDIR=/tmp` instead.
+
+## Pull Requests
+
+NEVER merge or enable auto merge on a Pull Request on your own without the user asking you to.
