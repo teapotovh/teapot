@@ -28,6 +28,14 @@ func PathPasswd(username string) string {
 	return filepath.Join(PathUsers, username, "passwd")
 }
 
+func PathUserGroupMembership(username string) string {
+	return filepath.Join(PathUsers, username, "groups")
+}
+
+func PathUserAccessMembership(username string) string {
+	return filepath.Join(PathUsers, username, "accesses")
+}
+
 func PathGroup(name string) string {
 	return filepath.Join(PathGroups, name)
 }

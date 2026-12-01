@@ -23,12 +23,13 @@ type LDAPConfig struct {
 	RootDN     string
 	RootPasswd string
 
-	UsersDN      string
-	UsersFilter  string
-	GroupsDN     string
-	GroupsFilter string
-	AdminGroupDN string
-	AccessesDN   string
+	UsersDN        string
+	UsersFilter    string
+	GroupsDN       string
+	GroupsFilter   string
+	AdminGroupDN   string
+	AccessesDN     string
+	AccessesFilter string
 }
 
 // Authenticator authenticates users against their credentials.
@@ -48,12 +49,13 @@ type Factory struct {
 	rootDN     string
 	rootPasswd string
 
-	usersDN      string
-	usersFilter  *tmplstring.TMPL[userFilterTemplateValues]
-	groupsDN     string
-	groupsFilter *tmplstring.TMPL[groupFilterTemplateValues]
-	adminGroupDN string
-	accessesDN   string
+	usersDN        string
+	usersFilter    *tmplstring.TMPL[userFilterTemplateValues]
+	groupsDN       string
+	groupsFilter   *tmplstring.TMPL[groupFilterTemplateValues]
+	adminGroupDN   string
+	accessesDN     string
+	accessesFilter *tmplstring.TMPL[accessFilterTemplateValues]
 
 	clients atomic.Int32
 	metrics metrics
@@ -70,6 +72,11 @@ func NewFactory(config LDAPConfig, logger *slog.Logger) (*Factory, error) {
 		return nil, fmt.Errorf("error while parsing group filter template: %w", err)
 	}
 
+	accessesFilter, err := tmplstring.NewTMPL[accessFilterTemplateValues](config.AccessesFilter)
+	if err != nil {
+		return nil, fmt.Errorf("error while parsing access filter template: %w", err)
+	}
+
 	pool := newPool(config.URL, config.RootDN, config.Timeout, config.MaxConnections, logger)
 
 	fact := Factory{
@@ -80,12 +87,13 @@ func NewFactory(config LDAPConfig, logger *slog.Logger) (*Factory, error) {
 		rootDN:     config.RootDN,
 		rootPasswd: config.RootPasswd,
 
-		usersDN:      config.UsersDN,
-		usersFilter:  usersFilter,
-		groupsDN:     config.GroupsDN,
-		groupsFilter: groupsFilter,
-		adminGroupDN: config.AdminGroupDN,
-		accessesDN:   config.AccessesDN,
+		usersDN:        config.UsersDN,
+		usersFilter:    usersFilter,
+		groupsDN:       config.GroupsDN,
+		groupsFilter:   groupsFilter,
+		adminGroupDN:   config.AdminGroupDN,
+		accessesDN:     config.AccessesDN,
+		accessesFilter: accessesFilter,
 	}
 
 	fact.initMetrics()
@@ -125,12 +133,13 @@ func (f *Factory) NewClient(ctx context.Context) (client *Client, err error) {
 		conn:    conn,
 		metrics: &f.metrics,
 
-		usersDN:      f.usersDN,
-		usersFilter:  f.usersFilter,
-		groupsDN:     f.groupsDN,
-		groupsFilter: f.groupsFilter,
-		adminGroupDN: f.adminGroupDN,
-		accessesDN:   f.accessesDN,
+		usersDN:        f.usersDN,
+		usersFilter:    f.usersFilter,
+		groupsDN:       f.groupsDN,
+		groupsFilter:   f.groupsFilter,
+		adminGroupDN:   f.adminGroupDN,
+		accessesDN:     f.accessesDN,
+		accessesFilter: f.accessesFilter,
 	}, nil
 }
 

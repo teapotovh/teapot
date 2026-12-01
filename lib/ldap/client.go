@@ -28,6 +28,10 @@ type groupFilterTemplateValues struct {
 	Groupname string
 }
 
+type accessFilterTemplateValues struct {
+	Accessname string
+}
+
 // Client holds a connection to an LDAP server and can be used to perform
 // high-level user-management instructions on that server.
 type Client struct {
@@ -38,12 +42,13 @@ type Client struct {
 	errored bool
 	metrics *metrics
 
-	usersDN      string
-	usersFilter  *tmplstring.TMPL[userFilterTemplateValues]
-	groupsDN     string
-	groupsFilter *tmplstring.TMPL[groupFilterTemplateValues]
-	adminGroupDN string
-	accessesDN   string
+	usersDN        string
+	usersFilter    *tmplstring.TMPL[userFilterTemplateValues]
+	groupsDN       string
+	groupsFilter   *tmplstring.TMPL[groupFilterTemplateValues]
+	adminGroupDN   string
+	accessesDN     string
+	accessesFilter *tmplstring.TMPL[accessFilterTemplateValues]
 }
 
 func (c *Client) Authenticate(ctx context.Context, username string, password string) (user *User, err error) {

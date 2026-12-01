@@ -45,6 +45,11 @@ func LDAPFlagSet() (*flag.FlagSet, func() LDAPConfig) {
 		"ou=accesses,dc=teapot,dc=ovh",
 		"the base DN where access groups are stored",
 	)
+	accessesFilter := fs.String(
+		"ldap-accesses-filter",
+		"(&(objectClass=groupOfNames)(cn={{ .Accessname }}))",
+		"a templated filter to identify a unique access given the accessname",
+	)
 
 	return fs, func() LDAPConfig {
 		return LDAPConfig{
@@ -56,12 +61,13 @@ func LDAPFlagSet() (*flag.FlagSet, func() LDAPConfig) {
 			RootDN:     *rootDN,
 			RootPasswd: *rootPasswd,
 
-			UsersDN:      *usersDN,
-			UsersFilter:  *usersFilter,
-			GroupsDN:     *groupsDN,
-			GroupsFilter: *groupsFilter,
-			AdminGroupDN: *adminGroupDN,
-			AccessesDN:   *accessesDN,
+			UsersDN:        *usersDN,
+			UsersFilter:    *usersFilter,
+			GroupsDN:       *groupsDN,
+			GroupsFilter:   *groupsFilter,
+			AdminGroupDN:   *adminGroupDN,
+			AccessesDN:     *accessesDN,
+			AccessesFilter: *accessesFilter,
 		}
 	}
 }

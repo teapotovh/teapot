@@ -3,6 +3,7 @@ load("@rules_go//go:def.bzl", "go_library", "go_test")
 go_library(
     name = "ldap",
     srcs = [
+        "access.go",
         "client.go",
         "factory.go",
         "find.go",
