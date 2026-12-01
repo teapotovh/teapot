@@ -29,14 +29,14 @@ func (c *Client) findAccess(ctx context.Context, accessname string) (entry *ldap
 	return c.find(ctx, c.accessesDN, accessname, filter)
 }
 
-func (c *Client) mapAccess(entry *ldap.Entry) *Access {
-	return &Access{
+func (c *Client) mapAccess(entry *ldap.Entry) Access {
+	return Access{
 		DN:         entry.DN,
 		Accessname: entry.GetAttributeValue("cn"),
 	}
 }
 
-func (c *Client) Accesses(ctx context.Context) (accesses []*Access, err error) {
+func (c *Client) Accesses(ctx context.Context) (accesses []Access, err error) {
 	ctx, span := observability.TracerFromContext(ctx).Start(ctx, "Client.Accesses")
 	defer func() { observability.SpanEnd(span, err) }()
 

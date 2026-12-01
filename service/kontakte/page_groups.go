@@ -52,7 +52,7 @@ func (k *Kontakte) Groups(w http.ResponseWriter, r *http.Request) (ui.Component,
 }
 
 type groups struct {
-	groups []*ldap.Group
+	groups []ldap.Group
 }
 
 var GroupsLineStyle = ui.MustParseStyle(`
@@ -71,7 +71,7 @@ var GroupsLineStyle = ui.MustParseStyle(`
 func (u groups) Render(ctx ui.Context) g.Node {
 	return h.Section(
 		h.H2(ctx.Class(HeaderStyle), g.Text("Groups")),
-		g.Map(u.groups, func(group *ldap.Group) g.Node {
+		g.Map(u.groups, func(group ldap.Group) g.Node {
 			return h.Div(ctx.Class(GroupsLineStyle),
 				h.A(
 					hx.Boost("true"),

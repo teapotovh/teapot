@@ -16,7 +16,7 @@ var errLDAPDown = errors.New("LDAP is down")
 func TestUserCacheRefresh(t *testing.T) {
 	t.Parallel()
 
-	lister := &fakeUserLister{users: []*ldap.User{
+	lister := &fakeUserLister{users: []ldap.User{
 		{Username: "alice", UID: 1000},
 		{Username: "bob", UID: 1001},
 	}}
@@ -48,7 +48,7 @@ func TestUserCacheRefresh(t *testing.T) {
 func TestUserCacheRefreshKeepsOldUsersOnError(t *testing.T) {
 	t.Parallel()
 
-	lister := &fakeUserLister{users: []*ldap.User{{Username: "alice", UID: 1000}}}
+	lister := &fakeUserLister{users: []ldap.User{{Username: "alice", UID: 1000}}}
 
 	cache, err := newUserCache(UserCacheConfig{Interval: time.Minute}, nil, lister, nil)
 	if err != nil {
@@ -74,7 +74,7 @@ func TestUserCacheRefreshKeepsOldUsersOnError(t *testing.T) {
 func TestUserCacheRunRefreshesPeriodically(t *testing.T) {
 	t.Parallel()
 
-	lister := &fakeUserLister{users: []*ldap.User{{Username: "alice", UID: 1000}}}
+	lister := &fakeUserLister{users: []ldap.User{{Username: "alice", UID: 1000}}}
 
 	cache, err := newUserCache(UserCacheConfig{Interval: 10 * time.Millisecond}, nil, lister, nil)
 	if err != nil {
@@ -125,13 +125,13 @@ func TestNewUserCacheInvalidInterval(t *testing.T) {
 }
 
 type fakeUserLister struct {
-	users []*ldap.User
+	users []ldap.User
 	err   error
 	calls atomic.Int32
 }
 
 // ListUsers implements UserLister.
-func (l *fakeUserLister) ListUsers(context.Context) ([]*ldap.User, error) {
+func (l *fakeUserLister) ListUsers(context.Context) ([]ldap.User, error) {
 	l.calls.Add(1)
 
 	if l.err != nil {
