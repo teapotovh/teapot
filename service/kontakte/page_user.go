@@ -82,8 +82,8 @@ func (k *Kontakte) User(w http.ResponseWriter, r *http.Request) (ui.Component, e
 		}
 
 		var (
-			groups   []*ldap.Group
-			accesses []*ldap.Access
+			groups   []ldap.Group
+			accesses []ldap.Access
 		)
 
 		if auth.Admin {
@@ -169,7 +169,7 @@ func (k *Kontakte) User(w http.ResponseWriter, r *http.Request) (ui.Component, e
 func (k *Kontakte) listMemberships(
 	ctx context.Context,
 	client *ldap.Client,
-) ([]*ldap.Group, []*ldap.Access, error) {
+) ([]ldap.Group, []ldap.Access, error) {
 	groups, err := client.Groups(ctx)
 	if err != nil {
 		return nil, nil, fmt.Errorf("error while enumerating groups from LDAP: %w", err)
@@ -387,8 +387,8 @@ func parseSSHPublicKeys(values []string) ([]ssh.PublicKey, error) {
 
 type user struct {
 	user     *ldap.User
-	groups   []*ldap.Group
-	accesses []*ldap.Access
+	groups   []ldap.Group
+	accesses []ldap.Access
 	editable bool
 	admin    bool
 }
@@ -582,7 +582,7 @@ func (u user) Render(ctx ui.Context) g.Node {
 						h.Name(membershipGroupID),
 						g.Attr("aria-label", "Group"),
 						h.Option(h.Value(""), h.Disabled(), h.Selected(), g.Text("Select a group")),
-						g.Map(u.groups, func(group *ldap.Group) g.Node {
+						g.Map(u.groups, func(group ldap.Group) g.Node {
 							return h.Option(h.Value(group.Groupname), g.Text(group.Groupname))
 						}),
 					),
@@ -617,7 +617,7 @@ func (u user) Render(ctx ui.Context) g.Node {
 						h.Name(membershipAccessID),
 						g.Attr("aria-label", "Access"),
 						h.Option(h.Value(""), h.Disabled(), h.Selected(), g.Text("Select an access")),
-						g.Map(u.accesses, func(access *ldap.Access) g.Node {
+						g.Map(u.accesses, func(access ldap.Access) g.Node {
 							return h.Option(h.Value(access.Accessname), g.Text(access.Accessname))
 						}),
 					),

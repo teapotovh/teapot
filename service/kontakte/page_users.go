@@ -50,7 +50,7 @@ func (k *Kontakte) Users(w http.ResponseWriter, r *http.Request) (ui.Component, 
 }
 
 type users struct {
-	users []*ldap.User
+	users []ldap.User
 }
 
 var UsersLineStyle = ui.MustParseStyle(`
@@ -83,7 +83,7 @@ func (u users) Render(ctx ui.Context) g.Node {
 				g.Text("Add User"),
 			),
 		),
-		g.Map(u.users, func(user *ldap.User) g.Node {
+		g.Map(u.users, func(user ldap.User) g.Node {
 			return h.Div(ctx.Class(UsersLineStyle),
 				h.A(
 					hx.Boost("true"),

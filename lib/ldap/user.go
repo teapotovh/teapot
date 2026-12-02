@@ -46,7 +46,7 @@ func filterDN(dns []string, suffix string) (result []string) {
 	return result
 }
 
-func nextUID(users []*User) int {
+func nextUID(users []User) int {
 	id := minPOSIXID - 1
 
 	for _, user := range users {
@@ -56,7 +56,7 @@ func nextUID(users []*User) int {
 	return id + 1
 }
 
-func nextGID(users []*User, groups []*Group) int {
+func nextGID(users []User, groups []Group) int {
 	id := minPOSIXID - 1
 
 	for _, user := range users {
@@ -149,7 +149,7 @@ func (c *Client) mapUser(entry *ldap.Entry) (*User, error) {
 	}, nil
 }
 
-func (c *Client) Users(ctx context.Context) (users []*User, err error) {
+func (c *Client) Users(ctx context.Context) (users []User, err error) {
 	ctx, span := observability.TracerFromContext(ctx).Start(ctx, "Client.Users")
 	defer func() { observability.SpanEnd(span, err) }()
 
@@ -176,7 +176,7 @@ func (c *Client) Users(ctx context.Context) (users []*User, err error) {
 			return nil, fmt.Errorf("error while mapping user %q: %w", username, err)
 		}
 
-		users = append(users, user)
+		users = append(users, *user)
 	}
 
 	return users, nil

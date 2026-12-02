@@ -55,7 +55,7 @@ func TestMapUserSSHPublicKeys(t *testing.T) {
 func TestNextUID(t *testing.T) {
 	t.Parallel()
 
-	users := []*User{
+	users := []User{
 		{UID: 2000, GID: 2000},
 		{UID: 2002, GID: 2010},
 	}
@@ -72,11 +72,11 @@ func TestNextUIDEmpty(t *testing.T) {
 func TestNextGID(t *testing.T) {
 	t.Parallel()
 
-	users := []*User{
+	users := []User{
 		{UID: 2000, GID: 2000},
 		{UID: 2002, GID: 2002},
 	}
-	groups := []*Group{
+	groups := []Group{
 		{GID: 2001},
 		{GID: 2005},
 	}

@@ -73,11 +73,11 @@ func TestUserMembershipForm(t *testing.T) {
 			},
 			Accesses: []string{"cn=mail,ou=accesses,dc=teapot,dc=ovh"},
 		},
-		groups: []*ldap.Group{
+		groups: []ldap.Group{
 			{Groupname: "users", GID: 2000},
 			{Groupname: "developers", GID: 2001},
 		},
-		accesses: []*ldap.Access{
+		accesses: []ldap.Access{
 			{Accessname: "mail"},
 		},
 		admin: true,

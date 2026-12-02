@@ -24,7 +24,7 @@ type UserCacheConfig struct {
 // UserLister lists all users from an external directory.
 type UserLister interface {
 	// ListUsers returns all users.
-	ListUsers(ctx context.Context) ([]*ldap.User, error)
+	ListUsers(ctx context.Context) ([]ldap.User, error)
 }
 
 type ldapUserLister struct {
@@ -32,7 +32,7 @@ type ldapUserLister struct {
 }
 
 // ListUsers implements UserLister.
-func (l ldapUserLister) ListUsers(ctx context.Context) ([]*ldap.User, error) {
+func (l ldapUserLister) ListUsers(ctx context.Context) ([]ldap.User, error) {
 	client, err := l.factory.NewClient(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("could not create LDAP client: %w", err)

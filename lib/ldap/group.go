@@ -79,7 +79,7 @@ func (c *Client) Group(ctx context.Context, groupname string) (group *Group, err
 	return c.mapGroup(entry)
 }
 
-func (c *Client) Groups(ctx context.Context) (groups []*Group, err error) {
+func (c *Client) Groups(ctx context.Context) (groups []Group, err error) {
 	ctx, span := observability.TracerFromContext(ctx).Start(ctx, "Client.Groups")
 	defer func() { observability.SpanEnd(span, err) }()
 
@@ -106,7 +106,7 @@ func (c *Client) Groups(ctx context.Context) (groups []*Group, err error) {
 			return nil, fmt.Errorf("error while mapping group %q: %w", groupname, err)
 		}
 
-		groups = append(groups, group)
+		groups = append(groups, *group)
 	}
 
 	return groups, nil
