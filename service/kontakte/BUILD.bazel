@@ -43,6 +43,7 @@ go_test(
     srcs = [
         "page_new_user_test.go",
         "page_user_test.go",
+        "page_users_test.go",
     ],
     embed = [":kontakte"],
     deps = [

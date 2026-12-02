@@ -3,6 +3,7 @@ package kontakte
 import (
 	"fmt"
 	"net/http"
+	"slices"
 
 	g "maragu.dev/gomponents"
 	hx "maragu.dev/gomponents-htmx"
@@ -35,8 +36,20 @@ func (k *Kontakte) Users(w http.ResponseWriter, r *http.Request) (ui.Component, 
 			return nil, webhandler.NewInternalError(fmt.Errorf("error while enumerating users from LDAP: %w", err), nil)
 		}
 
+		groups, accesses, err := k.listMemberships(r.Context(), client)
+		if err != nil {
+			return nil, webhandler.NewInternalError(err, nil)
+		}
+
+		group := r.URL.Query().Get(membershipGroupID)
+		access := r.URL.Query().Get(membershipAccessID)
+
 		component := users{
-			users: usrs,
+			users:    filterUsers(usrs, group, access),
+			groups:   groups,
+			accesses: accesses,
+			group:    group,
+			access:   access,
 		}
 
 		return webhandler.NewPage(
@@ -50,8 +63,24 @@ func (k *Kontakte) Users(w http.ResponseWriter, r *http.Request) (ui.Component, 
 }
 
 type users struct {
-	users []ldap.User
+	users    []ldap.User
+	groups   []ldap.Group
+	accesses []ldap.Access
+	group    string
+	access   string
 }
+
+var UsersFilterStyle = ui.MustParseStyle(`
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: var(--size-2);
+	margin-bottom: var(--size-3);
+
+	& select {
+		flex: 1;
+	}
+`)
 
 var UsersLineStyle = ui.MustParseStyle(`
 	border: 1px solid var(--theme-wireframe-0);
@@ -83,6 +112,40 @@ func (u users) Render(ctx ui.Context) g.Node {
 				g.Text("Add User"),
 			),
 		),
+		h.Form(
+			ctx.Class(UsersFilterStyle),
+			h.Method("get"),
+			h.Action(PathUsers),
+			components.Select(
+				ctx,
+				h.ID(membershipGroupID),
+				h.Name(membershipGroupID),
+				g.Attr("aria-label", "Group"),
+				h.Option(h.Value(""), g.If(u.group == "", h.Selected()), g.Text("All groups")),
+				g.Map(u.groups, func(group ldap.Group) g.Node {
+					return h.Option(
+						h.Value(group.Groupname),
+						g.If(u.group == group.Groupname, h.Selected()),
+						g.Text(group.Groupname),
+					)
+				}),
+			),
+			components.Select(
+				ctx,
+				h.ID(membershipAccessID),
+				h.Name(membershipAccessID),
+				g.Attr("aria-label", "Access"),
+				h.Option(h.Value(""), g.If(u.access == "", h.Selected()), g.Text("All accesses")),
+				g.Map(u.accesses, func(access ldap.Access) g.Node {
+					return h.Option(
+						h.Value(access.Accessname),
+						g.If(u.access == access.Accessname, h.Selected()),
+						g.Text(access.Accessname),
+					)
+				}),
+			),
+			components.Button(ctx, h.Type("submit"), g.Text("Filter")),
+		),
 		g.Map(u.users, func(user ldap.User) g.Node {
 			return h.Div(ctx.Class(UsersLineStyle),
 				h.A(
@@ -99,4 +162,26 @@ func (u users) Render(ctx ui.Context) g.Node {
 			)
 		}),
 	)
+}
+
+func filterUsers(users []ldap.User, group, access string) []ldap.User {
+	filtered := make([]ldap.User, 0, len(users))
+
+	for _, user := range users {
+		if group != "" && !slices.ContainsFunc(user.Groups, func(dn string) bool {
+			return nameFromDN(dn) == group
+		}) {
+			continue
+		}
+
+		if access != "" && !slices.ContainsFunc(user.Accesses, func(dn string) bool {
+			return nameFromDN(dn) == access
+		}) {
+			continue
+		}
+
+		filtered = append(filtered, user)
+	}
+
+	return filtered
 }
