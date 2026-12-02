@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -472,7 +473,7 @@ var UserRemoveButtonStyle = ui.MustParseStyle(`
 `)
 
 var UserMembershipStyle = ui.MustParseStyle(`
-	margin-top: var(--size-3);
+	margin-top: var(--size-7);
 `)
 
 var UserMembershipRowStyle = ui.MustParseStyle(`
@@ -519,6 +520,14 @@ func (u user) Render(ctx ui.Context) g.Node {
 		"",
 		u.editable,
 	))
+
+	groups := slices.DeleteFunc(slices.Clone(u.groups), func(group ldap.Group) bool {
+		return slices.Contains(u.user.Groups, group.DN)
+	})
+
+	accesses := slices.DeleteFunc(slices.Clone(u.accesses), func(access ldap.Access) bool {
+		return slices.Contains(u.user.Accesses, access.DN)
+	})
 
 	return g.Group{
 		h.H2(ctx.Class(HeaderStyle), g.Text("Overview")),
@@ -568,7 +577,7 @@ func (u user) Render(ctx ui.Context) g.Node {
 
 			g.If(u.admin, h.Div(h.ID(membershipGroupRemovalErrorID))),
 
-			g.If(u.admin && len(u.groups) > 0, h.Form(
+			g.If(u.admin && len(groups) > 0, h.Form(
 				ctx.Class(UserMembershipStyle),
 				hx.Ext("response-targets"),
 				hx.Post(PathUserGroupMembership(u.user.Username)),
@@ -582,7 +591,7 @@ func (u user) Render(ctx ui.Context) g.Node {
 						h.Name(membershipGroupID),
 						g.Attr("aria-label", "Group"),
 						h.Option(h.Value(""), h.Disabled(), h.Selected(), g.Text("Select a group")),
-						g.Map(u.groups, func(group ldap.Group) g.Node {
+						g.Map(groups, func(group ldap.Group) g.Node {
 							return h.Option(h.Value(group.Groupname), g.Text(group.Groupname))
 						}),
 					),
@@ -603,7 +612,7 @@ func (u user) Render(ctx ui.Context) g.Node {
 
 			g.If(u.admin, h.Div(h.ID(membershipAccessRemovalErrorID))),
 
-			g.If(u.admin && len(u.accesses) > 0, h.Form(
+			g.If(u.admin && len(accesses) > 0, h.Form(
 				ctx.Class(UserMembershipStyle),
 				hx.Ext("response-targets"),
 				hx.Post(PathUserAccessMembership(u.user.Username)),
@@ -617,7 +626,7 @@ func (u user) Render(ctx ui.Context) g.Node {
 						h.Name(membershipAccessID),
 						g.Attr("aria-label", "Access"),
 						h.Option(h.Value(""), h.Disabled(), h.Selected(), g.Text("Select an access")),
-						g.Map(u.accesses, func(access ldap.Access) g.Node {
+						g.Map(accesses, func(access ldap.Access) g.Node {
 							return h.Option(h.Value(access.Accessname), g.Text(access.Accessname))
 						}),
 					),

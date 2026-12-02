@@ -141,6 +141,47 @@ func TestUserMembershipForm(t *testing.T) {
 	}
 }
 
+func TestUserMembershipFormExcludesMemberships(t *testing.T) {
+	t.Parallel()
+
+	component := user{
+		user: &ldap.User{
+			Username: "alice",
+			Groups:   []string{"cn=developers,ou=groups,dc=teapot,dc=ovh"},
+			Accesses: []string{"cn=mail,ou=accesses,dc=teapot,dc=ovh"},
+		},
+		groups: []ldap.Group{
+			{DN: "cn=developers,ou=groups,dc=teapot,dc=ovh", Groupname: "developers"},
+			{DN: "cn=operators,ou=groups,dc=teapot,dc=ovh", Groupname: "operators"},
+		},
+		accesses: []ldap.Access{
+			{DN: "cn=mail,ou=accesses,dc=teapot,dc=ovh", Accessname: "mail"},
+			{DN: "cn=vpn,ou=accesses,dc=teapot,dc=ovh", Accessname: "vpn"},
+		},
+		admin: true,
+	}
+
+	var buf bytes.Buffer
+
+	if err := component.Render(testContext{}).Render(&buf); err != nil {
+		t.Fatalf("Render: %v", err)
+	}
+
+	html := buf.String()
+
+	for _, value := range []string{`<option value="operators"`, `<option value="vpn"`} {
+		if !strings.Contains(html, value) {
+			t.Errorf("membership forms do not contain %s", value)
+		}
+	}
+
+	for _, value := range []string{`<option value="developers"`, `<option value="mail"`} {
+		if strings.Contains(html, value) {
+			t.Errorf("membership forms contain existing membership %s", value)
+		}
+	}
+}
+
 func TestUserMailInput(t *testing.T) {
 	t.Parallel()
 
