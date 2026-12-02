@@ -26,11 +26,11 @@ func TestWriteTarGz(t *testing.T) {
 		t.Fatalf("Mkdir: %v", err)
 	}
 
-	if err := fs.Put(ctx, "/dir/a.txt", strings.NewReader("hello")); err != nil {
+	if err := putFile(ctx, fs, "/dir/a.txt", strings.NewReader("hello")); err != nil {
 		t.Fatalf("Put: %v", err)
 	}
 
-	if err := fs.Put(ctx, "/b.txt", strings.NewReader("world")); err != nil {
+	if err := putFile(ctx, fs, "/b.txt", strings.NewReader("world")); err != nil {
 		t.Fatalf("Put: %v", err)
 	}
 
@@ -150,4 +150,17 @@ func newTestStore(t *testing.T) (*store.Store, context.Context) {
 	})
 
 	return storage, ctx
+}
+
+func putFile(ctx context.Context, fs *store.FS, path string, r io.Reader) error {
+	writer, err := fs.Put(ctx, path)
+	if err != nil {
+		return err
+	}
+
+	if _, err := io.Copy(writer, r); err != nil {
+		return errors.Join(err, writer.Abort())
+	}
+
+	return writer.Close()
 }

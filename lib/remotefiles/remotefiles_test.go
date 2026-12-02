@@ -294,15 +294,51 @@ func (b fakeBlobs) Get(
 }
 
 // Put implements s3cache.Blob.
-func (b fakeBlobs) Put(_ context.Context, key string, r io.Reader) (s3cache.Hash, error) {
-	data, err := io.ReadAll(r)
-	if err != nil {
-		return s3cache.ZeroHash, err
+func (b fakeBlobs) Put(_ context.Context, key string) (s3cache.Writer, error) {
+	return &fakeBlobWriter{blobs: b, key: key}, nil
+}
+
+type fakeBlobWriter struct {
+	blobs  fakeBlobs
+	key    string
+	data   []byte
+	hash   s3cache.Hash
+	done   bool
+	closed bool
+}
+
+// WriteAt implements s3cache.Writer.
+func (w *fakeBlobWriter) WriteAt(p []byte, off int64) (int, error) {
+	if end := off + int64(len(p)); end > int64(len(w.data)) {
+		data := make([]byte, end)
+		copy(data, w.data)
+		w.data = data
 	}
 
-	b[key] = data
+	copy(w.data[off:], p)
 
-	return s3cache.HashBytes(data), nil
+	return len(p), nil
+}
+
+// Close implements s3cache.Writer.
+func (w *fakeBlobWriter) Close() error {
+	w.hash = s3cache.HashBytes(w.data)
+	w.done = true
+	w.blobs[w.key] = w.data
+
+	return nil
+}
+
+// Hash implements s3cache.Writer.
+func (w *fakeBlobWriter) Hash() (s3cache.Hash, bool) {
+	return w.hash, w.done
+}
+
+// Abort implements s3cache.Writer.
+func (w *fakeBlobWriter) Abort() error {
+	w.closed = true
+
+	return nil
 }
 
 // Remove implements s3cache.Blob.

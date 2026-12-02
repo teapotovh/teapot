@@ -2,6 +2,8 @@ package grpc
 
 import (
 	"context"
+	"errors"
+	"io"
 	"log/slog"
 	"net"
 	"strings"
@@ -29,7 +31,7 @@ func TestServerStat(t *testing.T) {
 		t.Fatalf("Mkdir: %v", err)
 	}
 
-	if err := fs.Put(ctx, "/a/f", strings.NewReader("hello")); err != nil {
+	if err := putFile(ctx, fs, "/a/f", strings.NewReader("hello")); err != nil {
 		t.Fatalf("Put: %v", err)
 	}
 
@@ -63,7 +65,7 @@ func TestServerList(t *testing.T) {
 	}
 
 	for _, name := range []string{"b", "a"} {
-		if err := fs.Put(ctx, "/a/"+name, strings.NewReader("x")); err != nil {
+		if err := putFile(ctx, fs, "/a/"+name, strings.NewReader("x")); err != nil {
 			t.Fatalf("Put(%q): %v", name, err)
 		}
 	}
@@ -89,7 +91,7 @@ func TestServerErrorMapping(t *testing.T) {
 		t.Fatalf("Mkdir: %v", err)
 	}
 
-	if err := fs.Put(ctx, "/a/f", strings.NewReader("x")); err != nil {
+	if err := putFile(ctx, fs, "/a/f", strings.NewReader("x")); err != nil {
 		t.Fatalf("Put: %v", err)
 	}
 
@@ -209,4 +211,17 @@ func (s readyService) Run(step run.Step) error {
 	<-step.Context().Done()
 
 	return nil
+}
+
+func putFile(ctx context.Context, fs *store.FS, path string, r io.Reader) error {
+	writer, err := fs.Put(ctx, path)
+	if err != nil {
+		return err
+	}
+
+	if _, err := io.Copy(writer, r); err != nil {
+		return errors.Join(err, writer.Abort())
+	}
+
+	return writer.Close()
 }
