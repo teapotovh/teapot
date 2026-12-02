@@ -17,8 +17,10 @@ import (
 	"github.com/teapotovh/teapot/lib/log"
 	"github.com/teapotovh/teapot/lib/observability"
 	"github.com/teapotovh/teapot/lib/run"
+	"github.com/teapotovh/teapot/lib/sshsrv"
 	"github.com/teapotovh/teapot/service/files"
 	filesgrpc "github.com/teapotovh/teapot/service/files/grpc"
+	"github.com/teapotovh/teapot/service/files/sftp"
 	"github.com/teapotovh/teapot/service/files/web"
 	"github.com/teapotovh/teapot/service/files/webdav"
 )
@@ -32,6 +34,7 @@ const (
 	CodeWebDav        = -6
 	CodeWeb           = -7
 	CodeRun           = -8
+	CodeSFTP          = -9
 )
 
 const (
@@ -40,7 +43,12 @@ const (
 )
 
 func main() {
-	components := flag.StringSliceP("components", "c", []string{"grpc", "webdav", "web"}, "list of components to run")
+	components := flag.StringSliceP(
+		"components",
+		"c",
+		[]string{"grpc", "webdav", "web", "sftp"},
+		"list of components to run",
+	)
 
 	fs, getLogConfig := log.LogFlagSet()
 	flag.CommandLine.AddFlagSet(fs)
@@ -49,6 +57,8 @@ func main() {
 	fs, getHTTPSrvConfig := httpsrv.HTTPSrvFlagSet()
 	flag.CommandLine.AddFlagSet(fs)
 	fs, getGRPCSrvConfig := grpcsrv.GRPCSrvFlagSet()
+	flag.CommandLine.AddFlagSet(fs)
+	fs, getSSHSrvConfig := sshsrv.SSHSrvFlagSet()
 	flag.CommandLine.AddFlagSet(fs)
 	fs, getFilesConfig := files.FilesFlagSet()
 	flag.CommandLine.AddFlagSet(fs)
@@ -121,6 +131,25 @@ func main() {
 		observability.RegisterMetrics(webdav)
 	}
 
+	var sshServer *sshsrv.SSHSrv
+
+	if slices.Contains(*components, "sftp") {
+		sftpService := sftp.NewSFTP(files, logger.With("sub", "sftp"))
+
+		sshServer, err = sshsrv.NewSSHSrv(getSSHSrvConfig(), sftpService, logger.With("sub", "sshsrv"))
+		if err != nil {
+			logger.Error("error while initiating the sftp subsystem", "err", err)
+			os.Exit(CodeSFTP)
+		}
+
+		sshServer.Register(sshsrv.SubsystemSFTP, sftpService)
+
+		observability.RegisterMetrics(sftpService)
+		observability.RegisterMetrics(sshServer)
+		observability.RegisterReadyz(sshServer)
+		observability.RegisterLivez(sshServer)
+	}
+
 	if slices.Contains(*components, "web") {
 		web, err := web.NewWeb(files, getWebConfig(), logger.With("sub", "web"))
 		if err != nil {
@@ -135,6 +164,10 @@ func main() {
 	run.Add("httpsrv", httpsrv, nil)
 	run.Add("grpcsrv", grpcsrv, nil)
 	run.Add("observability", observability, nil)
+
+	if sshServer != nil {
+		run.Add("sshsrv", sshServer, nil)
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
