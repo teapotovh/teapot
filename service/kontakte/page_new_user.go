@@ -59,6 +59,7 @@ func (k *Kontakte) NewUser(w http.ResponseWriter, r *http.Request) (ui.Component
 		firstname := strings.TrimSpace(r.FormValue(firstNameID))
 		lastname := strings.TrimSpace(r.FormValue(lastNameID))
 		mail := strings.TrimSpace(r.FormValue(mailID))
+		recoveryMail := strings.TrimSpace(r.FormValue(recoveryMailID))
 		password := r.FormValue(passwordID)
 		repeatPassword := r.FormValue(repeatPasswordID)
 
@@ -108,6 +109,7 @@ func (k *Kontakte) NewUser(w http.ResponseWriter, r *http.Request) (ui.Component
 			Firstname:     firstname,
 			Lastname:      lastname,
 			Mail:          mail,
+			RecoveryMail:  recoveryMail,
 			Home:          homePrefix + username,
 			SSHPublicKeys: sshPublicKeys,
 		}
@@ -185,6 +187,7 @@ func (newUser) Render(ctx ui.Context) g.Node {
 			components.ValueInput(ctx, firstNameID, "text", "First Name", "", true),
 			components.ValueInput(ctx, lastNameID, "text", "Last Name", "", true),
 			components.ValueInput(ctx, mailID, "text", "Mail", "", true),
+			components.ValueInput(ctx, recoveryMailID, "text", "Recovery Mail", "", true),
 			components.ValueInput(ctx, sshPublicKeyID, "text", "SSH Public Key", "", true),
 			components.Input(ctx, passwordID, "password", "Password", ctx.Class(NewUserPasswdStyle)),
 			components.Input(ctx, repeatPasswordID, "password", "Repeat password"),

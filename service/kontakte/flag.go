@@ -5,6 +5,7 @@ import (
 
 	"github.com/teapotovh/teapot/lib/httplog"
 	"github.com/teapotovh/teapot/lib/ldap"
+	"github.com/teapotovh/teapot/lib/sendmail"
 	"github.com/teapotovh/teapot/lib/webauth"
 	"github.com/teapotovh/teapot/lib/webhandler"
 )
@@ -24,12 +25,16 @@ func KontakteFlagSet() (*flag.FlagSet, func() KontakteConfig) {
 	webAuthFS, getWebAuthConfig := webauth.WebAuthFlagSet("kontakte")
 	fs.AddFlagSet(webAuthFS)
 
+	sendMailFS, getSendMailConfig := sendmail.SendMailFlagSet()
+	fs.AddFlagSet(sendMailFS)
+
 	return fs, func() KontakteConfig {
 		return KontakteConfig{
 			HTTPLog:    getHTTPLogConfig(),
 			WebHandler: getWebHandlerConfig(),
 			LDAP:       getLDAPConfig(),
 			WebAuth:    getWebAuthConfig(),
+			Mail:       getSendMailConfig(),
 		}
 	}
 }

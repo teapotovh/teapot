@@ -34,6 +34,8 @@ type WebAuth struct {
 	logger *slog.Logger
 
 	auth     *httpauth.JWTAuth
+	secret   string
+	issuer   string
 	resetURL *url.URL
 
 	loginPath  string
@@ -61,6 +63,8 @@ func NewWebAuth(
 		logger: logger,
 
 		auth:     auth,
+		secret:   config.JWTAuth.Secret,
+		issuer:   config.JWTAuth.Issuser,
 		resetURL: resetURL,
 
 		loginPath:  options.LoginPath,
