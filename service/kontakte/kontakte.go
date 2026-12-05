@@ -9,6 +9,8 @@ import (
 	"github.com/teapotovh/teapot/lib/httplog"
 	"github.com/teapotovh/teapot/lib/ldap"
 	"github.com/teapotovh/teapot/lib/run"
+	"github.com/teapotovh/teapot/lib/sendmail"
+	"github.com/teapotovh/teapot/lib/tmplstring"
 	"github.com/teapotovh/teapot/lib/ui"
 	"github.com/teapotovh/teapot/lib/webauth"
 	"github.com/teapotovh/teapot/lib/webhandler"
@@ -19,10 +21,12 @@ import (
 type Kontakte struct {
 	logger *slog.Logger
 
-	httpLog     *httplog.HTTPLog
-	webHandler  *webhandler.WebHandler
-	ldapFactory *ldap.Factory
-	webAuth     *webauth.WebAuth
+	httpLog          *httplog.HTTPLog
+	webHandler       *webhandler.WebHandler
+	ldapFactory      *ldap.Factory
+	webAuth          *webauth.WebAuth
+	mailer           *sendmail.SendMail
+	recoveryMailTmpl *tmplstring.TMPL[recoveryMailData]
 }
 
 type KontakteConfig struct {
@@ -30,6 +34,7 @@ type KontakteConfig struct {
 	WebHandler webhandler.WebHandlerConfig
 	LDAP       ldap.LDAPConfig
 	WebAuth    webauth.WebAuthConfig
+	Mail       sendmail.SendMailConfig
 }
 
 func NewKontakte(config KontakteConfig, logger *slog.Logger) (*Kontakte, error) {
@@ -65,13 +70,25 @@ func NewKontakte(config KontakteConfig, logger *slog.Logger) (*Kontakte, error) 
 		return nil, fmt.Errorf("error while constructing webauth: %w", err)
 	}
 
+	recoveryMailTmpl, err := tmplstring.NewTMPL[recoveryMailData](recoveryMailTemplate)
+	if err != nil {
+		return nil, fmt.Errorf("error while parsing recovery mail template: %w", err)
+	}
+
+	mailer, err := sendmail.NewSendMail(config.Mail)
+	if err != nil {
+		return nil, fmt.Errorf("error while constructing mailer: %w", err)
+	}
+
 	kontakte := Kontakte{
 		logger: logger,
 
-		httpLog:     httpLog,
-		webHandler:  webHandler,
-		ldapFactory: ldapFactory,
-		webAuth:     webAuth,
+		httpLog:          httpLog,
+		webHandler:       webHandler,
+		ldapFactory:      ldapFactory,
+		webAuth:          webAuth,
+		mailer:           mailer,
+		recoveryMailTmpl: recoveryMailTmpl,
 	}
 
 	return &kontakte, nil
@@ -100,6 +117,8 @@ func (k *Kontakte) Handler(prefix string) http.Handler {
 
 	mux.Handle(PathLogin, k.webHandler.Adapt(k.webAuth.Login))
 	mux.Handle(PathLogout, k.webHandler.Adapt(k.webAuth.Logout))
+
+	mux.Handle(PathRecover, k.webHandler.Adapt(k.RecoverPasswd))
 
 	mux.Handle(PathUsers, k.webHandler.Adapt(k.Users))
 	mux.Handle(PathNewUser, k.webHandler.Adapt(k.NewUser))

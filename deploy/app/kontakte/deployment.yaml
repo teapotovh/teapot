@@ -31,6 +31,9 @@ spec:
         - --ldap-root-dn=$(LDAP_BIND_DN)
         - --ldap-root-passwd=$(LDAP_BIND_PASSWORD)
         - --httpauth-jwt-secret=$(JWT_SECRET)
+        - --mail-address=sendmail-postfix-server:25
+        - --mail-from=kontakte@sendmail.teapot.ovh
+        - --webauth-reset-password-url=https://user.teapot.ovh/recover
         env:
         - name: LDAP_BIND_DN
           valueFrom:

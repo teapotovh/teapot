@@ -74,7 +74,8 @@ func (wa *WebAuth) Login(w http.ResponseWriter, r *http.Request) (ui.Component, 
 			return nil, webhandler.NewRedirectError(wa.redirectPath(r, *auth), http.StatusFound)
 		}
 
-		component := login{path: wa.loginPath, from: r.URL.Query().Get(queryFrom)}
+		component := login{
+			path: wa.loginPath, from: r.URL.Query().Get(queryFrom), resetURL: wa.ResetPasswordURL()}
 
 		return webhandler.NewPage(
 			pagetitle.Title("Login", wa.app),
@@ -139,12 +140,18 @@ var LoginInputStyle = ui.MustParseStyle(`
 const errorContainerID = "error-container"
 
 type login struct {
-	path string
-	from string
+	path     string
+	from     string
+	resetURL string
 }
 
+var LoginRecoveryStyle = ui.MustParseStyle(`
+	align-self: center;
+	margin-right: auto;
+	color: var(--theme-brand-1);
+`)
+
 func (l login) Render(ctx ui.Context) g.Node {
-	// TODO: add password recovery URL
 	return h.Div(ctx.Class(LoginBoxStyle),
 		h.H2(g.Text("Login")),
 		h.Form(
@@ -157,6 +164,11 @@ func (l login) Render(ctx ui.Context) g.Node {
 			components.Input(ctx, "username", "text", "Username", ctx.Class(LoginInputStyle)),
 			components.Input(ctx, "password", "password", "Password", ctx.Class(LoginInputStyle)),
 			h.Div(h.Class("buttons"),
+				g.If(l.resetURL != "", h.A(
+					ctx.Class(LoginRecoveryStyle),
+					h.Href(l.resetURL),
+					g.Text("Forgot your password?"),
+				)),
 				components.Button(ctx, h.Type("submit"), g.Text("Login")),
 			),
 

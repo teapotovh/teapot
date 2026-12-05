@@ -35,6 +35,7 @@ func TestMapUserSSHPublicKeys(t *testing.T) {
 		"givenname":     {"Alice"},
 		"sn":            {"Doe"},
 		"mail":          {"alice@example.com"},
+		"recoverymail":  {"alice-recovery@example.com"},
 		"homedirectory": {"/home/alice"},
 		"uidnumber":     {"1000"},
 		"gidnumber":     {"1000"},
@@ -45,6 +46,7 @@ func TestMapUserSSHPublicKeys(t *testing.T) {
 
 	user, err := client.mapUser(entry)
 	require.NoError(t, err)
+	require.Equal(t, "alice-recovery@example.com", user.RecoveryMail)
 	require.Len(t, user.SSHPublicKeys, len(keys))
 
 	for i := range keys {

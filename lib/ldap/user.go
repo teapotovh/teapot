@@ -27,6 +27,7 @@ type User struct {
 	Firstname     string
 	Lastname      string
 	Mail          string
+	RecoveryMail  string
 	Home          string
 	SSHPublicKeys []ssh.PublicKey
 	Groups        []string
@@ -75,6 +76,7 @@ func userAttributes(user User) map[string][]string {
 		"givenname":     {user.Firstname},
 		"sn":            {user.Lastname},
 		"mail":          {user.Mail},
+		"recoverymail":  {user.RecoveryMail},
 		"homedirectory": {user.Home},
 		"uidnumber":     {strconv.Itoa(user.UID)},
 		"gidnumber":     {strconv.Itoa(user.GID)},
@@ -98,6 +100,7 @@ func (c *Client) mapUser(entry *ldap.Entry) (*User, error) {
 	firstname := entry.GetAttributeValue("givenname")
 	lastname := entry.GetAttributeValue("sn")
 	mail := entry.GetAttributeValue("mail")
+	recoveryMail := entry.GetAttributeValue("recoverymail")
 	rawUID := entry.GetAttributeValue("uidnumber")
 
 	uid, err := strconv.Atoi(rawUID)
@@ -138,6 +141,7 @@ func (c *Client) mapUser(entry *ldap.Entry) (*User, error) {
 		Firstname:     firstname,
 		Lastname:      lastname,
 		Mail:          mail,
+		RecoveryMail:  recoveryMail,
 		UID:           uid,
 		GID:           gid,
 		Home:          home,

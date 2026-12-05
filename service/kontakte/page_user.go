@@ -36,6 +36,7 @@ const (
 	firstNameID    = "firstname"
 	lastNameID     = "lastname"
 	mailID         = "mail"
+	recoveryMailID = "recoverymail"
 	homeID         = "home"
 	uidID          = "uid"
 	userGIDID      = "gid"
@@ -145,6 +146,7 @@ func (k *Kontakte) User(w http.ResponseWriter, r *http.Request) (ui.Component, e
 
 		usr.Firstname = r.FormValue(firstNameID)
 		usr.Lastname = r.FormValue(lastNameID)
+		usr.RecoveryMail = r.FormValue(recoveryMailID)
 		usr.SSHPublicKeys = sshPublicKeys
 
 		if auth.Admin {
@@ -544,6 +546,14 @@ func (u user) Render(ctx ui.Context) g.Node {
 				components.ValueInput(ctx, firstNameID, "text", "First Name", u.user.Firstname, u.editable),
 				components.ValueInput(ctx, lastNameID, "text", "Last Name", u.user.Lastname, u.editable),
 				components.ValueInput(ctx, mailID, "text", "Mail", u.user.Mail, u.admin),
+				components.ValueInput(
+					ctx,
+					recoveryMailID,
+					"text",
+					"Recovery Mail",
+					u.user.RecoveryMail,
+					u.editable,
+				),
 				components.ValueInput(ctx, homeID, "text", "Unix Home", u.user.Home, false),
 				components.ValueInput(ctx, uidID, "text", "Unix UID", strconv.Itoa(u.user.UID), false),
 				components.ValueInput(ctx, userGIDID, "text", "Unix GID", strconv.Itoa(u.user.GID), false),

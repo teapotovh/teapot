@@ -13,9 +13,10 @@ const (
 	PathLogin  = "/login"
 	PathLogout = "/logout"
 
-	PathIndex  = "/"
-	PathUsers  = "/users"
-	PathGroups = "/groups"
+	PathIndex   = "/"
+	PathUsers   = "/users"
+	PathGroups  = "/groups"
+	PathRecover = "/recover"
 
 	PathNewUser = "/users/new"
 )
