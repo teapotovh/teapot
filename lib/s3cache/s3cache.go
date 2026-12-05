@@ -14,6 +14,8 @@ import (
 	"uuid"
 
 	"github.com/minio/minio-go/v7"
+
+	"github.com/teapotovh/teapot/lib/wideevent"
 )
 
 var (
@@ -123,6 +125,10 @@ func NewS3Cache(config S3CacheConfig, client *minio.Client, logger *slog.Logger)
 // populate the local cache.
 func (c *S3Cache) Put(ctx context.Context, key string) (Writer, error) {
 	ctx, cancel := context.WithCancel(ctx)
+	ctx, event, handle := wideevent.Start[PutWideEvent](ctx, "Put")
+
+	event.Bucket = c.bucket
+	event.Key = key
 
 	writer := &s3Writer{
 		ctx:     ctx,
@@ -137,7 +143,9 @@ func (c *S3Cache) Put(ctx context.Context, key string) (Writer, error) {
 		pipe:  newWriteAtPipe(),
 		start: time.Now(),
 
-		state: writerOpen,
+		state:  writerOpen,
+		event:  event,
+		handle: handle,
 	}
 
 	file, err := os.CreateTemp(c.path, "upload-*")
@@ -164,6 +172,18 @@ func (c *S3Cache) Get(
 	result := metricsResultMiss
 	defer func() { c.metrics.observeOperation(metricsOperationGet, result, start, err) }()
 
+	ctx, we, handle := wideevent.Start[GetWideEvent](ctx, "Get")
+	defer func() {
+		we.Hash = hash
+		we.CacheHit = result == metricsResultHit
+
+		handle.End(err)
+	}()
+
+	we.Bucket = c.bucket
+	we.Key = key
+	we.Expected = expected
+
 	if !expected.IsZero() {
 		file, ok, err := c.openCached(key, expected)
 		if err != nil {
@@ -187,11 +207,19 @@ func (c *S3Cache) Remove(ctx context.Context, key string) (err error) {
 	start := time.Now()
 	defer func() { c.metrics.observeOperation(metricsOperationRemove, metricsResultNone, start, err) }()
 
+	ctx, we, handle := wideevent.Start[RemoveWideEvent](ctx, "Remove")
+	defer func() { handle.End(err) }()
+
+	we.Bucket = c.bucket
+	we.Key = key
+
 	if err := c.client.RemoveObject(ctx, c.bucket, key, minio.RemoveObjectOptions{}); err != nil {
 		return fmt.Errorf("error while deleting object %q: %w", key, err)
 	}
 
 	if candidate := c.meta.get(key); candidate != nil {
+		we.Cached = true
+
 		c.meta.remove(key)
 
 		if err := c.meta.persistLocked(); err != nil {
@@ -223,7 +251,17 @@ func (c *S3Cache) openCached(key string, expected Hash) (*os.File, bool, error) 
 	return file, true, nil
 }
 
-func (c *S3Cache) fetch(ctx context.Context, key string) (io.ReadSeekCloser, Hash, error) {
+func (c *S3Cache) fetch(ctx context.Context, key string) (reader io.ReadSeekCloser, hash Hash, err error) {
+	ctx, we, handle := wideevent.Start[FetchWideEvent](ctx, "Fetch")
+	defer func() {
+		we.Hash = hash
+
+		handle.End(err)
+	}()
+
+	we.Bucket = c.bucket
+	we.Key = key
+
 	c.logger.DebugContext(ctx, "fetching from remote S3 store", "key", key)
 
 	object, err := c.client.GetObject(ctx, c.bucket, key, minio.GetObjectOptions{})
@@ -240,7 +278,8 @@ func (c *S3Cache) fetch(ctx context.Context, key string) (io.ReadSeekCloser, Has
 		)
 	}
 
-	hash := Hash(info.ETag)
+	hash = Hash(info.ETag)
+	we.Size = info.Size
 
 	if info.Size >= c.capacity {
 		return object, hash, nil
@@ -252,6 +291,8 @@ func (c *S3Cache) fetch(ctx context.Context, key string) (io.ReadSeekCloser, Has
 
 		return object, hash, nil
 	}
+
+	we.Cached = true
 
 	return &download{
 		ctx:       ctx,

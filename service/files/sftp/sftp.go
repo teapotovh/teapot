@@ -12,6 +12,7 @@ import (
 	"golang.org/x/crypto/ssh"
 
 	"github.com/teapotovh/teapot/lib/sshsrv"
+	"github.com/teapotovh/teapot/lib/wideevent"
 	"github.com/teapotovh/teapot/service/files"
 )
 
@@ -54,6 +55,8 @@ func (s *SFTP) PublicKeys(ctx context.Context, username string) ([]ssh.PublicKey
 
 // Serve implements sshsrv.Subsystem.
 func (s *SFTP) Serve(ctx context.Context, username string, channel ssh.Channel) error {
+	ctx = wideevent.WithLogger(ctx, s.logger.With("username", username))
+
 	session, err := s.files.Session(ctx, username)
 	if err != nil {
 		return fmt.Errorf("error while creating session for user %q: %w", username, err)

@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/minio/minio-go/v7"
+
+	"github.com/teapotovh/teapot/lib/wideevent"
 )
 
 // uploadPartSize is the size of each multipart upload part.
@@ -78,6 +80,10 @@ type s3Writer struct {
 	err       error
 	uploadErr error
 	hash      Hash
+
+	event     *PutWideEvent
+	handle    wideevent.Handle[*PutWideEvent]
+	eventDone bool
 
 	mu sync.Mutex
 }
@@ -158,6 +164,7 @@ func (w *s3Writer) Close() (err error) {
 
 	defer w.cancel()
 	defer func() { w.metrics.observeOperation(metricsOperationPut, metricsResultNone, w.start, err) }()
+	defer func() { w.endEvent(err) }()
 
 	if w.state == writerClosingEmpty {
 		info, putErr := w.client.PutObject(
@@ -212,7 +219,7 @@ func (w *s3Writer) Close() (err error) {
 }
 
 // Abort implements Writer.
-func (w *s3Writer) Abort() error {
+func (w *s3Writer) Abort() (err error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 
@@ -221,13 +228,25 @@ func (w *s3Writer) Abort() error {
 		w.state = writerAborted
 		defer w.cancel()
 
+		if w.event != nil {
+			w.event.Aborted = true
+		}
+
+		defer func() { w.endEvent(err) }()
+
 		w.discardCache()
 
 		return nil
 	case writerUploading:
 		defer w.cancel()
 
-		_, err := w.stop(true)
+		if w.event != nil {
+			w.event.Aborted = true
+		}
+
+		defer func() { w.endEvent(err) }()
+
+		_, err = w.stop(true)
 		w.discardCache()
 		w.state = writerAborted
 
@@ -241,6 +260,18 @@ func (w *s3Writer) Abort() error {
 
 // Hash implements Writer.
 func (w *s3Writer) Hash() (Hash, bool) { return w.hash, w.state == writerDone }
+
+func (w *s3Writer) endEvent(err error) {
+	if w.event == nil || w.eventDone {
+		return
+	}
+
+	w.eventDone = true
+	w.event.Size = w.pipe.Size()
+	w.event.Hash = w.hash
+
+	w.handle.End(err)
+}
 
 // persistCache moves the upload's temporary file into the local cache.
 func (w *s3Writer) persistCache() {

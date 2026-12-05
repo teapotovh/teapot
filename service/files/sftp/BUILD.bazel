@@ -6,11 +6,13 @@ go_library(
         "handlers.go",
         "metrics.go",
         "sftp.go",
+        "wideevent.go",
     ],
     importpath = "github.com/teapotovh/teapot/service/files/sftp",
     visibility = ["//visibility:public"],
     deps = [
         "//lib/sshsrv",
+        "//lib/wideevent",
         "//service/files",
         "//service/files/store",
         "@com_github_pkg_sftp//:sftp",

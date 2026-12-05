@@ -10,6 +10,7 @@ import (
 	"github.com/teapotovh/teapot/lib/ui"
 	"github.com/teapotovh/teapot/lib/webauth"
 	"github.com/teapotovh/teapot/lib/webhandler"
+	"github.com/teapotovh/teapot/lib/wideevent"
 )
 
 const (
@@ -21,11 +22,18 @@ const (
 	selectionActionDelete   = "delete"
 )
 
-func (web *Web) Rename(w http.ResponseWriter, r *http.Request) (ui.Component, error) {
+func (web *Web) Rename(w http.ResponseWriter, r *http.Request) (result ui.Component, err error) {
+	ctx, we, handle := wideevent.Start[RenameWideEvent](r.Context(), "Rename")
+	defer func() { endEvent(handle, err) }()
+
+	r = r.WithContext(ctx)
+
 	auth := webauth.GetAuth(r)
 	if auth == nil {
 		return nil, webhandler.NewRedirectError(PathIndex, http.StatusFound)
 	}
+
+	we.User = auth.Username
 
 	if r.Method != http.MethodPost {
 		return nil, fmt.Errorf("invalid method %q: %w", r.Method, webhandler.ErrBadRequest)
@@ -45,12 +53,15 @@ func (web *Web) Rename(w http.ResponseWriter, r *http.Request) (ui.Component, er
 	oldPath := storePath(rel)
 	newPath := path.Join(path.Dir(oldPath), name)
 
-	session, err := web.files.Session(r.Context(), auth.Username)
+	we.OldPath = oldPath
+	we.NewPath = newPath
+
+	session, err := web.files.Session(ctx, auth.Username)
 	if err != nil {
 		return nil, webhandler.NewInternalError(err, nil)
 	}
 
-	if err := session.FS().Rename(r.Context(), oldPath, newPath); err != nil {
+	if err := session.FS().Rename(ctx, oldPath, newPath); err != nil {
 		w.WriteHeader(http.StatusBadRequest)
 		return dialogError{err: fmt.Errorf("could not rename %q: %w", oldPath, err)}, nil
 	}
@@ -58,11 +69,18 @@ func (web *Web) Rename(w http.ResponseWriter, r *http.Request) (ui.Component, er
 	return nil, webhandler.NewRedirectError(PathBrowseDirAt(path.Dir(rel)), http.StatusFound)
 }
 
-func (web *Web) Delete(w http.ResponseWriter, r *http.Request) (ui.Component, error) {
+func (web *Web) Delete(w http.ResponseWriter, r *http.Request) (result ui.Component, err error) {
+	ctx, we, handle := wideevent.Start[DeleteWideEvent](r.Context(), "Delete")
+	defer func() { endEvent(handle, err) }()
+
+	r = r.WithContext(ctx)
+
 	auth := webauth.GetAuth(r)
 	if auth == nil {
 		return nil, webhandler.NewRedirectError(PathIndex, http.StatusFound)
 	}
+
+	we.User = auth.Username
 
 	if r.Method != http.MethodPost {
 		return nil, fmt.Errorf("invalid method %q: %w", r.Method, webhandler.ErrBadRequest)
@@ -78,14 +96,16 @@ func (web *Web) Delete(w http.ResponseWriter, r *http.Request) (ui.Component, er
 		return nil, err
 	}
 
-	session, err := web.files.Session(r.Context(), auth.Username)
+	we.Paths = paths
+
+	session, err := web.files.Session(ctx, auth.Username)
 	if err != nil {
 		return nil, webhandler.NewInternalError(err, nil)
 	}
 
 	for _, selected := range paths {
 		filePath := storePath(path.Join(rel, selected))
-		if err := session.FS().Delete(r.Context(), filePath); err != nil {
+		if err := session.FS().Delete(ctx, filePath); err != nil {
 			w.WriteHeader(http.StatusBadRequest)
 			return dialogError{err: fmt.Errorf("could not delete %q: %w", filePath, err)}, nil
 		}

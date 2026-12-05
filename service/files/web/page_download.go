@@ -12,23 +12,34 @@ import (
 
 	"github.com/teapotovh/teapot/lib/httphandler"
 	"github.com/teapotovh/teapot/lib/webauth"
+	"github.com/teapotovh/teapot/lib/wideevent"
 	"github.com/teapotovh/teapot/service/files/store"
 )
 
 const browseArchiveName = "files"
 
-func (web *Web) Download(w http.ResponseWriter, r *http.Request) error {
+func (web *Web) Download(w http.ResponseWriter, r *http.Request) (err error) {
+	ctx, we, handle := wideevent.Start[DownloadWideEvent](r.Context(), "Download")
+	defer func() { endEvent(handle, err) }()
+
+	r = r.WithContext(ctx)
+
 	auth := webauth.GetAuth(r)
 	if auth == nil {
 		return httphandler.NewRedirectError(PathIndex, http.StatusFound)
 	}
+
+	we.User = auth.Username
+	we.Method = r.Method
 
 	rel, err := urlPath(PathDownload, r.URL.Path)
 	if err != nil {
 		return fmt.Errorf("could not get relative path: %w", err)
 	}
 
-	session, err := web.files.Session(r.Context(), auth.Username)
+	we.Path = rel
+
+	session, err := web.files.Session(ctx, auth.Username)
 	if err != nil {
 		return httphandler.NewInternalError(err, nil)
 	}
@@ -37,6 +48,8 @@ func (web *Web) Download(w http.ResponseWriter, r *http.Request) error {
 
 	switch r.Method {
 	case http.MethodGet:
+		we.Files = 1
+
 		return downloadPath(w, r, fs, storePath(rel))
 
 	case http.MethodPost:
@@ -46,7 +59,10 @@ func (web *Web) Download(w http.ResponseWriter, r *http.Request) error {
 		}
 
 		if len(paths) == 1 {
+			we.Files = 1
+
 			filePath := storePath(path.Join(rel, paths[0]))
+
 			return httphandler.NewRedirectError(EscapePath(PathDownloadAt(filePath)), http.StatusFound)
 		}
 
@@ -54,6 +70,9 @@ func (web *Web) Download(w http.ResponseWriter, r *http.Request) error {
 		for _, selected := range paths {
 			entries = append(entries, storePath(path.Join(rel, selected)))
 		}
+
+		we.Archive = true
+		we.Files = len(entries)
 
 		w.Header().Set("Content-Type", "application/gzip")
 		w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{

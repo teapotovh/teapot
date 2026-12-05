@@ -20,6 +20,7 @@ import (
 	"github.com/teapotovh/teapot/lib/ui/components"
 	"github.com/teapotovh/teapot/lib/webauth"
 	"github.com/teapotovh/teapot/lib/webhandler"
+	"github.com/teapotovh/teapot/lib/wideevent"
 	"github.com/teapotovh/teapot/service/files/store"
 )
 
@@ -30,22 +31,37 @@ const parentDir = ".."
 
 const browseEntriesCursorID = "cursor"
 
-func (web *Web) Browse(w http.ResponseWriter, r *http.Request) (ui.Component, error) {
+func (web *Web) Browse(w http.ResponseWriter, r *http.Request) (result ui.Component, err error) {
+	ctx, we, handle := wideevent.Start[BrowseWideEvent](r.Context(), "Browse")
+	defer func() { endEvent(handle, err) }()
+
+	r = r.WithContext(ctx)
+
 	auth := webauth.GetAuth(r)
 	if auth == nil {
 		return nil, webhandler.NewRedirectError(PathIndex, http.StatusFound)
 	}
+
+	we.User = auth.Username
+	we.Method = r.Method
 
 	dir, err := urlPath(PathBrowse, r.URL.Path)
 	if err != nil {
 		return nil, fmt.Errorf("could not get relative path: %w", err)
 	}
 
+	we.Path = dir
+
 	switch r.Method {
 	case http.MethodGet:
 		entries, next, err := web.listDir(r.Context(), auth.Username, dir, nil)
 		if err != nil {
 			return nil, err
+		}
+
+		we.Entries = len(entries)
+		if next != nil {
+			we.Next = string(*next)
 		}
 
 		var (
@@ -97,6 +113,13 @@ func (web *Web) Browse(w http.ResponseWriter, r *http.Request) (ui.Component, er
 		entries, next, err := web.listDir(r.Context(), auth.Username, dir, &cursor)
 		if err != nil {
 			return nil, err
+		}
+
+		we.Cursor = value
+
+		we.Entries = len(entries)
+		if next != nil {
+			we.Next = string(*next)
 		}
 
 		return browseEntries{
