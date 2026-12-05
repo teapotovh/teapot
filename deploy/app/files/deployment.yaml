@@ -37,7 +37,7 @@ spec:
           containerPort: 8147
         - name: ssh
           protocol: TCP
-          containerPort: 2222
+          containerPort: 8122
         args:
         - --log-format=json
         - --sshsrv-host-key=/etc/filesd/ssh/host-key

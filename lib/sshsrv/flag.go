@@ -12,7 +12,7 @@ func SSHSrvFlagSet() (*flag.FlagSet, func() SSHSrvConfig) {
 	fs := flag.NewFlagSet("sshsrv", flag.ExitOnError)
 
 	ip := fs.IP("sshsrv-ip", net.IPv4zero, "the address on which to open the SSH server")
-	port := fs.Int16("sshsrv-port", 2222, "the port on which to open the SSH server")
+	port := fs.Int16("sshsrv-port", 8122, "the port on which to open the SSH server")
 	hostKey := fs.String("sshsrv-host-key", "", "path to the SSH host private key file")
 	shutdownDelay := fs.Duration(
 		"sshsrv-shutdown-delay",

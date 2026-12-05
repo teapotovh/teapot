@@ -16,4 +16,21 @@ spec:
   - name: ssh
     protocol: TCP
     targetPort: ssh
-    port: 2222
+    port: 8122
+---
+kind: Service
+apiVersion: v1
+metadata:
+  name: sftp
+  annotations:
+    external-dns.kubernetes.io/hostname: sftp.files.teapot.ovh
+spec:
+  type: NodePort
+  trafficDistribution: PreferSameNode
+  externalTrafficPolicy: Local
+  ports:
+  - name: ssh
+    protocol: TCP
+    targetPort: ssh
+    port: 8122
+    nodePort: 30022
