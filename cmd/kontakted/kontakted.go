@@ -72,7 +72,7 @@ func main() {
 
 	httpsrv.Register("kontakte", kontakte, HTTPKontaktePrefix)
 	observability.RegisterMetrics(kontakte)
-	// TODO: expose readiness probes. See #59
+	observability.RegisterReadyz(kontakte)
 
 	observability.RegisterMetrics(httpsrv)
 	observability.RegisterReadyz(httpsrv)
