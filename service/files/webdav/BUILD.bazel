@@ -5,12 +5,14 @@ go_library(
     srcs = [
         "fs.go",
         "webdav.go",
+        "wideevent.go",
     ],
     importpath = "github.com/teapotovh/teapot/service/files/webdav",
     visibility = ["//visibility:public"],
     deps = [
         "//lib/httpauth",
         "//lib/webdav",
+        "//lib/wideevent",
         "//service/files",
         "//service/files/store",
         "@com_github_prometheus_client_golang//prometheus",

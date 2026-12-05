@@ -11,11 +11,13 @@ go_library(
         "pipe.go",
         "s3cache.go",
         "util.go",
+        "wideevent.go",
         "writer.go",
     ],
     importpath = "github.com/teapotovh/teapot/lib/s3cache",
     visibility = ["//visibility:public"],
     deps = [
+        "//lib/wideevent",
         "@com_github_minio_minio_go_v7//:minio-go",
         "@com_github_minio_minio_go_v7//pkg/credentials",
         "@com_github_prometheus_client_golang//prometheus",

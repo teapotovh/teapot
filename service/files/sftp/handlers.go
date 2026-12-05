@@ -12,6 +12,7 @@ import (
 
 	sftplib "github.com/pkg/sftp"
 
+	"github.com/teapotovh/teapot/lib/wideevent"
 	"github.com/teapotovh/teapot/service/files/store"
 )
 
@@ -40,10 +41,16 @@ type handler struct {
 
 // Fileread implements sftp.FileReader.
 func (h *handler) Fileread(request *sftplib.Request) (_ io.ReaderAt, err error) {
+	ctx, we, handle := wideevent.Start[ReadWideEvent](h.ctx, "Fileread")
+	defer func() { handle.End(err) }()
+
+	we.Method = request.Method
+	we.Path = request.Filepath
+
 	start := time.Now()
 	defer func() { h.metrics.observeOperation(request.Method, start, err) }()
 
-	file, err := h.fs.Open(h.ctx, request.Filepath)
+	file, err := h.fs.Open(ctx, request.Filepath)
 	if err != nil {
 		return nil, storeError(err)
 	}
@@ -66,24 +73,31 @@ func (h *handler) Filewrite(request *sftplib.Request) (_ io.WriterAt, err error)
 
 // Filecmd implements sftp.FileCmder.
 func (h *handler) Filecmd(request *sftplib.Request) (err error) {
+	ctx, we, handle := wideevent.Start[CmdWideEvent](h.ctx, "Filecmd")
+	defer func() { handle.End(err) }()
+
+	we.Method = request.Method
+	we.Path = request.Filepath
+	we.Target = request.Target
+
 	start := time.Now()
 	defer func() { h.metrics.observeOperation(request.Method, start, err) }()
 
 	switch request.Method {
 	case requestMethodMkdir:
-		return storeError(h.fs.Mkdir(h.ctx, request.Filepath))
+		return storeError(h.fs.Mkdir(ctx, request.Filepath))
 	case requestMethodRemove, requestMethodRmdir:
-		return storeError(h.fs.Delete(h.ctx, request.Filepath))
+		return storeError(h.fs.Delete(ctx, request.Filepath))
 	case requestMethodRename, requestMethodPosixRename:
-		if _, statErr := h.fs.Stat(h.ctx, request.Target); statErr == nil {
-			if err := h.fs.Delete(h.ctx, request.Target); err != nil {
+		if _, statErr := h.fs.Stat(ctx, request.Target); statErr == nil {
+			if err := h.fs.Delete(ctx, request.Target); err != nil {
 				return storeError(err)
 			}
 		} else if !errors.Is(statErr, store.ErrNotFound) {
 			return storeError(statErr)
 		}
 
-		return storeError(h.fs.Rename(h.ctx, request.Filepath, request.Target))
+		return storeError(h.fs.Rename(ctx, request.Filepath, request.Target))
 	case requestMethodSetstat:
 		// The store does not keep permissions or timestamps.
 		return nil
@@ -94,19 +108,27 @@ func (h *handler) Filecmd(request *sftplib.Request) (err error) {
 
 // Filelist implements sftp.FileLister.
 func (h *handler) Filelist(request *sftplib.Request) (_ sftplib.ListerAt, err error) {
+	ctx, we, handle := wideevent.Start[ListWideEvent](h.ctx, "Filelist")
+	defer func() { handle.End(err) }()
+
+	we.Method = request.Method
+	we.Path = request.Filepath
+
 	start := time.Now()
 	defer func() { h.metrics.observeOperation(request.Method, start, err) }()
 
 	switch request.Method {
 	case requestMethodList:
-		infos, err := h.list(request.Filepath)
+		infos, err := h.list(ctx, request.Filepath)
 		if err != nil {
 			return nil, err
 		}
 
+		we.Entries = len(infos)
+
 		return listerAt(infos), nil
 	case requestMethodStat, requestMethodLstat:
-		inode, err := h.fs.Stat(h.ctx, request.Filepath)
+		inode, err := h.fs.Stat(ctx, request.Filepath)
 		if err != nil {
 			return nil, storeError(err)
 		}
@@ -117,13 +139,13 @@ func (h *handler) Filelist(request *sftplib.Request) (_ sftplib.ListerAt, err er
 	}
 }
 
-func (h *handler) list(name string) ([]os.FileInfo, error) {
+func (h *handler) list(ctx context.Context, name string) ([]os.FileInfo, error) {
 	infos := []os.FileInfo{}
 
 	var cursor *store.Cursor
 
 	for {
-		page, err := h.fs.List(h.ctx, name, cursor)
+		page, err := h.fs.List(ctx, name, cursor)
 		if err != nil {
 			return nil, storeError(err)
 		}

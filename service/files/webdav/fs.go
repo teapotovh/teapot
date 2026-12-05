@@ -11,6 +11,7 @@ import (
 	"path"
 
 	libwebdav "github.com/teapotovh/teapot/lib/webdav"
+	"github.com/teapotovh/teapot/lib/wideevent"
 	"github.com/teapotovh/teapot/service/files/store"
 )
 
@@ -23,8 +24,13 @@ func newFileSystem(fs *store.FS) *fileSystem {
 }
 
 // Open implements webdav.FileSystem.
-func (f *fileSystem) Open(ctx context.Context, name string) (io.ReadCloser, error) {
-	file, err := f.fs.Open(ctx, name)
+func (f *fileSystem) Open(ctx context.Context, name string) (file io.ReadCloser, err error) {
+	ctx, we, handle := wideevent.Start[OpenWideEvent](ctx, "Open")
+	defer func() { handle.End(err) }()
+
+	we.Path = name
+
+	file, err = f.fs.Open(ctx, name)
 	if err != nil {
 		return nil, storeError(err)
 	}
@@ -33,7 +39,12 @@ func (f *fileSystem) Open(ctx context.Context, name string) (io.ReadCloser, erro
 }
 
 // Stat implements webdav.FileSystem.
-func (f *fileSystem) Stat(ctx context.Context, name string) (*libwebdav.FileInfo, error) {
+func (f *fileSystem) Stat(ctx context.Context, name string) (info *libwebdav.FileInfo, err error) {
+	ctx, we, handle := wideevent.Start[StatWideEvent](ctx, "Stat")
+	defer func() { handle.End(err) }()
+
+	we.Path = name
+
 	inode, err := f.fs.Stat(ctx, name)
 	if err != nil {
 		return nil, storeError(err)
@@ -47,17 +58,25 @@ func (f *fileSystem) ReadDir(
 	ctx context.Context,
 	name string,
 	recursive bool,
-) ([]libwebdav.FileInfo, error) {
+) (infos []libwebdav.FileInfo, err error) {
+	ctx, we, handle := wideevent.Start[ReadDirWideEvent](ctx, "ReadDir")
+	defer func() { handle.End(err) }()
+
+	we.Path = name
+	we.Recursive = recursive
+
 	root, err := f.Stat(ctx, name)
 	if err != nil {
 		return nil, err
 	}
 
-	infos := []libwebdav.FileInfo{*root}
+	infos = []libwebdav.FileInfo{*root}
 
 	if err := f.readDir(ctx, path.Clean(name), recursive, &infos); err != nil {
 		return nil, err
 	}
+
+	we.Entries = len(infos)
 
 	return infos, nil
 }
@@ -68,7 +87,12 @@ func (f *fileSystem) Create(
 	name string,
 	body io.ReadCloser,
 	options *libwebdav.CreateOptions,
-) (*libwebdav.FileInfo, bool, error) {
+) (info *libwebdav.FileInfo, created bool, err error) {
+	ctx, we, handle := wideevent.Start[CreateWideEvent](ctx, "Create")
+	defer func() { handle.End(err) }()
+
+	we.Path = name
+
 	inode, err := f.fs.Stat(ctx, name)
 	exists := err == nil
 
@@ -110,10 +134,13 @@ func (f *fileSystem) Create(
 		return nil, false, storeError(err)
 	}
 
-	info, err := f.Stat(ctx, name)
+	info, err = f.Stat(ctx, name)
 	if err != nil {
 		return nil, false, err
 	}
+
+	we.Created = !exists
+	we.Size = info.Size
 
 	return info, !exists, nil
 }
@@ -123,7 +150,12 @@ func (f *fileSystem) RemoveAll(
 	ctx context.Context,
 	name string,
 	options *libwebdav.RemoveAllOptions,
-) error {
+) (err error) {
+	ctx, we, handle := wideevent.Start[RemoveAllWideEvent](ctx, "RemoveAll")
+	defer func() { handle.End(err) }()
+
+	we.Path = name
+
 	info, err := f.Stat(ctx, name)
 	if err != nil {
 		return err
@@ -138,7 +170,12 @@ func (f *fileSystem) RemoveAll(
 }
 
 // Mkdir implements webdav.FileSystem.
-func (f *fileSystem) Mkdir(ctx context.Context, name string) error {
+func (f *fileSystem) Mkdir(ctx context.Context, name string) (err error) {
+	ctx, we, handle := wideevent.Start[MkdirWideEvent](ctx, "Mkdir")
+	defer func() { handle.End(err) }()
+
+	we.Path = name
+
 	if err := f.fs.Mkdir(ctx, name); err != nil {
 		return storeError(err)
 	}
@@ -152,13 +189,20 @@ func (f *fileSystem) Copy(
 	name string,
 	dest string,
 	options *libwebdav.CopyOptions,
-) (bool, error) {
+) (created bool, err error) {
+	ctx, we, handle := wideevent.Start[CopyWideEvent](ctx, "Copy")
+	defer func() { handle.End(err) }()
+
+	we.Path = name
+	we.Dest = dest
+	we.NoOverwrite = options.NoOverwrite
+
 	src, err := f.fs.Stat(ctx, name)
 	if err != nil {
 		return false, storeError(err)
 	}
 
-	created := false
+	created = false
 
 	if _, err := f.fs.Stat(ctx, dest); err == nil {
 		if options.NoOverwrite {
@@ -178,6 +222,8 @@ func (f *fileSystem) Copy(
 		return false, err
 	}
 
+	we.Created = created
+
 	return created, nil
 }
 
@@ -187,12 +233,19 @@ func (f *fileSystem) Move(
 	name string,
 	dest string,
 	options *libwebdav.MoveOptions,
-) (bool, error) {
+) (created bool, err error) {
+	ctx, we, handle := wideevent.Start[MoveWideEvent](ctx, "Move")
+	defer func() { handle.End(err) }()
+
+	we.Path = name
+	we.Dest = dest
+	we.NoOverwrite = options.NoOverwrite
+
 	if _, err := f.fs.Stat(ctx, name); err != nil {
 		return false, storeError(err)
 	}
 
-	created := false
+	created = false
 
 	if _, err := f.fs.Stat(ctx, dest); err == nil {
 		if options.NoOverwrite {
@@ -211,6 +264,8 @@ func (f *fileSystem) Move(
 	if err := f.fs.Rename(ctx, name, dest); err != nil {
 		return false, storeError(err)
 	}
+
+	we.Created = created
 
 	return created, nil
 }

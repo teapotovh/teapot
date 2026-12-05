@@ -17,6 +17,7 @@ import (
 	"github.com/teapotovh/teapot/lib/ui/components"
 	"github.com/teapotovh/teapot/lib/webauth"
 	"github.com/teapotovh/teapot/lib/webhandler"
+	"github.com/teapotovh/teapot/lib/wideevent"
 	"github.com/teapotovh/teapot/service/files"
 	"github.com/teapotovh/teapot/service/files/store"
 )
@@ -71,11 +72,18 @@ func getDialogBasePath(r *http.Request, prefix string) (string, error) {
 	return dir, nil
 }
 
-func (web *Web) BrowseDialogNewFolder(w http.ResponseWriter, r *http.Request) (ui.Component, error) {
+func (web *Web) BrowseDialogNewFolder(w http.ResponseWriter, r *http.Request) (result ui.Component, err error) {
+	ctx, we, handle := wideevent.Start[NewFolderWideEvent](r.Context(), "NewFolder")
+	defer func() { endEvent(handle, err) }()
+
+	r = r.WithContext(ctx)
+
 	auth := webauth.GetAuth(r)
 	if auth == nil {
 		return nil, webhandler.NewRedirectError(PathIndex, http.StatusFound)
 	}
+
+	we.User = auth.Username
 
 	switch r.Method {
 	case http.MethodGet:
@@ -83,6 +91,8 @@ func (web *Web) BrowseDialogNewFolder(w http.ResponseWriter, r *http.Request) (u
 		if err != nil {
 			return nil, err
 		}
+
+		we.Path = dir
 
 		return newFolderDialog{
 			url:  EscapePath(r.URL.Path),
@@ -99,13 +109,14 @@ func (web *Web) BrowseDialogNewFolder(w http.ResponseWriter, r *http.Request) (u
 		}
 
 		dir := path.Join(base, rel)
+		we.Path = dir
 
-		session, err := web.files.Session(r.Context(), auth.Username)
+		session, err := web.files.Session(ctx, auth.Username)
 		if err != nil {
 			return nil, webhandler.NewInternalError(err, nil)
 		}
 
-		if err := session.FS().Mkdir(r.Context(), storePath(dir)); err != nil {
+		if err := session.FS().Mkdir(ctx, storePath(dir)); err != nil {
 			w.WriteHeader(http.StatusBadRequest)
 			return dialogError{err: fmt.Errorf("error while creating folder %q: %w", dir, err)}, nil
 		}
@@ -117,11 +128,18 @@ func (web *Web) BrowseDialogNewFolder(w http.ResponseWriter, r *http.Request) (u
 }
 
 //nolint:gocyclo
-func (web *Web) BrowseDialogUpload(w http.ResponseWriter, r *http.Request) (ui.Component, error) {
+func (web *Web) BrowseDialogUpload(w http.ResponseWriter, r *http.Request) (result ui.Component, err error) {
+	ctx, we, handle := wideevent.Start[UploadWideEvent](r.Context(), "Upload")
+	defer func() { endEvent(handle, err) }()
+
+	r = r.WithContext(ctx)
+
 	auth := webauth.GetAuth(r)
 	if auth == nil {
 		return nil, webhandler.NewRedirectError(PathIndex, http.StatusFound)
 	}
+
+	we.User = auth.Username
 
 	switch r.Method {
 	case http.MethodGet:
@@ -129,6 +147,8 @@ func (web *Web) BrowseDialogUpload(w http.ResponseWriter, r *http.Request) (ui.C
 		if err != nil {
 			return nil, err
 		}
+
+		we.Base = dir
 
 		return uploadDialog{
 			url:  EscapePath(r.URL.Path),
@@ -144,7 +164,7 @@ func (web *Web) BrowseDialogUpload(w http.ResponseWriter, r *http.Request) (ui.C
 			return dialogError{err: fmt.Errorf("could not read multipart form: %w", err)}, nil
 		}
 
-		session, err := web.files.Session(r.Context(), auth.Username)
+		session, err := web.files.Session(ctx, auth.Username)
 		if err != nil {
 			return nil, webhandler.NewInternalError(err, nil)
 		}
@@ -173,6 +193,7 @@ func (web *Web) BrowseDialogUpload(w http.ResponseWriter, r *http.Request) (ui.C
 				}
 
 				base = string(value)
+				we.Base = base
 
 			case uploadDialogFileID:
 				if base == "" || part.FileName() == "" {
@@ -182,14 +203,16 @@ func (web *Web) BrowseDialogUpload(w http.ResponseWriter, r *http.Request) (ui.C
 
 				rel := path.Join(base, part.FileName())
 
-				writer, writeErr := session.FS().Put(r.Context(), storePath(rel))
+				writer, writeErr := session.FS().Put(ctx, storePath(rel))
 				if writeErr != nil {
 					w.WriteHeader(http.StatusBadRequest)
 
 					return dialogError{err: fmt.Errorf("error while writing file %q: %w", rel, writeErr)}, nil
 				}
 
-				if _, writeErr = io.Copy(writer, part); writeErr != nil {
+				var size int64
+
+				if size, writeErr = io.Copy(writer, part); writeErr != nil {
 					writeErr = errors.Join(writeErr, writer.Abort())
 
 					w.WriteHeader(http.StatusBadRequest)
@@ -208,6 +231,9 @@ func (web *Web) BrowseDialogUpload(w http.ResponseWriter, r *http.Request) (ui.C
 
 					return dialogError{err: fmt.Errorf("error while writing file %q: %w", rel, writeErr)}, nil
 				}
+
+				we.Files++
+				we.Size += size
 
 				uploaded = true
 			}
