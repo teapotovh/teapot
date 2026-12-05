@@ -6,6 +6,7 @@ import (
 	"crypto/md5" //nolint:gosec
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path"
@@ -377,19 +378,64 @@ func newMemBlob() *memBlob {
 	return &memBlob{blobs: map[string][]byte{}}
 }
 
-func (b *memBlob) Put(_ context.Context, key string, r io.Reader) (s3cache.Hash, error) {
-	data, err := io.ReadAll(r)
-	if err != nil {
-		return "", err
+func (b *memBlob) Put(_ context.Context, key string) (s3cache.Writer, error) {
+	return &memWriter{blob: b, key: key}, nil
+}
+
+type memWriter struct {
+	blob *memBlob
+	key  string
+
+	data   []byte
+	hash   s3cache.Hash
+	done   bool
+	closed bool
+}
+
+// WriteAt implements s3cache.Writer.
+func (w *memWriter) WriteAt(p []byte, off int64) (int, error) {
+	if w.closed {
+		return 0, fmt.Errorf("error while writing to closed upload: %w", os.ErrClosed)
 	}
 
-	b.mu.Lock()
-	b.blobs[key] = data
-	b.mu.Unlock()
+	if end := off + int64(len(p)); end > int64(len(w.data)) {
+		data := make([]byte, end)
+		copy(data, w.data)
+		w.data = data
+	}
 
-	sum := md5.Sum(data) //nolint:gosec
+	copy(w.data[off:], p)
 
-	return s3cache.Hash(hex.EncodeToString(sum[:])), nil
+	return len(p), nil
+}
+
+// Close implements s3cache.Writer.
+func (w *memWriter) Close() error {
+	if w.closed {
+		return nil
+	}
+
+	w.closed = true
+	w.hash = s3cache.HashBytes(w.data)
+	w.done = true
+
+	w.blob.mu.Lock()
+	w.blob.blobs[w.key] = w.data
+	w.blob.mu.Unlock()
+
+	return nil
+}
+
+// Hash implements s3cache.Writer.
+func (w *memWriter) Hash() (s3cache.Hash, bool) {
+	return w.hash, w.done
+}
+
+// Abort implements s3cache.Writer.
+func (w *memWriter) Abort() error {
+	w.closed = true
+
+	return nil
 }
 
 func (b *memBlob) Get(

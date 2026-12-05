@@ -42,15 +42,51 @@ func newMemBlob() *memBlob {
 	return &memBlob{data: map[string][]byte{}}
 }
 
-func (b *memBlob) Put(_ context.Context, key string, r io.Reader) (s3cache.Hash, error) {
-	data, err := io.ReadAll(r)
-	if err != nil {
-		return s3cache.ZeroHash, err
+type memWriter struct {
+	blob   *memBlob
+	key    string
+	data   []byte
+	hash   s3cache.Hash
+	done   bool
+	closed bool
+}
+
+func (b *memBlob) Put(_ context.Context, key string) (s3cache.Writer, error) {
+	return &memWriter{blob: b, key: key}, nil
+}
+
+// WriteAt implements s3cache.Writer.
+func (w *memWriter) WriteAt(p []byte, off int64) (int, error) {
+	if end := off + int64(len(p)); end > int64(len(w.data)) {
+		data := make([]byte, end)
+		copy(data, w.data)
+		w.data = data
 	}
 
-	b.data[key] = data
+	copy(w.data[off:], p)
 
-	return s3cache.HashBytes(data), nil
+	return len(p), nil
+}
+
+// Close implements s3cache.Writer.
+func (w *memWriter) Close() error {
+	w.hash = s3cache.HashBytes(w.data)
+	w.done = true
+	w.blob.data[w.key] = w.data
+
+	return nil
+}
+
+// Hash implements s3cache.Writer.
+func (w *memWriter) Hash() (s3cache.Hash, bool) {
+	return w.hash, w.done
+}
+
+// Abort implements s3cache.Writer.
+func (w *memWriter) Abort() error {
+	w.closed = true
+
+	return nil
 }
 
 func (b *memBlob) Get(_ context.Context, key string, _ s3cache.Hash) (io.ReadSeekCloser, s3cache.Hash, error) {

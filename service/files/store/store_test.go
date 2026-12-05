@@ -23,7 +23,7 @@ func TestFSWriteRead(t *testing.T) {
 		t.Fatalf("Mkdir: %v", err)
 	}
 
-	if err := fs.Put(ctx, "/a/f.txt", bytes.NewBufferString("hello")); err != nil {
+	if err := put(ctx, fs, "/a/f.txt", bytes.NewBufferString("hello")); err != nil {
 		t.Fatalf("Put: %v", err)
 	}
 
@@ -89,6 +89,57 @@ func TestFSWriteRead(t *testing.T) {
 	}
 }
 
+func TestFSRandomAccessWrite(t *testing.T) {
+	t.Parallel()
+
+	store, ctx := newTestStore(t)
+	fs := store.For(1000)
+
+	writer, err := fs.Put(ctx, "/f.bin")
+	if err != nil {
+		t.Fatalf("Put: %v", err)
+	}
+
+	if _, err := writer.WriteAt([]byte("world"), 6); err != nil {
+		t.Fatalf("WriteAt: %v", err)
+	}
+
+	if _, err := writer.WriteAt([]byte("hello "), 0); err != nil {
+		t.Fatalf("WriteAt: %v", err)
+	}
+
+	if err := writer.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+
+	file, err := fs.Open(ctx, "/f.bin")
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+
+	data, err := io.ReadAll(file)
+	if err != nil {
+		t.Fatalf("ReadAll: %v", err)
+	}
+
+	if err := file.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+
+	if string(data) != "hello world" {
+		t.Errorf("content = %q, want %q", data, "hello world")
+	}
+
+	inode, err := fs.Stat(ctx, "/f.bin")
+	if err != nil {
+		t.Fatalf("Stat: %v", err)
+	}
+
+	if inode.Size != int64(len("hello world")) {
+		t.Errorf("size = %d, want %d", inode.Size, len("hello world"))
+	}
+}
+
 func TestFSQuota(t *testing.T) {
 	t.Parallel()
 
@@ -99,11 +150,11 @@ func TestFSQuota(t *testing.T) {
 		t.Fatalf("Mkdir: %v", err)
 	}
 
-	if err := fs.Put(ctx, "/a/f", bytes.NewBufferString("123456")); err != nil {
+	if err := put(ctx, fs, "/a/f", bytes.NewBufferString("123456")); err != nil {
 		t.Fatalf("Put: %v", err)
 	}
 
-	if err := fs.Put(ctx, "/a/g", bytes.NewBufferString("12345")); !errors.Is(err, ErrQuotaExceeded) {
+	if err := put(ctx, fs, "/a/g", bytes.NewBufferString("12345")); !errors.Is(err, ErrQuotaExceeded) {
 		t.Fatalf("Put over quota error = %v, want %v", err, ErrQuotaExceeded)
 	}
 
@@ -111,11 +162,11 @@ func TestFSQuota(t *testing.T) {
 		t.Fatalf("Stat over quota = %v, want not found", err)
 	}
 
-	if err := fs.Put(ctx, "/a/f", bytes.NewBufferString("1234567890")); err != nil {
+	if err := put(ctx, fs, "/a/f", bytes.NewBufferString("1234567890")); err != nil {
 		t.Fatalf("Put overwrite: %v", err)
 	}
 
-	if err := fs.Put(ctx, "/a/g", bytes.NewBufferString("1")); !errors.Is(err, ErrQuotaExceeded) {
+	if err := put(ctx, fs, "/a/g", bytes.NewBufferString("1")); !errors.Is(err, ErrQuotaExceeded) {
 		t.Fatalf("Put over quota after overwrite error = %v, want %v", err, ErrQuotaExceeded)
 	}
 
@@ -123,7 +174,7 @@ func TestFSQuota(t *testing.T) {
 		t.Fatalf("Delete: %v", err)
 	}
 
-	if err := fs.Put(ctx, "/a/g", bytes.NewBufferString("1234567890")); err != nil {
+	if err := put(ctx, fs, "/a/g", bytes.NewBufferString("1234567890")); err != nil {
 		t.Fatalf("Put after delete: %v", err)
 	}
 }
@@ -139,19 +190,19 @@ func TestFSNameValidation(t *testing.T) {
 	}
 
 	for _, path := range []string{"/a/b\x00c"} {
-		if err := fs.Put(ctx, path, bytes.NewBufferString("x")); !errors.Is(err, ErrInvalidPath) {
+		if err := put(ctx, fs, path, bytes.NewBufferString("x")); !errors.Is(err, ErrInvalidPath) {
 			t.Fatalf("Put(%q) error = %v, want invalid path", path, err)
 		}
 	}
 
 	for _, path := range []string{"/a/b\x01c"} {
-		if err := fs.Put(ctx, path, bytes.NewBufferString("x")); !errors.Is(err, ErrInvalidName) {
+		if err := put(ctx, fs, path, bytes.NewBufferString("x")); !errors.Is(err, ErrInvalidName) {
 			t.Fatalf("Put(%q) error = %v, want invalid name", path, err)
 		}
 	}
 
 	for _, path := range []string{"/a/..", "/a/../b"} {
-		if err := fs.Put(ctx, path, bytes.NewBufferString("x")); !errors.Is(err, ErrInvalidPath) {
+		if err := put(ctx, fs, path, bytes.NewBufferString("x")); !errors.Is(err, ErrInvalidPath) {
 			t.Fatalf("Put(%q) error = %v, want invalid path", path, err)
 		}
 	}
@@ -167,7 +218,7 @@ func TestFSDeleteNonEmptyDirectory(t *testing.T) {
 		t.Fatalf("Mkdir: %v", err)
 	}
 
-	if err := fs.Put(ctx, "/a/f", bytes.NewBufferString("x")); err != nil {
+	if err := put(ctx, fs, "/a/f", bytes.NewBufferString("x")); err != nil {
 		t.Fatalf("Put: %v", err)
 	}
 
@@ -220,7 +271,7 @@ func TestFSMkdirParents(t *testing.T) {
 		t.Fatalf("Mkdir existing error = %v, want already exists", err)
 	}
 
-	if err := fs.Put(ctx, "/a/b/file", bytes.NewBufferString("x")); err != nil {
+	if err := put(ctx, fs, "/a/b/file", bytes.NewBufferString("x")); err != nil {
 		t.Fatalf("Put: %v", err)
 	}
 
@@ -261,7 +312,7 @@ func TestFSListPagination(t *testing.T) {
 
 	for i := range 300 {
 		name := fmt.Sprintf("/a/f%03d", i)
-		if err := fs.Put(ctx, name, bytes.NewBufferString("x")); err != nil {
+		if err := put(ctx, fs, name, bytes.NewBufferString("x")); err != nil {
 			t.Fatalf("Put(%q): %v", name, err)
 		}
 	}
@@ -315,7 +366,7 @@ func TestFSDuplicateChildNames(t *testing.T) {
 		t.Fatalf("Mkdir: %v", err)
 	}
 
-	if err := fs.Put(ctx, "/a/f", bytes.NewBufferString("first")); err != nil {
+	if err := put(ctx, fs, "/a/f", bytes.NewBufferString("first")); err != nil {
 		t.Fatalf("Put: %v", err)
 	}
 
@@ -324,7 +375,7 @@ func TestFSDuplicateChildNames(t *testing.T) {
 		t.Fatalf("Stat: %v", err)
 	}
 
-	if err := fs.Put(ctx, "/a/f", bytes.NewBufferString("second")); err != nil {
+	if err := put(ctx, fs, "/a/f", bytes.NewBufferString("second")); err != nil {
 		t.Fatalf("Put overwrite: %v", err)
 	}
 
@@ -341,7 +392,7 @@ func TestFSDuplicateChildNames(t *testing.T) {
 		t.Fatalf("size = %d, want 6", second.Size)
 	}
 
-	if err := fs.Put(ctx, "/a", bytes.NewBufferString("x")); !errors.Is(err, ErrIsDirectory) {
+	if err := put(ctx, fs, "/a", bytes.NewBufferString("x")); !errors.Is(err, ErrIsDirectory) {
 		t.Fatalf("Put over directory error = %v, want %v", err, ErrIsDirectory)
 	}
 }
@@ -360,7 +411,7 @@ func TestFSConcurrentWrites(t *testing.T) {
 		go func() {
 			errs <- fs.Mkdir(ctx, fmt.Sprintf("/dir%d", i))
 
-			errs <- fs.Put(ctx, fmt.Sprintf("/dir%d/file", i), bytes.NewBufferString("x"))
+			errs <- put(ctx, fs, fmt.Sprintf("/dir%d/file", i), bytes.NewBufferString("x"))
 		}()
 	}
 
@@ -411,6 +462,19 @@ func (s readyService) Run(step run.Step) error {
 	<-step.Context().Done()
 
 	return nil
+}
+
+func put(ctx context.Context, fs *FS, path string, r io.Reader) error {
+	writer, err := fs.Put(ctx, path)
+	if err != nil {
+		return err
+	}
+
+	if _, err := io.Copy(writer, r); err != nil {
+		return errors.Join(err, writer.Abort())
+	}
+
+	return writer.Close()
 }
 
 func newTestStore(t *testing.T) (*Store, context.Context) {

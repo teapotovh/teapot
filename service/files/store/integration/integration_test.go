@@ -35,15 +35,51 @@ func newMemBlob() *memBlob {
 // Ensure *memBlob implements s3cache.Blob.
 var _ s3cache.Blob = (*memBlob)(nil)
 
-func (b *memBlob) Put(_ context.Context, key string, r io.Reader) (s3cache.Hash, error) {
-	data, err := io.ReadAll(r)
-	if err != nil {
-		return s3cache.ZeroHash, err
+type memWriter struct {
+	blob   *memBlob
+	key    string
+	data   []byte
+	hash   s3cache.Hash
+	done   bool
+	closed bool
+}
+
+func (b *memBlob) Put(_ context.Context, key string) (s3cache.Writer, error) {
+	return &memWriter{blob: b, key: key}, nil
+}
+
+// WriteAt implements s3cache.Writer.
+func (w *memWriter) WriteAt(p []byte, off int64) (int, error) {
+	if end := off + int64(len(p)); end > int64(len(w.data)) {
+		data := make([]byte, end)
+		copy(data, w.data)
+		w.data = data
 	}
 
-	b.data[key] = data
+	copy(w.data[off:], p)
 
-	return s3cache.HashBytes(data), nil
+	return len(p), nil
+}
+
+// Close implements s3cache.Writer.
+func (w *memWriter) Close() error {
+	w.hash = s3cache.HashBytes(w.data)
+	w.done = true
+	w.blob.data[w.key] = w.data
+
+	return nil
+}
+
+// Hash implements s3cache.Writer.
+func (w *memWriter) Hash() (s3cache.Hash, bool) {
+	return w.hash, w.done
+}
+
+// Abort implements s3cache.Writer.
+func (w *memWriter) Abort() error {
+	w.closed = true
+
+	return nil
 }
 
 func (b *memBlob) Get(_ context.Context, key string, _ s3cache.Hash) (io.ReadSeekCloser, s3cache.Hash, error) {
@@ -370,7 +406,7 @@ func TestPSQLIntegrationWriteFlow(t *testing.T) {
 	fs := st.For(2004)
 
 	require.NoError(t, fs.Mkdir(t.Context(), "/a/b"))
-	require.NoError(t, fs.Put(t.Context(), "/a/b/file", bytes.NewBufferString("hello")))
+	require.NoError(t, putFile(t.Context(), fs, "/a/b/file", bytes.NewBufferString("hello")))
 
 	inode, err := fs.Stat(t.Context(), "/a/b/file")
 	require.NoError(t, err)
@@ -395,4 +431,17 @@ func TestPSQLIntegrationWriteFlow(t *testing.T) {
 	page, err = fs.List(t.Context(), "/a/b", nil)
 	require.NoError(t, err)
 	assert.Empty(t, page.Inodes)
+}
+
+func putFile(ctx context.Context, fs *store.FS, path string, r io.Reader) error {
+	writer, err := fs.Put(ctx, path)
+	if err != nil {
+		return err
+	}
+
+	if _, err := io.Copy(writer, r); err != nil {
+		return errors.Join(err, writer.Abort())
+	}
+
+	return writer.Close()
 }

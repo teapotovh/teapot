@@ -97,7 +97,16 @@ func (f *fileSystem) Create(
 		return nil, false, libwebdav.NewHTTPError(http.StatusPreconditionFailed, err)
 	}
 
-	if err := f.fs.Put(ctx, name, body); err != nil {
+	writer, err := f.fs.Put(ctx, name)
+	if err != nil {
+		return nil, false, storeError(err)
+	}
+
+	if _, err := io.Copy(writer, body); err != nil {
+		return nil, false, errors.Join(err, writer.Abort())
+	}
+
+	if err := writer.Close(); err != nil {
 		return nil, false, storeError(err)
 	}
 
@@ -324,7 +333,16 @@ func (f *fileSystem) copy(
 		return storeError(err)
 	}
 
-	if err := f.fs.Put(ctx, dest, file); err != nil {
+	writer, err := f.fs.Put(ctx, dest)
+	if err != nil {
+		return errors.Join(storeError(err), file.Close())
+	}
+
+	if _, err := io.Copy(writer, file); err != nil {
+		return errors.Join(err, writer.Abort(), file.Close())
+	}
+
+	if err := writer.Close(); err != nil {
 		return errors.Join(storeError(err), file.Close())
 	}
 

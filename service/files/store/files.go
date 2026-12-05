@@ -22,6 +22,8 @@ var (
 	ErrInvalidName = errors.New("invalid name")
 	// ErrReadOnly reports a write on a read-only file system.
 	ErrReadOnly = errors.New("file system is read-only")
+	// ErrNoHash reports that an upload completed without a hash.
+	ErrNoHash = errors.New("upload completed without a hash")
 )
 
 // FileSystem is the read-only file interface for one user.
@@ -37,8 +39,8 @@ type FileSystem interface {
 // MutableFileSystem is a file interface that also allows writes.
 type MutableFileSystem interface {
 	FileSystem
-	// Put writes the content of r to path.
-	Put(ctx context.Context, path string, r io.Reader) error
+	// Put starts a random-access writer for path. Call Close to store the file.
+	Put(ctx context.Context, path string) (FileWriter, error)
 	// Delete removes path.
 	Delete(ctx context.Context, path string) error
 	// Rename moves oldPath to newPath.
@@ -54,6 +56,18 @@ type File interface {
 	io.Closer
 	// Stat returns the inode of the file.
 	Stat() (Inode, error)
+}
+
+// FileWriter is a random-access writer that stores a file when closed.
+type FileWriter interface {
+	io.Writer
+	io.WriterAt
+	io.Closer
+	// Abort cancels the upload without storing the file.
+	Abort() error
+	// Hash returns the hash of the stored file. The second value is false
+	// until Close completes successfully.
+	Hash() (Hash, bool)
 }
 
 // Hash is the S3 entity tag of a blob.

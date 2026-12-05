@@ -18,6 +18,7 @@ var (
 	ErrNotFound               = errors.New("not found")
 	ErrCalendarNotFound       = fmt.Errorf("calendar: %w", ErrNotFound)
 	ErrCalendarObjectNotFound = fmt.Errorf("calendar object: %w", ErrNotFound)
+	ErrNoHash                 = errors.New("upload completed without a hash")
 )
 
 // Store provides an interface implemented by all types of stores for LDAP entries.

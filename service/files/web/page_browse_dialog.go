@@ -181,8 +181,24 @@ func (web *Web) BrowseDialogUpload(w http.ResponseWriter, r *http.Request) (ui.C
 				}
 
 				rel := path.Join(base, part.FileName())
-				if err := session.FS().Put(r.Context(), storePath(rel), part); err != nil {
-					if errors.Is(err, store.ErrQuotaExceeded) {
+
+				writer, writeErr := session.FS().Put(r.Context(), storePath(rel))
+				if writeErr != nil {
+					w.WriteHeader(http.StatusBadRequest)
+
+					return dialogError{err: fmt.Errorf("error while writing file %q: %w", rel, writeErr)}, nil
+				}
+
+				if _, writeErr = io.Copy(writer, part); writeErr != nil {
+					writeErr = errors.Join(writeErr, writer.Abort())
+
+					w.WriteHeader(http.StatusBadRequest)
+
+					return dialogError{err: fmt.Errorf("error while writing file %q: %w", rel, writeErr)}, nil
+				}
+
+				if writeErr = writer.Close(); writeErr != nil {
+					if errors.Is(writeErr, store.ErrQuotaExceeded) {
 						w.WriteHeader(http.StatusInsufficientStorage)
 
 						return dialogError{err: store.ErrQuotaExceeded}, nil
@@ -190,7 +206,7 @@ func (web *Web) BrowseDialogUpload(w http.ResponseWriter, r *http.Request) (ui.C
 
 					w.WriteHeader(http.StatusBadRequest)
 
-					return dialogError{err: fmt.Errorf("error while writing file %q: %w", rel, err)}, nil
+					return dialogError{err: fmt.Errorf("error while writing file %q: %w", rel, writeErr)}, nil
 				}
 
 				uploaded = true

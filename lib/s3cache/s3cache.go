@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"time"
 	"uuid"
 
@@ -22,10 +23,22 @@ var (
 	DirFileMode = os.FileMode(0o0750)
 )
 
+// Writer is a random-access upload to S3.
+type Writer interface {
+	io.WriterAt
+	io.Closer
+	// Abort cancels the upload without completing it.
+	Abort() error
+	// Hash returns the hash of the uploaded object. The second value is false
+	// until Close completes successfully.
+	Hash() (Hash, bool)
+}
+
 // Blob stores and reads S3 objects.
 type Blob interface {
-	// Put stores the bytes read from r under key and returns their hash.
-	Put(ctx context.Context, key string, r io.Reader) (Hash, error)
+	// Put starts a random-access upload for key. Call Close on the writer to
+	// complete the upload.
+	Put(ctx context.Context, key string) (Writer, error)
 	// Get opens the object for key and returns its hash.
 	Get(ctx context.Context, key string, expected Hash) (io.ReadSeekCloser, Hash, error)
 	// Remove deletes key.
@@ -56,8 +69,10 @@ type S3Cache struct {
 	meta   *metadataStore
 
 	capacity int64
+	reserved atomic.Int64
 
-	evictMu sync.Mutex
+	evictMu   sync.Mutex
+	reserveMu sync.Mutex
 
 	metrics metrics
 }
@@ -103,6 +118,39 @@ func NewS3Cache(config S3CacheConfig, client *minio.Client, logger *slog.Logger)
 	return c, nil
 }
 
+// Put starts a random-access upload for key. It starts the multipart upload
+// on the first write. Call Close on the writer to complete the upload and
+// populate the local cache.
+func (c *S3Cache) Put(ctx context.Context, key string) (Writer, error) {
+	ctx, cancel := context.WithCancel(ctx)
+
+	writer := &s3Writer{
+		ctx:     ctx,
+		cancel:  cancel,
+		client:  c.client,
+		metrics: &c.metrics,
+		cache:   c,
+
+		bucket: c.bucket,
+		key:    key,
+
+		pipe:  newWriteAtPipe(),
+		start: time.Now(),
+
+		state: writerOpen,
+	}
+
+	file, err := os.CreateTemp(c.path, "upload-*")
+	if err != nil {
+		c.logger.WarnContext(ctx, "could not create temporary cache file", "key", key, "err", err)
+	} else {
+		writer.file = file
+		writer.path = file.Name()
+	}
+
+	return writer, nil
+}
+
 // Get returns the content for key along with its current Hash (ETag).
 // If a locally cached copy exists (whose hash matches the expected) it is
 // returned without fetching from S3.
@@ -132,77 +180,6 @@ func (c *S3Cache) Get(
 	}
 
 	return c.fetch(ctx, key)
-}
-
-func (c *S3Cache) Put(ctx context.Context, key string, r io.Reader) (hash Hash, err error) {
-	start := time.Now()
-	defer func() { c.metrics.observeOperation(metricsOperationPut, metricsResultNone, start, err) }()
-
-	file, err := os.CreateTemp(c.path, "upload-*")
-	if err != nil {
-		c.logger.WarnContext(ctx, "could not create temporary cache file", "key", key, "err", err)
-
-		info, putErr := c.client.PutObject(ctx, c.bucket, key, r, -1, minio.PutObjectOptions{})
-		if putErr != nil {
-			return ZeroHash, fmt.Errorf("error while putting object %q: %w", key, putErr)
-		}
-
-		return Hash(info.ETag), nil
-	}
-
-	path := file.Name()
-
-	info, err := c.client.PutObject(
-		ctx,
-		c.bucket,
-		key,
-		io.TeeReader(r, file),
-		-1,
-		minio.PutObjectOptions{},
-	)
-	if err != nil {
-		return ZeroHash, fmt.Errorf(
-			"error while putting object %q: %w",
-			key,
-			errors.Join(err, file.Close(), os.Remove(path)),
-		)
-	}
-
-	hash = Hash(info.ETag)
-
-	stat, err := file.Stat()
-	if err != nil {
-		c.logger.WarnContext(
-			ctx,
-			"failed to cache S3 object",
-			"key", key,
-			"err", errors.Join(err, file.Close(), os.Remove(path)),
-		)
-
-		return hash, nil
-	}
-
-	if err := file.Close(); err != nil {
-		c.logger.WarnContext(
-			ctx,
-			"failed to cache S3 object",
-			"key", key,
-			"err", errors.Join(err, os.Remove(path)),
-		)
-
-		return hash, nil
-	}
-
-	if err := c.adopt(ctx, key, path, stat.Size(), hash); err != nil {
-		c.logger.WarnContext(
-			ctx,
-			"failed to persist S3 cache entry",
-			"key", key,
-			"err", errors.Join(err, os.Remove(path)),
-		)
-	}
-
-	return hash, nil
 }
 
 // Remove removes key from S3 and, if present, from the local cache.
@@ -289,13 +266,44 @@ func (c *S3Cache) fetch(ctx context.Context, key string) (io.ReadSeekCloser, Has
 	}, hash, nil
 }
 
-// Put stores the bytes read from r under key and returns their hash.
-// The data is streamed to a temporary file before it is uploaded.
 func (c *S3Cache) cap() int64 {
-	return c.capacity - c.meta.metadataSize() - c.meta.cacheSize()
+	return c.capacity - c.meta.metadataSize() - c.meta.cacheSize() - c.reserved.Load()
+}
+
+// reserve claims n bytes of cache capacity for an in-flight upload. It evicts
+// entries when needed and reports whether the reservation was made.
+func (c *S3Cache) reserve(ctx context.Context, n int64) bool {
+	c.reserveMu.Lock()
+	defer c.reserveMu.Unlock()
+
+	for {
+		free := c.cap()
+		if free >= n {
+			c.reserved.Add(n)
+
+			return true
+		}
+
+		if err := c.reclaimSpace(ctx, n-free); err != nil {
+			c.logger.WarnContext(ctx, "failed to reclaim cache space", "err", err)
+
+			return false
+		}
+
+		if c.cap() <= free {
+			return false
+		}
+	}
+}
+
+func (c *S3Cache) release(n int64) {
+	c.reserved.Add(-n)
 }
 
 func (c *S3Cache) adopt(ctx context.Context, key string, path string, size int64, hash Hash) error {
+	c.reserveMu.Lock()
+	defer c.reserveMu.Unlock()
+
 	uid, oldSize := c.meta.resolveUID(key)
 
 	// If this item is bigger than the whole cache, don't bother storing it.
@@ -320,6 +328,21 @@ func (c *S3Cache) adopt(ctx context.Context, key string, path string, size int64
 		}
 	}
 
+	return c.store(ctx, key, uid, path, size, hash)
+}
+
+// adoptReserved moves an upload into the cache. The caller must hold a
+// reservation for size bytes.
+func (c *S3Cache) adoptReserved(ctx context.Context, key string, path string, size int64, hash Hash) error {
+	c.reserveMu.Lock()
+	defer c.reserveMu.Unlock()
+
+	uid, _ := c.meta.resolveUID(key)
+
+	return c.store(ctx, key, uid, path, size, hash)
+}
+
+func (c *S3Cache) store(ctx context.Context, key string, uid uuid.UUID, path string, size int64, hash Hash) error {
 	dataPath := c.dataPath(uid)
 	if err := os.MkdirAll(filepath.Dir(dataPath), DirFileMode); err != nil {
 		return fmt.Errorf("error while creating base directory for S3 cache entry: %w", err)

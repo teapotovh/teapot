@@ -1,7 +1,6 @@
 package store
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -112,10 +111,27 @@ func (o *Online) PutCalendarObject(ctx context.Context, object Object) (bool, er
 
 	ref.ModTime = object.ModTime
 
-	etag, err := o.objectCache.Put(ctx, ref.s3Key(), bytes.NewReader(object.Data))
+	writer, err := o.objectCache.Put(ctx, ref.s3Key())
 	if err != nil {
 		return false, fmt.Errorf("error while storing calendar object in s3: %w", err)
 	}
+
+	if _, err := writer.WriteAt(object.Data, 0); err != nil {
+		return false, fmt.Errorf(
+			"error while storing calendar object in s3: %w",
+			errors.Join(err, writer.Abort()),
+		)
+	}
+
+	if err := writer.Close(); err != nil {
+		return false, fmt.Errorf("error while storing calendar object in s3: %w", err)
+	}
+
+	etag, ok := writer.Hash()
+	if !ok {
+		return false, fmt.Errorf("error while retrieving hash for calendar object in s3: %w", ErrNoHash)
+	}
+
 	// Ensure we store the correct etag
 	ref.ETag = etag
 

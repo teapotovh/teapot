@@ -5,11 +5,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"strings"
+	"sync"
 	"time"
 	"uuid"
 
 	"github.com/teapotovh/teapot/lib/fs"
+	"github.com/teapotovh/teapot/lib/s3cache"
 )
 
 var (
@@ -97,26 +100,6 @@ func (f *FS) Open(ctx context.Context, path string) (result File, err error) {
 	return &file{ReadSeekCloser: reader, inode: inode}, nil
 }
 
-// Put implements MutableFileSystem.
-func (f *FS) Put(ctx context.Context, path string, r io.Reader) (err error) {
-	start := time.Now()
-	defer func() { f.store.metrics.observeOperation(metricsOperationPut, start, err) }()
-
-	if _, _, err := splitPath(path); err != nil {
-		return err
-	}
-
-	key := fmt.Sprintf("%d/%s", f.uid, uuid.New().String())
-	counter := &countingReader{reader: r}
-
-	hash, err := f.store.blob.Put(ctx, key, counter)
-	if err != nil {
-		return fmt.Errorf("could not store blob for %q: %w", path, err)
-	}
-
-	return f.store.db.Put(ctx, f.uid, path, key, hash, counter.count)
-}
-
 // Mkdir implements MutableFileSystem.
 func (f *FS) Mkdir(ctx context.Context, p string) (err error) {
 	start := time.Now()
@@ -153,6 +136,127 @@ func (f *FS) Rename(ctx context.Context, oldPath, newPath string) (err error) {
 	return f.store.db.Rename(ctx, f.uid, oldPath, newPath)
 }
 
+// Put implements MutableFileSystem.
+func (f *FS) Put(ctx context.Context, name string) (FileWriter, error) {
+	if _, _, err := splitPath(name); err != nil {
+		return nil, err
+	}
+
+	key := fmt.Sprintf("%d/%s", f.uid, uuid.New().String())
+
+	writer, err := f.store.blob.Put(ctx, key)
+	if err != nil {
+		return nil, fmt.Errorf("error while starting upload for %q: %w", name, err)
+	}
+
+	return &fileWriter{
+		ctx: ctx,
+
+		fs:   f,
+		path: name,
+		key:  key,
+		blob: writer,
+
+		start: time.Now(),
+	}, nil
+}
+
+type fileWriter struct {
+	ctx context.Context
+
+	fs   *FS
+	path string
+	key  string
+	blob s3cache.Writer
+
+	start time.Time
+
+	mu     sync.Mutex
+	size   int64
+	closed bool
+}
+
+// WriteAt implements FileWriter.
+func (w *fileWriter) WriteAt(p []byte, off int64) (int, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	if w.closed {
+		return 0, fmt.Errorf("error while writing to closed file %q: %w", w.path, os.ErrClosed)
+	}
+
+	n, err := w.blob.WriteAt(p, off)
+
+	if end := off + int64(n); end > w.size {
+		w.size = end
+	}
+
+	return n, err
+}
+
+// Write implements io.Writer.
+func (w *fileWriter) Write(p []byte) (int, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	if w.closed {
+		return 0, fmt.Errorf("error while writing to closed file %q: %w", w.path, os.ErrClosed)
+	}
+
+	n, err := w.blob.WriteAt(p, w.size)
+	w.size += int64(n)
+
+	return n, err
+}
+
+// Hash implements FileWriter.
+func (w *fileWriter) Hash() (Hash, bool) {
+	return w.blob.Hash()
+}
+
+// Abort implements FileWriter.
+func (w *fileWriter) Abort() error {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	if w.closed {
+		return nil
+	}
+
+	w.closed = true
+
+	return w.blob.Abort()
+}
+
+// Close implements FileWriter.
+func (w *fileWriter) Close() (err error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	if w.closed {
+		return nil
+	}
+
+	w.closed = true
+
+	defer func() { w.fs.store.metrics.observeOperation(metricsOperationPut, w.start, err) }()
+
+	if err := w.blob.Close(); err != nil {
+		return fmt.Errorf("error while completing upload for %q: %w", w.path, err)
+	}
+
+	hash, ok := w.blob.Hash()
+	if !ok {
+		return fmt.Errorf("error while retrieving hash for %q: %w", w.path, ErrNoHash)
+	}
+
+	if err := w.fs.store.db.Put(w.ctx, w.fs.uid, w.path, w.key, hash, w.size); err != nil {
+		return fmt.Errorf("error while storing %q: %w", w.path, err)
+	}
+
+	return nil
+}
+
 func splitPath(path string) (string, string, error) {
 	clean, err := fs.CleanPath(path)
 	if err != nil {
@@ -185,18 +289,6 @@ func syntheticRoot(uid int64) Inode {
 		ParentID: RootNodeID,
 		Kind:     KindDirectory,
 	}
-}
-
-type countingReader struct {
-	reader io.Reader
-	count  int64
-}
-
-func (c *countingReader) Read(p []byte) (int, error) {
-	n, err := c.reader.Read(p)
-	c.count += int64(n)
-
-	return n, err
 }
 
 type file struct {
