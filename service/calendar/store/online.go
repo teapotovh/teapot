@@ -181,15 +181,6 @@ func (t *psqlTransaction) Rollback(ctx context.Context) (err error) {
 	return nil
 }
 
-// Ping implements Store.
-func (o *Online) Ping(ctx context.Context) error {
-	if err := o.pool.Ping(ctx); err != nil {
-		return fmt.Errorf("error while pinging psql: %w", err)
-	}
-
-	return nil
-}
-
 // Run implements run.Runnable.
 func (o *Online) Run(step run.Step) error {
 	ctx := step.Context()
@@ -206,7 +197,13 @@ func (o *Online) Run(step run.Step) error {
 // ReadinessChecks implements run.ReadinessChecks.
 func (o *Online) ReadinessChecks() map[string]observability.Check {
 	return map[string]observability.Check{
-		"calendar/store/psql": observability.CheckFunc(o.Ping),
+		"calendar/store/psql": observability.CheckFunc(func(ctx context.Context) error {
+			if err := o.pool.Ping(ctx); err != nil {
+				return fmt.Errorf("error while pinging psql: %w", err)
+			}
+
+			return nil
+		}),
 	}
 }
 

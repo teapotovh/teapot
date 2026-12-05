@@ -27,14 +27,6 @@ func NewMem() *Mem {
 	return &m
 }
 
-// Ping implements Store.
-func (m *Mem) Ping(_ context.Context) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-
-	return nil
-}
-
 // ListCalendars implements Store.
 func (m *Mem) ListCalendars(ctx context.Context, basePath Path) ([]Calendar, error) {
 	m.mu.Lock()
