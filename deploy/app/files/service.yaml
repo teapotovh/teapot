@@ -13,3 +13,7 @@ spec:
     protocol: TCP
     targetPort: grpc
     port: 8147
+  - name: ssh
+    protocol: TCP
+    targetPort: ssh
+    port: 2222

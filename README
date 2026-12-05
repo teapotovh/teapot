@@ -34,7 +34,7 @@ for teapot.ovh, listed below:
 
 - `filesd` (WIP): file storage service that supports multiple backends (S3,
   custom gRPC planned) to access and store a variety of files. Accessible via
-  WebDAV, Web (WIP), rsync (TBD), SFTP (TBD).
+  WebDAV, SFTP, Web (WIP), rsync (TBD).
 
 - `docsearchd` (TBD): indexing and search service built on top of filesd to
   quickly search through pdf documents.
