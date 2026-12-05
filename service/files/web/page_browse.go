@@ -9,6 +9,7 @@ import (
 	"path"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/dustin/go-humanize"
 	g "maragu.dev/gomponents"
@@ -32,6 +33,9 @@ const parentDir = ".."
 const browseEntriesCursorID = "cursor"
 
 func (web *Web) Browse(w http.ResponseWriter, r *http.Request) (result ui.Component, err error) {
+	start := time.Now()
+	defer func() { web.metrics.observeOperation(metricsOperationBrowse, start, err) }()
+
 	ctx, we, handle := wideevent.Start[BrowseWideEvent](r.Context(), "Browse")
 	defer func() { endEvent(handle, err) }()
 

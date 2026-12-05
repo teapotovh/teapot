@@ -3,6 +3,7 @@ package web
 import (
 	"bytes"
 	"io"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/teapotovh/teapot/service/files/store"
@@ -18,6 +19,32 @@ func (f *memoryFile) Close() error {
 
 func (f *memoryFile) Stat() (store.Inode, error) {
 	return store.Inode{}, nil
+}
+
+func TestCountingResponseWriter(t *testing.T) {
+	t.Parallel()
+
+	recorder := httptest.NewRecorder()
+	writer := &countingResponseWriter{ResponseWriter: recorder}
+
+	content := []byte("hello")
+
+	n, err := writer.Write(content)
+	if err != nil {
+		t.Fatalf("Write() error = %v", err)
+	}
+
+	if n != len(content) {
+		t.Errorf("Write() = %d, want %d", n, len(content))
+	}
+
+	if writer.size != int64(len(content)) {
+		t.Errorf("size = %d, want %d", writer.size, len(content))
+	}
+
+	if !bytes.Equal(recorder.Body.Bytes(), content) {
+		t.Errorf("body = %q, want %q", recorder.Body.Bytes(), content)
+	}
 }
 
 func TestDetectContentType(t *testing.T) {

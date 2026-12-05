@@ -7,6 +7,7 @@ import (
 	"mime"
 	"net/http"
 	"path"
+	"time"
 
 	"github.com/arhuman/bizkit/fileserve"
 
@@ -18,7 +19,29 @@ import (
 
 const browseArchiveName = "files"
 
+type countingResponseWriter struct {
+	http.ResponseWriter
+
+	size int64
+}
+
+func (w *countingResponseWriter) Write(p []byte) (int, error) {
+	n, err := w.ResponseWriter.Write(p)
+	w.size += int64(n)
+
+	return n, err
+}
+
 func (web *Web) Download(w http.ResponseWriter, r *http.Request) (err error) {
+	start := time.Now()
+
+	cw := &countingResponseWriter{ResponseWriter: w}
+
+	defer func() {
+		web.metrics.addDownloadBytes(cw.size)
+		web.metrics.observeOperation(metricsOperationDownload, start, err)
+	}()
+
 	ctx, we, handle := wideevent.Start[DownloadWideEvent](r.Context(), "Download")
 	defer func() { endEvent(handle, err) }()
 
@@ -50,7 +73,7 @@ func (web *Web) Download(w http.ResponseWriter, r *http.Request) (err error) {
 	case http.MethodGet:
 		we.Files = 1
 
-		return downloadPath(w, r, fs, storePath(rel))
+		return downloadPath(cw, r, fs, storePath(rel))
 
 	case http.MethodPost:
 		paths, err := selectedPaths(r)
@@ -79,7 +102,7 @@ func (web *Web) Download(w http.ResponseWriter, r *http.Request) (err error) {
 			"filename": archiveName(browseArchiveName),
 		}))
 
-		return writeTarGz(w, r.Context(), fs, entries)
+		return writeTarGz(cw, r.Context(), fs, entries)
 
 	default:
 		return fmt.Errorf("invalid method %q: %w", r.Method, httphandler.ErrBadRequest)
