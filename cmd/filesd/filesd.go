@@ -158,6 +158,8 @@ func main() {
 		}
 
 		httpsrv.Register("web", web, HTTPWebPrefix)
+
+		observability.RegisterMetrics(web)
 	}
 
 	run.Add("files", files, nil)

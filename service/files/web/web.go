@@ -24,6 +24,8 @@ type Web struct {
 
 	files *files.Files
 
+	metrics metrics
+
 	httpLog    *httplog.HTTPLog
 	webHandler *webhandler.WebHandler
 	webAuth    *webauth.WebAuth
@@ -70,6 +72,8 @@ func NewWeb(filesService *files.Files, config WebConfig, logger *slog.Logger) (*
 		webAuth:    webAuth,
 		wellKnown:  wellKnown,
 	}
+
+	web.metrics.initMetrics()
 
 	return &web, nil
 }

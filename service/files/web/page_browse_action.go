@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"path"
 	"strings"
+	"time"
 
 	"github.com/teapotovh/teapot/lib/ui"
 	"github.com/teapotovh/teapot/lib/webauth"
@@ -23,6 +24,9 @@ const (
 )
 
 func (web *Web) Rename(w http.ResponseWriter, r *http.Request) (result ui.Component, err error) {
+	start := time.Now()
+	defer func() { web.metrics.observeOperation(metricsOperationRename, start, err) }()
+
 	ctx, we, handle := wideevent.Start[RenameWideEvent](r.Context(), "Rename")
 	defer func() { endEvent(handle, err) }()
 
@@ -70,6 +74,9 @@ func (web *Web) Rename(w http.ResponseWriter, r *http.Request) (result ui.Compon
 }
 
 func (web *Web) Delete(w http.ResponseWriter, r *http.Request) (result ui.Component, err error) {
+	start := time.Now()
+	defer func() { web.metrics.observeOperation(metricsOperationDelete, start, err) }()
+
 	ctx, we, handle := wideevent.Start[DeleteWideEvent](r.Context(), "Delete")
 	defer func() { endEvent(handle, err) }()
 

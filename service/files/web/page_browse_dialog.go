@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"time"
 
 	g "maragu.dev/gomponents"
 	hx "maragu.dev/gomponents-htmx"
@@ -73,6 +74,9 @@ func getDialogBasePath(r *http.Request, prefix string) (string, error) {
 }
 
 func (web *Web) BrowseDialogNewFolder(w http.ResponseWriter, r *http.Request) (result ui.Component, err error) {
+	start := time.Now()
+	defer func() { web.metrics.observeOperation(metricsOperationNewFolder, start, err) }()
+
 	ctx, we, handle := wideevent.Start[NewFolderWideEvent](r.Context(), "NewFolder")
 	defer func() { endEvent(handle, err) }()
 
@@ -129,6 +133,9 @@ func (web *Web) BrowseDialogNewFolder(w http.ResponseWriter, r *http.Request) (r
 
 //nolint:gocyclo
 func (web *Web) BrowseDialogUpload(w http.ResponseWriter, r *http.Request) (result ui.Component, err error) {
+	start := time.Now()
+	defer func() { web.metrics.observeOperation(metricsOperationUpload, start, err) }()
+
 	ctx, we, handle := wideevent.Start[UploadWideEvent](r.Context(), "Upload")
 	defer func() { endEvent(handle, err) }()
 
@@ -231,6 +238,8 @@ func (web *Web) BrowseDialogUpload(w http.ResponseWriter, r *http.Request) (resu
 
 					return dialogError{err: fmt.Errorf("error while writing file %q: %w", rel, writeErr)}, nil
 				}
+
+				web.metrics.addUploadBytes(size)
 
 				we.Files++
 				we.Size += size
