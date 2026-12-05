@@ -62,6 +62,20 @@ data:
     port = 5432
     role = "replica"
     database_name = "calendar"
+
+    [[databases]]
+    name = "sora"
+    host = "postgresql01-cluster-rw.storage"
+    port = 5432
+    role = "primary"
+    database_name = "sora"
+
+    [[databases]]
+    name = "sora"
+    host = "postgresql01-local.storage"
+    port = 5432
+    role = "replica"
+    database_name = "sora"
   users.toml: |-
     [[users]]
     name = "vaultwarden"
@@ -74,3 +88,7 @@ data:
     [[users]]
     name = "calendar"
     database = "calendar"
+
+    [[users]]
+    name = "mail"
+    database = "sora"

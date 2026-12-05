@@ -1,0 +1,9 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: sora-database
+spec:
+  name: sora
+  owner: mail
+  cluster:
+    name: postgresql01-cluster

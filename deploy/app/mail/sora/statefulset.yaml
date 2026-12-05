@@ -1,0 +1,121 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: server
+spec:
+  replicas: 1
+  template:
+    spec:
+      terminationGracePeriodSeconds: 30
+      initContainers:
+      - name: configure-sora
+        image: mirror.gcr.io/dibi/envsubst
+        command:
+        - sh
+        - -c
+        - envsubst < /template/config.toml > /etc/sora/config.toml
+        env:
+        - name: DB_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: postgresql01-user-mail
+              key: username
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: postgresql01-user-mail
+              key: password
+        - name: LDAP_BIND_DN
+          valueFrom:
+            secretKeyRef:
+              name: bottin-admin
+              key: username
+        - name: LDAP_BIND_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: bottin-admin
+              key: password
+        - name: S3_ID
+          valueFrom:
+            secretKeyRef:
+              name: garage01-key-sora
+              key: id
+        - name: S3_KEY
+          valueFrom:
+            secretKeyRef:
+              name: garage01-key-sora
+              key: key
+        volumeMounts:
+        - name: template
+          mountPath: /template
+        - name: config
+          mountPath: /etc/sora
+      containers:
+      - name: sora
+        image: ghcr.io/teapotovh/sora:v0.0.26
+        args:
+        - -config
+        - /etc/sora/config.toml
+        ports:
+        - name: imaps
+          containerPort: 993
+        - name: lmtp
+          containerPort: 24
+        - name: managesieve
+          containerPort: 4190
+        volumeMounts:
+        - name: config
+          mountPath: /etc/sora/config.toml
+          subPath: config.toml
+          readOnly: true
+        - name: tls
+          mountPath: /etc/sora/tls
+          readOnly: true
+        - name: cache
+          mountPath: /var/cache/sora
+        - name: spool
+          mountPath: /var/spool/sora
+        livenessProbe:
+          tcpSocket:
+            port: imaps
+          initialDelaySeconds: 10
+          periodSeconds: 30
+        readinessProbe:
+          tcpSocket:
+            port: imaps
+          initialDelaySeconds: 5
+          periodSeconds: 30
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
+      volumes:
+      - name: template
+        configMap:
+          name: config
+      - name: config
+        emptyDir: {}
+      - name: tls
+        secret:
+          secretName: mail-sora-certificate
+      - name: cache
+        ephemeral:
+          volumeClaimTemplate:
+            spec:
+              accessModes: ["ReadWriteOnce"]
+              storageClassName: "local-path-storageclass"
+              resources:
+                requests:
+                  storage: 1Gi
+  volumeClaimTemplates:
+  - metadata:
+      name: spool
+    spec:
+      accessModes: ["ReadWriteOnce"]
+      storageClassName: "local-path-storageclass"
+      resources:
+        requests:
+          storage: 5Gi

@@ -1,0 +1,73 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: config
+data:
+  "config.toml": |-
+    [logging]
+    output = "stderr"
+    format = "console"
+    level = "info"
+
+    [database.write]
+    hosts = ["postgresql01-pgdog.storage"]
+    port = 5432
+    user = "${DB_USERNAME}"
+    password = "${DB_PASSWORD}"
+    name = "sora"
+    max_connections = 10
+
+    [ldap]
+    enabled = true
+    url = "ldap://bottin-server.storage:389"
+    bind_dn = "${LDAP_BIND_DN}"
+    bind_password = "${LDAP_BIND_PASSWORD}"
+    base_dn = "ou=users,dc=teapot,dc=ovh"
+    user_filter = "(&(objectClass=posixAccount)(memberOf=cn=mail,ou=accesses,dc=teapot,dc=ovh)(mail=%s))"
+    id_attribute = "entryuuid"
+    mail_attribute = "mail"
+    quota_attribute = "diskQuota"
+    connections = 2
+    timeout = "5s"
+
+    [s3]
+    endpoint = "http://garage01-garage.storage:3900"
+    bucket = "sora"
+    access_key = "${S3_ID}"
+    secret_key = "${S3_KEY}"
+    region = "garage"
+    body_deletion_protocol = "global-hash-v1"
+
+    [local_cache]
+    path = "/var/cache/sora/cache"
+    capacity = "1gb"
+    enable_warmup = true
+
+    [uploader]
+    path = "/var/spool/sora/uploads"
+    max_staging_size = "4gb"
+
+    [cleanup]
+    wake_interval = "1h"
+
+    [[server]]
+    type = "imap"
+    name = "imap"
+    addr = ":993"
+    tls = true
+    tls_cert_file = "/etc/sora/tls/tls.crt"
+    tls_key_file = "/etc/sora/tls/tls.key"
+
+    [[server]]
+    type = "lmtp"
+    name = "lmtp"
+    addr = ":24"
+
+    [[server]]
+    type = "managesieve"
+    name = "managesieve"
+    addr = ":4190"
+    tls = true
+    tls_use_starttls = true
+    tls_cert_file = "/etc/sora/tls/tls.crt"
+    tls_key_file = "/etc/sora/tls/tls.key"

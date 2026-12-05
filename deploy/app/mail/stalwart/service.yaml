@@ -2,16 +2,11 @@ apiVersion: v1
 kind: Service
 metadata:
   name: server
-  annotations:
-    external-dns.kubernetes.io/hostname: imap.teapot.ovh
 spec:
-  type: NodePort
-  trafficDistribution: PreferSameNode
-  externalTrafficPolicy: Local
+  type: ClusterIP
   ports:
   - name: imaps
     port: 993
-    nodePort: 30993
     targetPort: imaps
     protocol: TCP
 ---

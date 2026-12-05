@@ -1,0 +1,12 @@
+namePrefix: sora-
+
+labels:
+- includeSelectors: true
+  pairs:
+    app.kubernetes.io/component: sora
+
+resources:
+- certificate.yaml
+- configmap.yaml
+- statefulset.yaml
+- service.yaml
