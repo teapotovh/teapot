@@ -96,11 +96,6 @@ func (c Calendar) Clone() Calendar {
 	return c
 }
 
-// Key implements pgcache.Object.
-func (c Calendar) Key() Path {
-	return c.Path
-}
-
 type Object struct {
 	Path    Path
 	ModTime time.Time
