@@ -574,7 +574,7 @@ func TestOnlinePing(t *testing.T) {
 
 	pool.ExpectPing().WillReturnError(errOnlineTest)
 
-	err := o.Ping(t.Context())
+	err := o.ReadinessChecks()["calendar/store/psql"].Check(t.Context())
 	require.ErrorIs(t, err, errOnlineTest)
 	require.ErrorContains(t, err, "error while pinging psql")
 	require.NoError(t, pool.ExpectationsWereMet())

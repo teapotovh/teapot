@@ -27,9 +27,6 @@ type Store interface {
 	observability.Metrics
 	observability.ReadinessChecks
 
-	// Ping allows pinging the store to verify that it is ready to accept requests.
-	Ping(ctx context.Context) error
-
 	// ListCalendars returns a list of all calendar resources below the given path.
 	ListCalendars(ctx context.Context, basePath Path) ([]Calendar, error)
 
