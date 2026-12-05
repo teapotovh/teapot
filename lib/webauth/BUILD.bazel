@@ -1,4 +1,4 @@
-load("@rules_go//go:def.bzl", "go_library")
+load("@rules_go//go:def.bzl", "go_library", "go_test")
 
 go_library(
     name = "webauth",
@@ -24,4 +24,11 @@ go_library(
         "@dev_maragu_gomponents//html",
         "@dev_maragu_gomponents_htmx//:gomponents-htmx",
     ],
+)
+
+go_test(
+    name = "webauth_test",
+    srcs = ["login_test.go"],
+    embed = [":webauth"],
+    deps = ["@com_github_stretchr_testify//assert"],
 )

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 
 	g "maragu.dev/gomponents"
 	hx "maragu.dev/gomponents-htmx"
@@ -20,6 +21,21 @@ var (
 	ErrMissingCredentials = errors.New("missing credentials")
 	ErrInvalidCredentials = errors.New("invalid credentials")
 )
+
+const queryFrom = "from"
+
+// localPath reports whether raw is a local path, rejecting external URLs.
+func localPath(raw string) bool {
+	return strings.HasPrefix(raw, "/") && !strings.HasPrefix(raw, "//") && !strings.Contains(raw, "\\")
+}
+
+func (wa *WebAuth) redirectPath(r *http.Request, auth httpauth.Auth) string {
+	if from := r.FormValue(queryFrom); localPath(from) {
+		return from
+	}
+
+	return wa.returnPath(auth)
+}
 
 func (wa *WebAuth) Login(w http.ResponseWriter, r *http.Request) (ui.Component, error) {
 	switch r.Method {
@@ -44,14 +60,14 @@ func (wa *WebAuth) Login(w http.ResponseWriter, r *http.Request) (ui.Component, 
 
 		http.SetCookie(w, cookie)
 
-		return nil, webhandler.NewRedirectError(wa.returnPath(*auth), http.StatusFound)
+		return nil, webhandler.NewRedirectError(wa.redirectPath(r, *auth), http.StatusFound)
 
 	case http.MethodGet:
 		if auth := GetAuth(r); auth != nil {
-			return nil, webhandler.NewRedirectError(wa.returnPath(*auth), http.StatusFound)
+			return nil, webhandler.NewRedirectError(wa.redirectPath(r, *auth), http.StatusFound)
 		}
 
-		component := login{path: wa.loginPath}
+		component := login{path: wa.loginPath, from: r.URL.Query().Get(queryFrom)}
 
 		return webhandler.NewPage(
 			pagetitle.Title("Login", wa.app),
@@ -117,6 +133,7 @@ const errorContainerID = "error-container"
 
 type login struct {
 	path string
+	from string
 }
 
 func (l login) Render(ctx ui.Context) g.Node {
@@ -129,6 +146,7 @@ func (l login) Render(ctx ui.Context) g.Node {
 			hx.Swap("innerHTML"),
 			g.Attr("hx-target-error", "#"+errorContainerID),
 
+			g.If(l.from != "", h.Input(h.Type("hidden"), h.Name(queryFrom), h.Value(l.from))),
 			components.Input(ctx, "username", "text", "Username", ctx.Class(LoginInputStyle)),
 			components.Input(ctx, "password", "password", "Password", ctx.Class(LoginInputStyle)),
 			h.Div(h.Class("buttons"),
