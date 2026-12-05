@@ -28,20 +28,27 @@ func (wa *WebAuth) Login(w http.ResponseWriter, r *http.Request) (ui.Component, 
 
 		password := r.FormValue("password")
 		if username == "" || password == "" {
+			wa.metrics.incLogin(metricsStatusMissing)
 			w.WriteHeader(http.StatusUnauthorized)
+
 			return loginError{err: ErrMissingCredentials}, nil
 		}
 
 		cookie, auth, err := wa.auth.Authenticate(r.Context(), username, password)
 		if err != nil {
 			if errors.Is(err, httpauth.ErrInvalidCredentials) {
+				wa.metrics.incLogin(metricsStatusInvalid)
 				w.WriteHeader(http.StatusUnauthorized)
+
 				return loginError{err: ErrInvalidCredentials}, nil
 			}
+
+			wa.metrics.incLogin(metricsStatusError)
 
 			return nil, webhandler.NewInternalError(err, nil)
 		}
 
+		wa.metrics.incLogin(metricsStatusSuccess)
 		http.SetCookie(w, cookie)
 
 		return nil, webhandler.NewRedirectError(wa.returnPath(*auth), http.StatusFound)

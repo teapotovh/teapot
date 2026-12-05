@@ -40,6 +40,8 @@ type WebAuth struct {
 	logoutPath string
 	returnPath AuthenticatedPath
 	app        string
+
+	metrics metrics
 }
 
 func NewWebAuth(
@@ -66,6 +68,7 @@ func NewWebAuth(
 		returnPath: options.ReturnPath,
 		app:        options.App,
 	}
+	wa.metrics.init()
 
 	return &wa, nil
 }

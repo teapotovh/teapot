@@ -11,6 +11,8 @@ import (
 func (wa *WebAuth) Logout(w http.ResponseWriter, r *http.Request) (ui.Component, error) {
 	switch r.Method {
 	case http.MethodGet:
+		wa.metrics.incLogout()
+
 		if GetAuth(r) != nil {
 			cookie := wa.auth.DeAuthenticate()
 			http.SetCookie(w, &cookie)
