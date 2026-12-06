@@ -642,6 +642,8 @@ func (u user) Render(ctx ui.Context) g.Node {
 				h.Div(ctx.Class(FormButtonGroupStyle),
 					h.A(ctx.Class(components.ButtonStyle, components.ButtonSecondaryStyle),
 						hx.Boost("true"),
+						hx.Target("body"),
+						hx.Swap("innerHTML"),
 						h.Href(PathPasswd(u.user.Username)),
 						g.Text("Change Password"),
 					),

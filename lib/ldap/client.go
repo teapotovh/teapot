@@ -59,7 +59,12 @@ func (c *Client) Authenticate(ctx context.Context, username string, password str
 
 	entry, err := c.findUser(ctx, username)
 	if err != nil {
+		if errors.Is(err, ErrEntityNotFound) {
+			return nil, ErrInvalidCredentials
+		}
+
 		c.errored = true
+
 		return nil, fmt.Errorf("error while looking up user for bind: %w", err)
 	}
 
