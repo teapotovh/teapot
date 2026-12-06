@@ -49,9 +49,11 @@ go_test(
         "page_browse_dialog_test.go",
         "page_download_test.go",
         "paths_test.go",
+        "skeleton_test.go",
     ],
     embed = [":web"],
     deps = [
+        "//lib/httpauth",
         "//lib/run",
         "//lib/ui",
         "//service/files/store",
