@@ -19,6 +19,7 @@ go_binary(
         "//tools:manifestcheck",
         "@multitool//tools/buildifier",
         "@multitool//tools/golangci-lint",
+        "@multitool//tools/rumdl",
     ],
     embed = [":release_lib"],
     visibility = ["//visibility:public"],

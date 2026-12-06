@@ -50,6 +50,11 @@ alias(
 )
 
 alias(
+    name = "rumdl",
+    actual = "@multitool//tools/rumdl:workspace_root",
+)
+
+alias(
     name = "manifestcheck",
     actual = "//tools/manifestcheck",
     visibility = ["//visibility:public"],

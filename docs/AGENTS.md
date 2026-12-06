@@ -11,6 +11,7 @@ Use these files as the source of truth.
 Do not describe `deploy/infra/` or other internal systems.
 
 For example:
+
 - `deploy/app/mail` shows mail server names and ports.
 - `deploy/app/files` shows SFTP and WebDAV settings.
 - `deploy/app/calendar` shows CalDAV settings.
@@ -51,6 +52,7 @@ For mail, use separate pages for IMAP, SMTP, and ManageSieve.
 If an application has one part, use only `index.md` inside the folder.
 
 Each application folder must answer:
+
 - What does the application do?
 - Who can use it?
 - How does a user access it?
@@ -138,6 +140,7 @@ Do not use long noun chains. Split them.
 Use a table to group configuration options that belong together. A table is
 easy to scan.
 Include these values when they apply:
+
 - Server or host
 - Port
 - Security or encryption

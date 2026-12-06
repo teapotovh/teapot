@@ -47,6 +47,18 @@
       }
     ]
   },
+  "rumdl": {
+    "binaries": [
+      {
+        "kind": "archive",
+        "url": "https://github.com/rvben/rumdl/releases/download/v0.3.11/rumdl-v0.3.11-x86_64-unknown-linux-gnu.tar.gz",
+        "sha256": "5b384eb1de11941f7c4cf4fa2bb79596ecdb61e6d5cb52b1ff5efdb3efef346e",
+        "file": "rumdl",
+        "os": "linux",
+        "cpu": "x86_64"
+      }
+    ]
+  },
   "yamlfmt": {
     "binaries": [
       {

@@ -4,7 +4,8 @@
 
 # Recovery Email
 
-A recovery email address is the address that we use to send you a link when you forget your password.
+A recovery email address is the address that we use to send you a link when
+you forget your password.
 You can recover your password only if your account has a recovery email address.
 
 ## Recover Your Password
