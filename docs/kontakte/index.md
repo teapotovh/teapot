@@ -1,5 +1,5 @@
 ---
-{"title": "Kontakte", "createdAt": "2026-12-06T00:00:00Z"}
+{"title": "Kontakte", "description": "Manage your Teapot account, SSH keys, and recovery settings.", "createdAt": "2026-12-06T00:00:00Z"}
 ---
 
 # Kontakte

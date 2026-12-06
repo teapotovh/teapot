@@ -5,6 +5,7 @@ go_library(
     srcs = [
         "builder.go",
         "fs.go",
+        "tree.go",
     ],
     importpath = "github.com/teapotovh/teapot/tools/docs/builder",
     visibility = ["//visibility:public"],

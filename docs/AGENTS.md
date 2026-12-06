@@ -1,9 +1,9 @@
-# Documentation guide for agents
+# Documentation Guide for Agents
 
 This file is for agents that write documentation for Teapot.
 The docs generator ignores this file.
 
-## Find the facts
+## Find the Facts
 
 Read the application code in `cmd/` and `service/`.
 Read the deployment files in `deploy/app/`.
@@ -19,7 +19,7 @@ For example:
 Do not guess. If the code and the deployment files do not show a value, do not
 write it.
 
-## Docs layout
+## Docs Layout
 
 Use one folder for each application in `cmd/`.
 Always use a folder, even when the application has only one page.
@@ -60,14 +60,14 @@ Each application folder must answer:
 
 Use short paragraphs and tables. Put the most important information first.
 
-## Page format
+## Page Format
 
 Each page starts with JSON front matter. The `title` and `createdAt` fields are
-required.
+required. Add a one-sentence `description` field. The index page uses it.
 
 ```markdown
 ---
-{"title": "Mail", "createdAt": "2026-12-06T00:00:00Z"}
+{"title": "Mail", "description": "Configure mail clients.", "createdAt": "2026-12-06T00:00:00Z"}
 ---
 
 # Mail
@@ -82,7 +82,14 @@ Use relative links between pages. The generator rewrites links that end in
 See [Files](files.md) for the file service.
 ```
 
-## UI examples
+## Titles
+
+Keep page titles and section titles short. Use no more than 5 words.
+Use title case. Capitalize the first letter of each major word.
+Keep small words such as "a", "an", "and", "for", "of", "on", "the", and "to"
+in lowercase.
+
+## UI Examples
 
 Use a fenced code block with the language `example` and a registered example
 name.
@@ -98,7 +105,7 @@ Always use the production code to render the page.
 Do not create components or designs that do not exist.
 The docs generator renders the example in a browser frame.
 
-## Writing style
+## Writing Style
 
 Use simple English. Follow ASD-STE100.
 Use short sentences. Use one idea per sentence.
@@ -118,7 +125,7 @@ Do not use phrases such as "It is important to note".
 Do not use Unicode characters. Use ASCII only.
 Do not use long noun chains. Split them.
 
-## What to leave out
+## What to Leave Out
 
 - Internal hostnames, cluster names, namespaces, and pod names.
 - Database, queue, object storage, and LDAP details.
@@ -126,7 +133,7 @@ Do not use long noun chains. Split them.
 - Screenshots with real user data.
 - Claims that you did not check.
 
-## Client settings
+## Client Settings
 
 Use a table to group configuration options that belong together. A table is
 easy to scan.
@@ -141,7 +148,7 @@ Include these values when they apply:
 Use `teapot.ovh` in examples. Use `user@teapot.ovh` as the example user.
 Mark any other placeholder clearly.
 
-## Check before you finish
+## Check Before You Finish
 
 - The page has valid front matter.
 - Every link works.

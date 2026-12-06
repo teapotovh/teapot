@@ -1,13 +1,13 @@
 ---
-{"title": "Recovery email", "createdAt": "2026-12-06T00:00:00Z"}
+{"title": "Recovery Email", "description": "Recover your password or set a recovery email address.", "createdAt": "2026-12-06T00:00:00Z"}
 ---
 
-# Recovery email
+# Recovery Email
 
 A recovery email address is the address that we use to send you a link when you forget your password.
 You can recover your password only if your account has a recovery email address.
 
-## Recover your password
+## Recover Your Password
 
 The login page has a link that starts the recovery.
 The highlighted link is the one to select.
@@ -34,17 +34,7 @@ Ask an administrator to set one for you.
 Open the email and select the link in it.
 Type your new password in both fields and select "Change password".
 
-## Set a recovery email address as an administrator
-
-The highlighted button on the login page starts your administrator session.
-
-```example
-kontakte-login-admin
-```
-
-1. Open [user.teapot.ovh/login](https://user.teapot.ovh/login).
-2. Type your administrator username and password.
-3. Select "Login".
+## Set a Recovery Email
 
 Select "Users" in the header.
 The highlighted link opens the page of the user.

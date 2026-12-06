@@ -19,7 +19,7 @@ import (
 func pageContent(title, body string) []byte {
 	return []byte(
 		"---\n" +
-			`{"title": "` + title + `", "createdAt": "2025-05-13T00:00:00Z"}` +
+			`{"title": "` + title + `", "description": "Test page.", "createdAt": "2025-05-13T00:00:00Z"}` +
 			"\n---\n" + body,
 	)
 }
@@ -28,13 +28,18 @@ func TestBuild(t *testing.T) {
 	t.Parallel()
 
 	content := fstest.MapFS{
-		"index.md": &fstest.MapFile{Data: pageContent("Home", "# Home\n")},
+		"index.md":       &fstest.MapFile{Data: pageContent("Home", "# Home\n")},
+		"guide/index.md": &fstest.MapFile{Data: pageContent("Guide", "# Guide\n")},
 		"guide/page.md": &fstest.MapFile{
-			Data: pageContent("Guide", "# Guide\n"),
+			Data: pageContent("Guide page", "# Guide page\n"),
 		},
 		"guide/logo.svg": &fstest.MapFile{Data: []byte("<svg></svg>")},
 		"guide/example.md": &fstest.MapFile{
 			Data: pageContent("Example", "```example\nkontakte-login-recover\n```\n"),
+		},
+		"kontakte/index.md": &fstest.MapFile{Data: pageContent("Kontakte", "# Kontakte\n")},
+		"kontakte/recovery.md": &fstest.MapFile{
+			Data: pageContent("Recovery", "# Recovery\n"),
 		},
 	}
 
@@ -49,10 +54,18 @@ func TestBuild(t *testing.T) {
 	require.NoError(t, err)
 	require.Contains(t, string(index), "<title>Home</title>")
 	require.Contains(t, string(index), "<h1>Home</h1>")
+	require.Contains(t, string(index), "docs-tree")
+	require.Contains(t, string(index), "Kontakte/")
+	require.Contains(t, string(index), `href="/kontakte/recovery/index.html"`)
+	require.Contains(t, string(index), "Test page.")
+
+	kontakte, err := fs.ReadFile(os.DirFS(dir), "kontakte/index.html")
+	require.NoError(t, err)
+	require.NotContains(t, string(kontakte), "docs-tree")
 
 	page, err := fs.ReadFile(os.DirFS(dir), "guide/page/index.html")
 	require.NoError(t, err)
-	require.Contains(t, string(page), "<h1>Guide</h1>")
+	require.Contains(t, string(page), "<h1>Guide page</h1>")
 
 	logo, err := fs.ReadFile(os.DirFS(dir), "guide/logo.svg")
 	require.NoError(t, err)
