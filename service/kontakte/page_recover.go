@@ -225,7 +225,7 @@ func (recoverForm) Render(ctx ui.Context) g.Node {
 			),
 		),
 		h.Form(
-			ctx.Class(UserFormStyle),
+			ctx.Class(FormStyle),
 			hx.Ext("response-targets"),
 			hx.Post(PathRecover),
 			hx.Swap("innerHTML"),
@@ -233,11 +233,11 @@ func (recoverForm) Render(ctx ui.Context) g.Node {
 
 			components.ValueInput(ctx, usernameID, "text", "Username", "", true),
 
-			h.Div(ctx.Class(UserButtonGroupStyle),
+			h.Div(ctx.Class(FormButtonGroupStyle),
 				components.Button(ctx, h.Type("submit"), g.Text("Send recovery email")),
 			),
 
-			h.Div(h.ID("error-container")),
+			h.Div(h.ID("error-container"), h.Class("error")),
 		),
 	}
 }
@@ -252,6 +252,7 @@ func (r recoverPasswd) Render(ctx ui.Context) g.Node {
 		h.H2(ctx.Class(HeaderStyle), g.Text("Choose a new password")),
 		h.P(g.Text("Set a new password for the user " + r.username + ".")),
 		h.Form(
+			ctx.Class(PasswdFormStyle),
 			hx.Ext("response-targets"),
 			hx.Post(PathRecover),
 			hx.Swap("innerHTML"),
@@ -259,11 +260,11 @@ func (r recoverPasswd) Render(ctx ui.Context) g.Node {
 
 			h.Input(h.Type("hidden"), h.Name(recoveryTokenID), h.Value(r.token)),
 
-			components.Input(ctx, passwordID, "password", "New password", ctx.Class(PasswdInputStyle)),
-			components.Input(ctx, repeatPasswordID, "password", "Repeat new password", ctx.Class(PasswdInputStyle)),
+			components.Input(ctx, passwordID, "password", "New password"),
+			components.Input(ctx, repeatPasswordID, "password", "Repeat new password"),
 
 			h.Div(ctx.Class(PasswdButtonsStyle),
-				components.Button(ctx, h.Type("submit"), g.Text("Change password")),
+				components.SecondaryButton(ctx, h.Type("submit"), g.Text("Change password")),
 			),
 
 			h.Div(ctx.Class(PasswdErrorStyle), h.ID("error-container")),

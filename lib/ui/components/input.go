@@ -9,30 +9,40 @@ import (
 )
 
 var InputStyle = ui.MustParseStyle(`
-  display: flex;
-  flex-direction: column;
+	display: flex;
+	flex-direction: column;
+	gap: var(--size-1);
+	width: 100%;
 
 	& label {
-		margin-bottom: var(--size-1);
-		cursor: auto;
+		font-size: var(--font-size-0);
+		color: var(--theme-muted-0);
 	}
 
 	& input {
-	  font-size: var(--font-size-4);
+		width: 100%;
+		min-width: 0;
+		font-size: var(--font-size-1);
+		font-family: inherit;
+		color: var(--theme-foreground-0);
 		border: var(--theme-border-width) solid var(--theme-border-0);
 		background: var(--theme-input-0);
-		padding: calc(var(--size-1) / 2) var(--size-2);
-		transition: outline 0.1s var(--ease-in-out-1);
+		padding: var(--size-1) var(--size-2);
+		transition: border-color 0.1s var(--ease-in-out-1);
 	}
 
-  & input:focus-visible {
+	& input:hover:not([disabled]) {
+		border-color: var(--theme-border-1);
+	}
+
+	& input:focus-visible {
 		outline: var(--theme-focus-width) solid var(--theme-link-0);
 		outline-offset: var(--theme-focus-offset);
 	}
 
 	& input[disabled] {
-		background: var(--theme-background-3);
-		border-color: var(--theme-border-0);
+		background: var(--theme-background-0);
+		color: var(--theme-muted-0);
 		cursor: not-allowed;
 	}
 `)
@@ -45,14 +55,24 @@ func Input(ctx ui.Context, id, typ, label string, opts ...g.Node) g.Node {
 }
 
 var FileInputStyle = ui.MustParseStyle(`
+	width: 100%;
+
 	& label {
-		font-size: var(--font-size-4);
+		display: block;
+		width: 100%;
+		font-size: var(--font-size-1);
 		border: var(--theme-border-width) solid var(--theme-border-0);
 		background: var(--theme-input-0);
-		padding: calc(var(--size-1) / 2) var(--size-2);
+		padding: var(--size-1) var(--size-2);
+		cursor: pointer;
+		transition: border-color 0.1s var(--ease-in-out-1);
 	}
 
-  & label:focus-visible {
+	& label:hover {
+		border-color: var(--theme-border-1);
+	}
+
+	& label:focus-visible {
 		outline: var(--theme-focus-width) solid var(--theme-link-0);
 		outline-offset: var(--theme-focus-offset);
 	}
@@ -60,7 +80,6 @@ var FileInputStyle = ui.MustParseStyle(`
 	& input {
 		display: none;
 	}
-
 `)
 
 func FileInput(ctx ui.Context, id, label string, opts ...g.Node) g.Node {

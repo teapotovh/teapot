@@ -102,39 +102,37 @@ var LoginBoxStyle = ui.MustParseStyle(`
 	display: flex;
 	flex-direction: column;
 	justify-content: center;
-	height: 100%;
-	padding: 0 var(--size-5);
-	font-size: var(--font-size-2);
+	gap: var(--size-3);
+	width: 100%;
+	max-width: var(--size-15);
+	min-height: 100%;
+	margin: 0 auto;
+	padding: var(--size-5) var(--size-3);
 
 	h2 {
+		margin: 0;
 		font-size: var(--font-size-5);
-    font-weight: var(--font-weight-4);
+		font-weight: var(--font-weight-4);
 	}
 
-	@media (min-width: 1024px) {
-		& {
-			padding: 0 var(--size-9);
-		}
-	}
-	@media (min-width: 1920px) {
-		& {
-			padding: 0 var(--size-13);
-		}
+	& form {
+		display: flex;
+		flex-direction: column;
+		gap: var(--size-2);
 	}
 
 	& .buttons {
 		display: flex;
 		flex-direction: row;
-		justify-content: flex-end;
+		align-items: center;
+		gap: var(--size-2);
+		margin-top: var(--size-1);
 	}
 
 	& .error {
-		margin: var(--size-3) 0;
+		min-height: var(--size-4);
+		margin-top: var(--size-1);
 	}
-`)
-
-var LoginInputStyle = ui.MustParseStyle(`
-  margin: var(--size-7) 0;
 `)
 
 const errorContainerID = "error-container"
@@ -146,9 +144,7 @@ type login struct {
 }
 
 var LoginRecoveryStyle = ui.MustParseStyle(`
-	align-self: center;
 	margin-right: auto;
-	color: var(--theme-brand-1);
 `)
 
 func (l login) Render(ctx ui.Context) g.Node {
@@ -161,8 +157,8 @@ func (l login) Render(ctx ui.Context) g.Node {
 			g.Attr("hx-target-error", "#"+errorContainerID),
 
 			g.If(l.from != "", h.Input(h.Type("hidden"), h.Name(queryFrom), h.Value(l.from))),
-			components.Input(ctx, "username", "text", "Username", ctx.Class(LoginInputStyle)),
-			components.Input(ctx, "password", "password", "Password", ctx.Class(LoginInputStyle)),
+			components.Input(ctx, "username", "text", "Username"),
+			components.Input(ctx, "password", "password", "Password"),
 			h.Div(h.Class("buttons"),
 				g.If(l.resetURL != "", h.A(
 					ctx.Class(LoginRecoveryStyle),

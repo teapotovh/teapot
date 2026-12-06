@@ -30,10 +30,6 @@ const (
 
 var usernameRegexp = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*$`)
 
-var NewUserPasswdStyle = ui.MustParseStyle(`
-	margin-top: var(--size-7) !important;
-`)
-
 func (k *Kontakte) NewUser(w http.ResponseWriter, r *http.Request) (ui.Component, error) {
 	auth := webauth.GetAuth(r)
 	if auth == nil || !auth.Admin {
@@ -177,7 +173,7 @@ func (newUser) Render(ctx ui.Context) g.Node {
 	return g.Group{
 		h.H2(ctx.Class(HeaderStyle), g.Text("Add user")),
 		h.Form(
-			ctx.Class(UserFormStyle),
+			ctx.Class(FormStyle),
 			hx.Ext("response-targets"),
 			hx.Post(PathNewUser),
 			hx.Swap("innerHTML"),
@@ -189,14 +185,14 @@ func (newUser) Render(ctx ui.Context) g.Node {
 			components.ValueInput(ctx, mailID, "text", "Mail", "", true),
 			components.ValueInput(ctx, recoveryMailID, "text", "Recovery Mail", "", true),
 			components.ValueInput(ctx, sshPublicKeyID, "text", "SSH Public Key", "", true),
-			components.Input(ctx, passwordID, "password", "Password", ctx.Class(NewUserPasswdStyle)),
+			components.Input(ctx, passwordID, "password", "Password"),
 			components.Input(ctx, repeatPasswordID, "password", "Repeat password"),
 
-			h.Div(ctx.Class(UserButtonGroupStyle),
+			h.Div(ctx.Class(FormButtonGroupStyle),
 				components.Button(ctx, h.Type("submit"), g.Text("Create user")),
 			),
 
-			h.Div(h.ID("error-container")),
+			h.Div(h.ID("error-container"), h.Class("error")),
 		),
 	}
 }
