@@ -1,0 +1,13 @@
+namespace: app
+namePrefix: docs-
+
+labels:
+- includeSelectors: true
+  pairs:
+    app: docs
+    app.kubernetes.io/name: docs
+    app.kubernetes.io/part-of: docs
+    app.kubernetes.io/managed-by: kustomize
+
+resources:
+- dnsendpoint.yaml

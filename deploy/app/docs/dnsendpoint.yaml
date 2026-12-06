@@ -1,0 +1,16 @@
+apiVersion: externaldns.k8s.io/v1alpha1
+kind: DNSEndpoint
+metadata:
+  name: dnsendpoint
+spec:
+  endpoints:
+  - dnsName: docs.teapot.ovh
+    recordTTL: 300
+    recordType: CNAME
+    targets:
+    - teapotovh.github.io.
+  - dnsName: _github-pages-challenge-teapotovh.teapot.ovh
+    recordTTL: 300
+    recordType: TXT
+    targets:
+    - "c80d6e915efe5de856cc0bd8113ce6"

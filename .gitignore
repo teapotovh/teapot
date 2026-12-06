@@ -300,5 +300,6 @@ user.bazelrc
 #
 # Misc
 #
+/_site
 .direnv
 *.pem

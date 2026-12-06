@@ -1,0 +1,33 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "builder",
+    srcs = [
+        "builder.go",
+        "fs.go",
+    ],
+    importpath = "github.com/teapotovh/teapot/tools/docs/builder",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//lib/ui",
+        "//lib/ui/components",
+        "//tools/docs/markdown",
+        "//tools/docs/sections",
+        "@dev_maragu_gomponents//:gomponents",
+        "@dev_maragu_gomponents//components",
+        "@dev_maragu_gomponents//html",
+    ],
+)
+
+go_test(
+    name = "builder_test",
+    srcs = [
+        "builder_test.go",
+        "fs_test.go",
+    ],
+    embed = [":builder"],
+    deps = [
+        "//lib/ui",
+        "@com_github_stretchr_testify//require",
+    ],
+)

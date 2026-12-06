@@ -104,6 +104,16 @@ func (rer *Renderer) RegisterDependencies(fns ...DependenciesFunc) error {
 	return errors.Join(errs...)
 }
 
+// Dependencies returns a copy of every registered dependency file by URL path.
+func (rer *Renderer) Dependencies() map[string][]byte {
+	result := make(map[string][]byte, len(rer.pathDependencies))
+	for depPath, dep := range rer.pathDependencies {
+		result[depPath] = rer.dependencies[dep]
+	}
+
+	return result
+}
+
 func (rer *Renderer) Dependency(path string) (dependency.Dependency, []byte, error) {
 	if !strings.HasPrefix(path, rer.assetPath) {
 		return dependency.Dependency{}, nil, ErrInvalidDependencyPath

@@ -12,3 +12,4 @@ resources:
 - calendar.yaml
 - files.yaml
 - staticsite.yaml
+- docs.yaml

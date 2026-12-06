@@ -1,0 +1,18 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "sections",
+    srcs = ["sections.go"],
+    importpath = "github.com/teapotovh/teapot/tools/docs/sections",
+    visibility = ["//visibility:public"],
+    deps = ["//tools/docs/markdown"],
+)
+
+go_test(
+    name = "sections_test",
+    srcs = ["sections_test.go"],
+    deps = [
+        ":sections",
+        "//tools/docs/markdown",
+    ],
+)
