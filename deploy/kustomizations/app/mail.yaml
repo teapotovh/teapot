@@ -24,7 +24,6 @@ spec:
   - name: app
   - name: external-dns-crd
   - name: mail-storage
-  - name: pgdog
   - name: garage01
   sourceRef:
     kind: GitRepository

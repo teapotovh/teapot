@@ -2,6 +2,8 @@ apiVersion: batch/v1
 kind: Job
 metadata:
   name: init-db
+  annotations:
+    kustomize.toolkit.fluxcd.io/force: enabled
 spec:
   template:
     spec:

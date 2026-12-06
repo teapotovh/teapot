@@ -1,0 +1,19 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: mail-sora
+spec:
+  interval: 1h
+  path: deploy/app/mail/sora
+  prune: true
+  dependsOn:
+  - name: app
+  - name: external-dns-crd
+  - name: mail
+  - name: mail-storage
+  - name: pgdog
+  - name: garage01
+  - name: bottin
+  sourceRef:
+    kind: GitRepository
+    name: teapot
