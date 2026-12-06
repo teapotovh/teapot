@@ -38,11 +38,13 @@ func TestFromFS(t *testing.T) {
 		{
 			name: "can convert a filesystem to sections",
 			contentFS: fstest.MapFS{
-				"index.md":      &fstest.MapFile{},
-				"about.md":      &fstest.MapFile{},
-				"blog/index.md": &fstest.MapFile{},
-				"blog/post1.md": &fstest.MapFile{},
-				"blog/post2.md": &fstest.MapFile{},
+				"index.md":       &fstest.MapFile{},
+				"about.md":       &fstest.MapFile{},
+				"AGENTS.md":      &fstest.MapFile{},
+				"blog/AGENTS.md": &fstest.MapFile{},
+				"blog/index.md":  &fstest.MapFile{},
+				"blog/post1.md":  &fstest.MapFile{},
+				"blog/post2.md":  &fstest.MapFile{},
 			},
 			expected: map[string]*sections.Section{
 				"blog": {

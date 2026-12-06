@@ -33,6 +33,8 @@ type File struct {
 	URL string
 }
 
+const ignoredFileName = "AGENTS.md"
+
 type ParseFunc func(io.Reader, string) (*markdown.ParsedFile, error)
 
 func FromFS(contentFS fs.FS, parse ParseFunc) (map[string]*Section, error) {
@@ -44,6 +46,10 @@ func FromFS(contentFS fs.FS, parse ParseFunc) (map[string]*Section, error) {
 		}
 
 		if entry.IsDir() {
+			return nil
+		}
+
+		if entry.Name() == ignoredFileName {
 			return nil
 		}
 
