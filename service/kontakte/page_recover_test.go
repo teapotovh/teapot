@@ -80,4 +80,43 @@ func TestResetPasswdInvalidToken(t *testing.T) {
 	require.NoError(t, component.Render(testContext{}).Render(&buf))
 	require.Contains(t, buf.String(), ErrRecoveryLinkInvalid.Error())
 	require.Contains(t, buf.String(), `hx-post="`+PathRecover+`"`)
+	require.Contains(t, buf.String(), `hx-target-error="#error-container"`)
+	require.Contains(t, buf.String(), `id="error-container"`)
+}
+
+func TestRecoveryResultRender(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		heading string
+		message string
+	}{
+		{
+			name:    "email sent",
+			heading: "Check your email",
+			message: "If the account exists, we sent a recovery email with the next steps.",
+		},
+		{
+			name:    "password updated",
+			heading: "Password updated",
+			message: "Your password has been changed. You can now log in.",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			var buf bytes.Buffer
+			require.NoError(
+				t,
+				recoveryResult{heading: tt.heading, message: tt.message}.Render(testContext{}).Render(&buf),
+			)
+
+			require.Contains(t, buf.String(), tt.heading)
+			require.Contains(t, buf.String(), tt.message)
+			require.Contains(t, buf.String(), `href="`+PathLogin+`"`)
+		})
+	}
 }

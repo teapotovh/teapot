@@ -27,6 +27,7 @@ var recoveryMailTemplate string
 
 const (
 	recoveryMailSubject = "Password recovery for Teapot"
+	recoveryContainerID = "recovery"
 	recoveryTokenID     = "token"
 )
 
@@ -92,7 +93,11 @@ func (k *Kontakte) RecoverPasswd(w http.ResponseWriter, r *http.Request) (ui.Com
 		if err != nil {
 			if errors.Is(err, ldap.ErrEntityNotFound) {
 				k.logger.WarnContext(r.Context(), "password recovery for unknown user", "username", username)
-				return recoveryMailSent{}, nil
+
+				return recoveryResult{
+					heading: "Check your email",
+					message: "If the account exists, we sent a recovery email with the next steps.",
+				}, nil
 			}
 
 			return nil, webhandler.NewInternalError(
@@ -103,7 +108,11 @@ func (k *Kontakte) RecoverPasswd(w http.ResponseWriter, r *http.Request) (ui.Com
 
 		if usr.RecoveryMail == "" {
 			k.logger.WarnContext(r.Context(), "user has no recovery mail address", "username", username)
-			return recoveryMailSent{}, nil
+
+			return recoveryResult{
+				heading: "Check your email",
+				message: "If the account exists, we sent a recovery email with the next steps.",
+			}, nil
 		}
 
 		token, err := k.webAuth.NewRecoveryToken(username)
@@ -144,7 +153,10 @@ func (k *Kontakte) RecoverPasswd(w http.ResponseWriter, r *http.Request) (ui.Com
 			)
 		}
 
-		return recoveryMailSent{}, nil
+		return recoveryResult{
+			heading: "Check your email",
+			message: "If the account exists, we sent a recovery email with the next steps.",
+		}, nil
 	}
 
 	return nil, fmt.Errorf("invalid method %q: %w", r.Method, webhandler.ErrBadRequest)
@@ -205,27 +217,66 @@ func (k *Kontakte) ResetPasswd(w http.ResponseWriter, r *http.Request) (ui.Compo
 			)
 		}
 
-		return recoveryPasswdSuccess{}, nil
+		return recoveryResult{
+			heading: "Password updated",
+			message: "Your password has been changed. You can now log in.",
+		}, nil
 	}
 
 	return nil, fmt.Errorf("invalid method %q: %w", r.Method, webhandler.ErrBadRequest)
 }
 
-type recoveryMailSent struct{}
+var RecoveryBoxStyle = ui.MustParseStyle(`
+	display: flex;
+	flex-direction: column;
+	gap: var(--size-3);
+	max-width: var(--size-15);
+	margin: 0 auto;
+	padding: var(--size-5) var(--size-3);
+`)
 
-func (recoveryMailSent) Render(ctx ui.Context) g.Node {
-	return components.SuccessNotification(ctx, h.Span(g.Text(
-		"If the user exists, an email with password recovery instructions has been sent.",
-	)))
+var RecoveryHeadingStyle = ui.MustParseStyle(`
+	margin: 0;
+	font-size: var(--font-size-5);
+	font-weight: var(--font-weight-4);
+`)
+
+var RecoveryTextStyle = ui.MustParseStyle(`
+	margin: 0;
+	color: var(--theme-muted-0);
+`)
+
+var RecoveryErrorStyle = ui.MustParseStyle(`
+	grid-column: 1 / -1;
+	min-height: var(--size-4);
+`)
+
+var RecoveryResultStyle = ui.MustParseStyle(`
+	display: flex;
+	flex-direction: column;
+	gap: var(--size-3);
+`)
+
+type recoveryResult struct {
+	heading string
+	message string
 }
 
-type recoveryPasswdSuccess struct{}
-
-func (recoveryPasswdSuccess) Render(ctx ui.Context) g.Node {
-	return components.SuccessNotification(ctx, h.Span(
-		g.Text("The password has been updated successfully. "),
-		h.A(hx.Boost("true"), h.Href(PathLogin), g.Text("Go to login")),
-	))
+func (r recoveryResult) Render(ctx ui.Context) g.Node {
+	return h.Div(ctx.Class(RecoveryBoxStyle),
+		h.H2(ctx.Class(RecoveryHeadingStyle), g.Text(r.heading)),
+		h.Div(ctx.Class(RecoveryResultStyle),
+			components.SuccessNotification(ctx, h.Span(g.Text(r.message))),
+			h.Div(
+				h.A(
+					ctx.Class(components.ButtonSecondaryStyle),
+					hx.Boost("true"),
+					h.Href(PathLogin),
+					g.Text("Go to login"),
+				),
+			),
+		),
+	)
 }
 
 type recoverForm struct {
@@ -233,30 +284,28 @@ type recoverForm struct {
 }
 
 func (r recoverForm) Render(ctx ui.Context) g.Node {
-	return g.Group{
-		h.H2(ctx.Class(HeaderStyle), g.Text("Recover password")),
-		g.If(r.err != nil, components.ErrorNotification(ctx, r.err)),
-		h.P(
-			g.Text(
-				"Enter your username. If you have an account, we will send a recovery email to your recovery email address.",
-			),
-		),
+	return h.Div(h.ID(recoveryContainerID), ctx.Class(RecoveryBoxStyle),
+		h.H2(ctx.Class(RecoveryHeadingStyle), g.Text("Recover password")),
+		h.P(ctx.Class(RecoveryTextStyle), g.Text("Enter your username to receive a recovery email.")),
 		h.Form(
 			ctx.Class(FormStyle),
 			hx.Ext("response-targets"),
 			hx.Post(PathRecover),
-			hx.Swap("innerHTML"),
+			hx.Target("#"+recoveryContainerID),
+			hx.Swap("outerHTML"),
 			g.Attr("hx-target-error", "#error-container"),
 
-			components.ValueInput(ctx, usernameID, "text", "Username", "", true),
+			components.Input(ctx, usernameID, "text", "Username"),
 
 			h.Div(ctx.Class(FormButtonGroupStyle),
 				components.Button(ctx, h.Type("submit"), g.Text("Send recovery email")),
 			),
 
-			h.Div(h.ID("error-container"), h.Class("error")),
+			h.Div(h.ID("error-container"), ctx.Class(RecoveryErrorStyle),
+				g.If(r.err != nil, components.ErrorNotification(ctx, r.err)),
+			),
 		),
-	}
+	)
 }
 
 type recoverPasswd struct {
@@ -265,14 +314,15 @@ type recoverPasswd struct {
 }
 
 func (r recoverPasswd) Render(ctx ui.Context) g.Node {
-	return g.Group{
-		h.H2(ctx.Class(HeaderStyle), g.Text("Choose a new password")),
-		h.P(g.Text("Set a new password for the user " + r.username + ".")),
+	return h.Div(h.ID(recoveryContainerID), ctx.Class(RecoveryBoxStyle),
+		h.H2(ctx.Class(RecoveryHeadingStyle), g.Text("Choose a new password")),
+		h.P(ctx.Class(RecoveryTextStyle), g.Text("Set a new password for the user "+r.username+".")),
 		h.Form(
-			ctx.Class(PasswdFormStyle),
+			ctx.Class(FormStyle),
 			hx.Ext("response-targets"),
 			hx.Post(PathRecover),
-			hx.Swap("innerHTML"),
+			hx.Target("#"+recoveryContainerID),
+			hx.Swap("outerHTML"),
 			g.Attr("hx-target-error", "#error-container"),
 
 			h.Input(h.Type("hidden"), h.Name(recoveryTokenID), h.Value(r.token)),
@@ -280,11 +330,11 @@ func (r recoverPasswd) Render(ctx ui.Context) g.Node {
 			components.Input(ctx, passwordID, "password", "New password"),
 			components.Input(ctx, repeatPasswordID, "password", "Repeat new password"),
 
-			h.Div(ctx.Class(PasswdButtonsStyle),
-				components.SecondaryButton(ctx, h.Type("submit"), g.Text("Change password")),
+			h.Div(ctx.Class(FormButtonGroupStyle),
+				components.Button(ctx, h.Type("submit"), g.Text("Change password")),
 			),
 
-			h.Div(ctx.Class(PasswdErrorStyle), h.ID("error-container")),
+			h.Div(h.ID("error-container"), ctx.Class(RecoveryErrorStyle)),
 		),
-	}
+	)
 }
