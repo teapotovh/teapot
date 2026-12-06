@@ -52,7 +52,7 @@ spec:
           mountPath: /etc/sora
       containers:
       - name: sora
-        image: ghcr.io/teapotovh/sora:v0.0.26
+        image: ghcr.io/teapotovh/sora:v0.0.29
         args:
         - -config
         - /etc/sora/config.toml
