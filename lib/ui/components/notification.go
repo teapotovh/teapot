@@ -9,7 +9,12 @@ import (
 )
 
 var NotificationStyle = ui.MustParseStyle(`
-  padding: var(--size-2) var(--size-1);
+	padding: var(--size-1) var(--size-2);
+	border: var(--theme-border-width) solid var(--theme-border-0);
+	border-left: 4px solid var(--theme-notification-accent, var(--theme-border-0));
+	background: color-mix(in srgb, var(--theme-notification-accent, var(--theme-border-0)) 12%, var(--theme-background-0));
+	font-size: var(--font-size-1);
+	line-height: var(--font-lineheight-2);
 `)
 
 func Notification(ctx ui.Context, children ...g.Node) g.Node {
@@ -17,9 +22,7 @@ func Notification(ctx ui.Context, children ...g.Node) g.Node {
 }
 
 var ErrorNotificationStyle = ui.MustParseStyle(`
-  background: var(--theme-error-0);
-  border: var(--size-1) solid var(--theme-error-1);
-  color: var(--theme-background-9);
+	--theme-notification-accent: var(--theme-error-0);
 `)
 
 func ErrorNotification(ctx ui.Context, err error) g.Node {
@@ -27,9 +30,7 @@ func ErrorNotification(ctx ui.Context, err error) g.Node {
 }
 
 var SuccessNotificationStyle = ui.MustParseStyle(`
-  background: var(--theme-success-0);
-  border: var(--size-1) solid var(--theme-success-1);
-  color: var(--theme-background-9);
+	--theme-notification-accent: var(--theme-success-0);
 `)
 
 func SuccessNotification(ctx ui.Context, msg g.Node) g.Node {
@@ -37,13 +38,7 @@ func SuccessNotification(ctx ui.Context, msg g.Node) g.Node {
 }
 
 var WarningNotificationStyle = ui.MustParseStyle(`
-  background: var(--theme-warning-0);
-  border: var(--size-1) solid var(--theme-warning-1);
-  color: var(--theme-background-8);
-
-	@media (prefers-color-scheme: dark) {
-  	color: var(--theme-background-4);
-	}
+	--theme-notification-accent: var(--theme-warning-1);
 `)
 
 func WarningNotification(ctx ui.Context, msg g.Node) g.Node {
