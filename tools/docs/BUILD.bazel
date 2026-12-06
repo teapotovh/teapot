@@ -1,0 +1,21 @@
+load("@rules_go//go:def.bzl", "go_binary", "go_library")
+
+go_library(
+    name = "docs_lib",
+    srcs = [
+        "constants.go",
+        "main.go",
+    ],
+    importpath = "github.com/teapotovh/teapot/tools/docs",
+    visibility = ["//visibility:private"],
+    deps = [
+        "//lib/ui",
+        "//tools/docs/builder",
+    ],
+)
+
+go_binary(
+    name = "docs",
+    embed = [":docs_lib"],
+    visibility = ["//visibility:public"],
+)

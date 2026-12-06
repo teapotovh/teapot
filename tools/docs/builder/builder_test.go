@@ -1,0 +1,66 @@
+package builder_test
+
+import (
+	"context"
+	"io/fs"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"testing/fstest"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/teapotovh/teapot/lib/ui"
+	"github.com/teapotovh/teapot/tools/docs/builder"
+)
+
+func pageContent(title, body string) []byte {
+	return []byte(
+		"---\n" +
+			`{"title": "` + title + `", "createdAt": "2025-05-13T00:00:00Z"}` +
+			"\n---\n" + body,
+	)
+}
+
+func TestBuild(t *testing.T) {
+	t.Parallel()
+
+	content := fstest.MapFS{
+		"index.md": &fstest.MapFile{Data: pageContent("Home", "# Home\n")},
+		"guide/page.md": &fstest.MapFile{
+			Data: pageContent("Guide", "# Guide\n"),
+		},
+		"guide/logo.svg": &fstest.MapFile{Data: []byte("<svg></svg>")},
+	}
+
+	renderer, err := ui.NewRenderer(ui.RendererConfig{AssetPath: "/static"}, slog.New(slog.DiscardHandler))
+	require.NoError(t, err)
+
+	dir := t.TempDir()
+	b := builder.New(content, renderer, "Teapot Docs", "CNAME")
+	require.NoError(t, b.Build(context.Background(), dir, "docs.teapot.ovh"))
+
+	index, err := fs.ReadFile(os.DirFS(dir), "index.html")
+	require.NoError(t, err)
+	require.Contains(t, string(index), "<title>Home</title>")
+	require.Contains(t, string(index), "<h1>Home</h1>")
+
+	page, err := fs.ReadFile(os.DirFS(dir), "guide/page/index.html")
+	require.NoError(t, err)
+	require.Contains(t, string(page), "<h1>Guide</h1>")
+
+	logo, err := fs.ReadFile(os.DirFS(dir), "guide/logo.svg")
+	require.NoError(t, err)
+	require.Equal(t, "<svg></svg>", string(logo))
+
+	cname, err := fs.ReadFile(os.DirFS(dir), "CNAME")
+	require.NoError(t, err)
+	require.Equal(t, "docs.teapot.ovh\n", string(cname))
+
+	for depPath := range renderer.Dependencies() {
+		depFile := filepath.Join(dir, strings.TrimPrefix(depPath, "/"))
+		require.FileExists(t, depFile)
+	}
+}
