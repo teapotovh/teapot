@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"log/slog"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -29,5 +30,6 @@ func TestRenderPageAddsFavicon(t *testing.T) {
 
 	faviconPath, err := renderer.dependencyPath(favicon)
 	require.NoError(t, err)
+	require.True(t, strings.HasSuffix(faviconPath, ".svg"))
 	require.Contains(t, body.String(), `<link rel="icon" type="image/svg+xml" href="`+faviconPath+`">`)
 }

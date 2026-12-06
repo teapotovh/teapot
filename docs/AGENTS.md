@@ -82,6 +82,22 @@ Use relative links between pages. The generator rewrites links that end in
 See [Files](files.md) for the file service.
 ```
 
+## UI examples
+
+Use a fenced code block with the language `example` and a registered example
+name.
+
+````markdown
+```example
+kontakte-login-recover
+```
+````
+
+Always build an example instead of a screenshot.
+Always use the production code to render the page.
+Do not create components or designs that do not exist.
+The docs generator renders the example in a browser frame.
+
 ## Writing style
 
 Use simple English. Follow ASD-STE100.
@@ -94,6 +110,7 @@ Use simple words. Avoid jargon when a common word works.
 Define a term before you use it.
 Start with the task. Put the most important information first.
 Use examples with real values. Mark placeholders clearly.
+Use a Markdown link for every URL. Do not put a URL in inline code.
 
 Do not use marketing words, jokes, emojis, or filler.
 Do not use "simply", "just", "easy", or "obviously".

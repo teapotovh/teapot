@@ -8,6 +8,7 @@ go_library(
         "logout.go",
         "metrics.go",
         "recovery.go",
+        "view.go",
         "webauth.go",
     ],
     importpath = "github.com/teapotovh/teapot/lib/webauth",

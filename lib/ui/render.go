@@ -91,7 +91,10 @@ func (rer *Renderer) RegisterDependencies(fns ...DependenciesFunc) error {
 			}
 
 			hash := sha256.Sum256(bytes)
-			depPath := path.Join(rer.assetPath, fmt.Sprintf("%s-%x", dep, hash))
+			depPath := path.Join(
+				rer.assetPath,
+				fmt.Sprintf("%s-%x%s", dep, hash, dep.Type.Extension()),
+			)
 
 			rer.dependencies[dep] = bytes
 			rer.dependencyPaths[dep] = depPath

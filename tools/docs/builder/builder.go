@@ -5,9 +5,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"html"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	g "maragu.dev/gomponents"
@@ -16,6 +18,7 @@ import (
 
 	"github.com/teapotovh/teapot/lib/ui"
 	"github.com/teapotovh/teapot/lib/ui/components"
+	"github.com/teapotovh/teapot/tools/docs/examples"
 	"github.com/teapotovh/teapot/tools/docs/markdown"
 	"github.com/teapotovh/teapot/tools/docs/sections"
 )
@@ -26,12 +29,103 @@ var ErrBuildCanceled = errors.New("build canceled")
 // ErrNotDirectory reports an output path that is not a directory.
 var ErrNotDirectory = errors.New("not a directory")
 
-var contentStyle = ui.MustParseStyle(`
-	line-height: 1.6;
+// ErrUnknownExample reports an example name that is not registered.
+var ErrUnknownExample = errors.New("unknown example")
 
-	& pre { overflow-x: auto; }
-	& img { max-width: 100%; }
+var pageStyle = ui.MustParseStyle(`
+	max-width: calc(var(--size-15) * 2);
+	margin: 0 auto;
+	padding: var(--size-3) var(--size-2);
 `)
+
+var contentStyle = ui.MustParseStyle(`
+	font-family: var(--font-system-ui);
+	font-size: var(--font-size-1);
+	line-height: var(--font-lineheight-4);
+
+	& h1 {
+		max-inline-size: none;
+		margin-block-start: var(--size-5);
+		margin-block-end: var(--size-2);
+		font-size: var(--font-size-5);
+		font-weight: var(--font-weight-7);
+		line-height: var(--font-lineheight-1);
+	}
+
+	& h1:first-child {
+		margin-block-start: 0;
+	}
+
+	& h2 {
+		max-inline-size: none;
+		margin-block-start: var(--size-6);
+		margin-block-end: var(--size-2);
+		font-size: var(--font-size-4);
+		font-weight: var(--font-weight-6);
+		line-height: var(--font-lineheight-2);
+	}
+
+	& p {
+		max-inline-size: none;
+		margin-block: 0 var(--size-2);
+		font-size: var(--font-size-1);
+	}
+
+	& ul,
+	& ol {
+		margin-block: 0 var(--size-3);
+		font-size: var(--font-size-1);
+	}
+
+	& li {
+		margin-block: var(--size-1);
+	}
+
+	& a {
+		color: var(--theme-link-0);
+	}
+
+	& a:visited {
+		color: var(--theme-link-1);
+	}
+
+`)
+
+var exampleStyle = ui.MustParseStyle(`
+	& .docs-example {
+		margin: var(--size-4) 0;
+	}
+
+	& .docs-example-browser {
+		width: 100%;
+		border: var(--theme-border-width) solid var(--theme-border-0);
+	}
+
+	& .docs-example-bar {
+		display: flex;
+		align-items: center;
+		padding: var(--size-1) var(--size-2);
+		border-bottom: var(--theme-border-width) solid var(--theme-border-0);
+		background: var(--theme-background-2);
+	}
+
+	& .docs-example-url {
+		overflow: hidden;
+		color: var(--theme-muted-0);
+		font-size: var(--font-size-0);
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	& .docs-example iframe {
+		width: 100%;
+		pointer-events: none;
+	}
+`)
+
+var exampleBlockPattern = regexp.MustCompile(
+	`(?s)<pre><code class="language-example">\s*([a-z0-9-]+)\s*</code></pre>`,
+)
 
 type Builder struct {
 	contentFS fs.FS
@@ -72,6 +166,10 @@ func (b *Builder) Build(ctx context.Context, buildDir string, cname string) erro
 		return fmt.Errorf("error while reading content: %w", err)
 	}
 
+	if err := b.writeExamples(ctx, buildDir); err != nil {
+		return err
+	}
+
 	for _, section := range content {
 		for _, file := range section.Files {
 			if err := ctx.Err(); err != nil {
@@ -108,7 +206,41 @@ func (b *Builder) Build(ctx context.Context, buildDir string, cname string) erro
 	return nil
 }
 
+func (b *Builder) writeExamples(ctx context.Context, buildDir string) error {
+	for _, example := range examples.All() {
+		if err := ctx.Err(); err != nil {
+			return fmt.Errorf("%w: %w", ErrBuildCanceled, err)
+		}
+
+		var buf bytes.Buffer
+
+		opts := c.HTML5Props{
+			Title:    example.Title,
+			Language: "en",
+			Head:     g.Group{h.StyleEl(g.Raw(highlightCSS(example.Highlight)))},
+		}
+
+		if err := b.renderer.RenderPage(ctx, &buf, ui.EmptyAlreadyLoaded(), opts, example.Component); err != nil {
+			return fmt.Errorf("error while rendering example %q: %w", example.Name, err)
+		}
+
+		path := filepath.Join(buildDir, "examples", example.Name, "index.html")
+		if err := writeFile(path, buf.Bytes()); err != nil {
+			return fmt.Errorf("error while writing example %q: %w", example.Name, err)
+		}
+	}
+
+	return nil
+}
+
 func (b *Builder) writePage(ctx context.Context, page sections.Page, buildDir string) error {
+	content, err := expandExamples(page.Content)
+	if err != nil {
+		return fmt.Errorf("error while expanding examples for page %q: %w", page.Source, err)
+	}
+
+	page.Content = content
+
 	var buf bytes.Buffer
 
 	opts := c.HTML5Props{
@@ -128,6 +260,56 @@ func (b *Builder) writePage(ctx context.Context, page sections.Page, buildDir st
 	return nil
 }
 
+func expandExamples(content string) (string, error) {
+	var firstErr error
+
+	result := exampleBlockPattern.ReplaceAllStringFunc(content, func(block string) string {
+		if firstErr != nil {
+			return block
+		}
+
+		matches := exampleBlockPattern.FindStringSubmatch(block)
+		if len(matches) != 2 {
+			return block
+		}
+
+		example, ok := examples.Find(matches[1])
+		if !ok {
+			firstErr = fmt.Errorf("%w: %q", ErrUnknownExample, matches[1])
+
+			return block
+		}
+
+		return exampleHTML(example)
+	})
+
+	return result, firstErr
+}
+
+func exampleHTML(example examples.Example) string {
+	return fmt.Sprintf(
+		`<figure class="docs-example"><div class="docs-example-browser"><div class="docs-example-bar"><span class="docs-example-url">%s</span></div><iframe src="/examples/%s/" title="%s" tabindex="-1" style="height:%s"></iframe></div></figure>`,
+		html.EscapeString(example.URL),
+		html.EscapeString(example.Name),
+		html.EscapeString(example.Title),
+		html.EscapeString(example.Height),
+	)
+}
+
+func highlightCSS(selectors []string) string {
+	var builder strings.Builder
+
+	for _, selector := range selectors {
+		fmt.Fprintf(
+			&builder,
+			"%s { outline: var(--theme-focus-width) solid var(--theme-highlight-0); outline-offset: var(--theme-focus-offset); }\n",
+			selector,
+		)
+	}
+
+	return builder.String()
+}
+
 type pageComponent struct {
 	page    sections.Page
 	appName string
@@ -139,8 +321,8 @@ func (p pageComponent) Render(ctx ui.Context) g.Node {
 			g.Group{components.HeaderTitle(ctx, h.Href("/"), g.Text(p.appName))},
 			g.Group{},
 		),
-		components.Body(ctx,
-			h.Article(ctx.Class(contentStyle), g.Raw(p.page.Content)),
+		h.Main(ctx.Class(pageStyle),
+			h.Article(ctx.Class(contentStyle, exampleStyle), g.Raw(p.page.Content)),
 		),
 		components.Dialog(ctx),
 	}

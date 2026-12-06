@@ -33,6 +33,9 @@ func TestBuild(t *testing.T) {
 			Data: pageContent("Guide", "# Guide\n"),
 		},
 		"guide/logo.svg": &fstest.MapFile{Data: []byte("<svg></svg>")},
+		"guide/example.md": &fstest.MapFile{
+			Data: pageContent("Example", "```example\nkontakte-login-recover\n```\n"),
+		},
 	}
 
 	renderer, err := ui.NewRenderer(ui.RendererConfig{AssetPath: "/static"}, slog.New(slog.DiscardHandler))
@@ -54,6 +57,15 @@ func TestBuild(t *testing.T) {
 	logo, err := fs.ReadFile(os.DirFS(dir), "guide/logo.svg")
 	require.NoError(t, err)
 	require.Equal(t, "<svg></svg>", string(logo))
+
+	examplePage, err := fs.ReadFile(os.DirFS(dir), "guide/example/index.html")
+	require.NoError(t, err)
+	require.Contains(t, string(examplePage), `<iframe src="/examples/kontakte-login-recover/"`)
+	require.Contains(t, string(examplePage), `class="docs-example-browser"`)
+
+	example, err := fs.ReadFile(os.DirFS(dir), "examples/kontakte-login-recover/index.html")
+	require.NoError(t, err)
+	require.Contains(t, string(example), `a[href="/recover"]`)
 
 	cname, err := fs.ReadFile(os.DirFS(dir), "CNAME")
 	require.NoError(t, err)
