@@ -101,3 +101,4 @@ data:
     protocol = "http"
     [metrics.prometheus]
     enable = true
+    # Keep this final comment: the TOML parser needs a terminated last line.
