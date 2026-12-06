@@ -67,6 +67,21 @@ func (dt DependencyType) ContentType() string {
 	return ""
 }
 
+// Extension returns the file extension used for the dependency.
+func (dt DependencyType) Extension() string {
+	switch dt {
+	case DependencyTypeStyle:
+		return ".css"
+	case DependencyTypeScript:
+		return ".js"
+	case DependencyTypeIcon:
+		return ".svg"
+	case DependencyTypeInvalid:
+	}
+
+	return ""
+}
+
 type Dependency struct {
 	Type DependencyType
 	Name string

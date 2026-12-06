@@ -1,0 +1,17 @@
+load("@rules_go//go:def.bzl", "go_library")
+
+go_library(
+    name = "examples",
+    srcs = [
+        "examples.go",
+        "kontakte.go",
+    ],
+    importpath = "github.com/teapotovh/teapot/tools/docs/examples",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//lib/ldap",
+        "//lib/ui",
+        "//lib/webauth",
+        "//service/kontakte",
+    ],
+)

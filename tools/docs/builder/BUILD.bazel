@@ -11,6 +11,7 @@ go_library(
     deps = [
         "//lib/ui",
         "//lib/ui/components",
+        "//tools/docs/examples",
         "//tools/docs/markdown",
         "//tools/docs/sections",
         "@dev_maragu_gomponents//:gomponents",

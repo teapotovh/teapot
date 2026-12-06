@@ -17,6 +17,7 @@ go_library(
         "paths.go",
         "skeleton.go",
         "style.go",
+        "view.go",
         "z.go",
     ],
     embedsrcs = ["templates/recovery.txt"],
