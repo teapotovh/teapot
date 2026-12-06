@@ -174,6 +174,27 @@ func TestIsGoChange(t *testing.T) {
 	}
 }
 
+func TestIsMarkdownChange(t *testing.T) {
+	t.Parallel()
+
+	tests := map[string]bool{
+		"docs/index.md":             true,
+		"docs/AGENTS.md":            true,
+		"docs/kontakte/recovery.md": true,
+		".rumdl.toml":               true,
+		"bazel/multitool.lock.json": true,
+		"README":                    false,
+		"lib/httpauth/jwt.go":       false,
+		"service/bottin/README.md":  false,
+	}
+
+	for file, want := range tests {
+		if got := isMarkdownChange(file); got != want {
+			t.Errorf("isMarkdownChange(%q) = %v, want %v", file, got, want)
+		}
+	}
+}
+
 func TestIsManifestChange(t *testing.T) {
 	t.Parallel()
 

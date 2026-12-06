@@ -5,7 +5,8 @@
 # Kontakte
 
 Kontakte is the user and administrator portal for Teapot.
-Open [user.teapot.ovh](https://user.teapot.ovh) in a browser and log in with your Teapot username and password.
+Open [user.teapot.ovh](https://user.teapot.ovh) in a browser and log in with
+your Teapot username and password.
 Select the highlighted Login button.
 
 ```example

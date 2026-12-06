@@ -21,7 +21,7 @@ var ErrUsage = errors.New("usage: affected <targets|matches|packages> [flags]")
 var ErrNoBase = errors.New("no base revision, pass -base")
 
 // ErrNoFilter reports that no file filter was given.
-var ErrNoFilter = errors.New("no filter, pass -filter go, build, or manifests")
+var ErrNoFilter = errors.New("no filter, pass -filter go, build, markdown, or manifests")
 
 // ErrUnknownFilter reports an unknown file filter.
 var ErrUnknownFilter = errors.New("unknown filter")
@@ -33,6 +33,7 @@ const (
 
 	filterBuild     = "build"
 	filterGo        = "go"
+	filterMarkdown  = "markdown"
 	filterManifests = "manifests"
 
 	integrationTag = "integration"
@@ -99,7 +100,7 @@ func run(args []string) error {
 	flags := flag.NewFlagSet(command, flag.ContinueOnError)
 	base := flags.String("base", "", "git revision to compare against")
 	tag := flags.String("tag", "", "select only tests with this tag")
-	filter := flags.String("filter", "", "file filter to match: go, build, or manifests")
+	filter := flags.String("filter", "", "file filter to match: go, build, markdown, or manifests")
 	verbose := flags.Bool("verbose", false, "print all executed commands")
 
 	if err := flags.Parse(args[1:]); err != nil {
@@ -163,6 +164,8 @@ func run(args []string) error {
 			matcher = isGoChange
 		case filterBuild:
 			matcher = isBuildChange
+		case filterMarkdown:
+			matcher = isMarkdownChange
 		case filterManifests:
 			matcher = isManifestChange
 		default:
@@ -518,6 +521,19 @@ func isBuildChange(file string) bool {
 	base := path.Base(file)
 
 	return base == "BUILD" || base == "BUILD.bazel"
+}
+
+func isMarkdownChange(file string) bool {
+	if strings.HasPrefix(file, "docs/") && strings.HasSuffix(file, ".md") {
+		return true
+	}
+
+	switch file {
+	case ".rumdl.toml", "bazel/multitool.lock.json":
+		return true
+	}
+
+	return false
 }
 
 func isManifestChange(file string) bool {
