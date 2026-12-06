@@ -92,6 +92,11 @@ func TestUserMembershipForm(t *testing.T) {
 	html := buf.String()
 
 	for _, value := range []string{
+		`id="user-view"`,
+		`id="user-notice"`,
+		`hx-target="#user-view"`,
+		`hx-swap="outerHTML"`,
+		`hx-post="/users/alice"`,
 		`hx-post="/users/alice/groups"`,
 		`hx-post="/users/alice/accesses"`,
 		`hx-post="/users/alice/groups/remove"`,
@@ -113,7 +118,12 @@ func TestUserMembershipForm(t *testing.T) {
 		t.Fatal("primary group removal form not found")
 	}
 
-	if !strings.Contains(html[primary:primary+300], "disabled") {
+	primaryEnd := strings.Index(html[primary:], "</form>")
+	if primaryEnd < 0 {
+		t.Fatal("primary group removal form is not terminated")
+	}
+
+	if !strings.Contains(html[primary:primary+primaryEnd], "disabled") {
 		t.Error("primary group removal button is not disabled")
 	}
 
@@ -122,7 +132,12 @@ func TestUserMembershipForm(t *testing.T) {
 		t.Fatal("secondary group removal form not found")
 	}
 
-	if strings.Contains(html[secondary:secondary+300], "disabled") {
+	secondaryEnd := strings.Index(html[secondary:], "</form>")
+	if secondaryEnd < 0 {
+		t.Fatal("secondary group removal form is not terminated")
+	}
+
+	if strings.Contains(html[secondary:secondary+secondaryEnd], "disabled") {
 		t.Error("secondary group removal button is disabled")
 	}
 
@@ -178,6 +193,63 @@ func TestUserMembershipFormExcludesMemberships(t *testing.T) {
 	for _, value := range []string{`<option value="developers"`, `<option value="mail"`} {
 		if strings.Contains(html, value) {
 			t.Errorf("membership forms contain existing membership %s", value)
+		}
+	}
+}
+
+func TestUserNotice(t *testing.T) {
+	t.Parallel()
+
+	component := user{
+		user:   &ldap.User{Username: "alice", Firstname: "Alicia"},
+		notice: "The user has been updated successfully.",
+	}
+
+	var buf bytes.Buffer
+
+	if err := component.Render(testContext{}).Render(&buf); err != nil {
+		t.Fatalf("Render: %v", err)
+	}
+
+	html := buf.String()
+
+	for _, value := range []string{
+		`id="user-notice"`,
+		"The user has been updated successfully.",
+		`>Dismiss<`,
+		`value="Alicia"`,
+	} {
+		if !strings.Contains(html, value) {
+			t.Errorf("user view does not contain %s", value)
+		}
+	}
+
+	update := strings.Index(html, ">Update<")
+
+	notice := strings.Index(html, "The user has been updated successfully.")
+	if update < 0 || notice < update {
+		t.Error("the notice is not below the update button")
+	}
+}
+
+func TestUserError(t *testing.T) {
+	t.Parallel()
+
+	component := userError{err: ErrInvalidSSHPublicKey}
+
+	var buf bytes.Buffer
+
+	if err := component.Render(testContext{}).Render(&buf); err != nil {
+		t.Fatalf("Render: %v", err)
+	}
+
+	html := buf.String()
+
+	for _, value := range []string{
+		"Error: invalid SSH public key",
+	} {
+		if !strings.Contains(html, value) {
+			t.Errorf("user error does not contain %s", value)
 		}
 	}
 }
