@@ -12,6 +12,7 @@ import (
 	"golang.org/x/crypto/ssh"
 	g "maragu.dev/gomponents"
 	hx "maragu.dev/gomponents-htmx"
+	hxhttp "maragu.dev/gomponents-htmx/http"
 	h "maragu.dev/gomponents/html"
 
 	"github.com/teapotovh/teapot/lib/httpauth"
@@ -33,6 +34,10 @@ const InvalidGroupDN = "<invalid>"
 type unit struct{}
 
 const (
+	userViewID = "user-view"
+
+	userNoticeID = "user-notice"
+
 	firstNameID    = "firstname"
 	lastNameID     = "lastname"
 	mailID         = "mail"
@@ -44,11 +49,6 @@ const (
 
 	membershipGroupID  = "group"
 	membershipAccessID = "access"
-
-	membershipGroupErrorID         = "group-membership-error"
-	membershipAccessErrorID        = "access-membership-error"
-	membershipGroupRemovalErrorID  = "group-removal-error"
-	membershipAccessRemovalErrorID = "access-removal-error"
 )
 
 func canViewUser(auth *httpauth.Auth, username string) bool {
@@ -59,6 +59,7 @@ func canEditUser(auth *httpauth.Auth, username string) bool {
 	return auth != nil && (auth.Username == username || auth.Admin)
 }
 
+//nolint:gocyclo
 func (k *Kontakte) User(w http.ResponseWriter, r *http.Request) (ui.Component, error) {
 	username := r.PathValue("username")
 
@@ -111,23 +112,19 @@ func (k *Kontakte) User(w http.ResponseWriter, r *http.Request) (ui.Component, e
 
 	case http.MethodPost:
 		if !canEditUser(auth, username) {
-			w.WriteHeader(http.StatusUnauthorized)
-
-			return dialogError{
-				err: fmt.Errorf("not authorized to update user %q: %w", username, webhandler.ErrBadRequest),
-			}, nil
+			return newUserError(
+				w,
+				fmt.Errorf("not authorized to update user %q: %w", username, webhandler.ErrBadRequest),
+			), nil
 		}
 
 		if err := r.ParseForm(); err != nil {
-			w.WriteHeader(http.StatusBadRequest)
-
-			return dialogError{err: fmt.Errorf("invalid form: %w", err)}, nil
+			return newUserError(w, fmt.Errorf("invalid form: %w", err)), nil
 		}
 
 		sshPublicKeys, err := parseSSHPublicKeys(r.Form[sshPublicKeyID])
 		if err != nil {
-			w.WriteHeader(http.StatusBadRequest)
-			return dialogError{err: err}, nil
+			return newUserError(w, err), nil
 		}
 
 		client, err := k.ldapFactory.NewClient(r.Context())
@@ -154,15 +151,28 @@ func (k *Kontakte) User(w http.ResponseWriter, r *http.Request) (ui.Component, e
 		}
 
 		if err := client.UpdateUser(r.Context(), usr); err != nil {
-			w.WriteHeader(http.StatusInternalServerError)
-			return dialogError{err: fmt.Errorf("error while updating user: %w", err)}, nil
+			return newUserError(w, fmt.Errorf("error while updating user: %w", err)), nil
 		}
 
-		w.WriteHeader(http.StatusOK)
+		var (
+			groups   []ldap.Group
+			accesses []ldap.Access
+		)
 
-		return dialogSuccess{
-			username: username,
-			message:  "The user has been updated successfully.",
+		if auth.Admin {
+			groups, accesses, err = k.listMemberships(r.Context(), client)
+			if err != nil {
+				return nil, webhandler.NewInternalError(err, nil)
+			}
+		}
+
+		return user{
+			user:     usr,
+			groups:   groups,
+			accesses: accesses,
+			editable: canEditUser(auth, username),
+			admin:    auth.Admin,
+			notice:   "The user has been updated successfully.",
 		}, nil
 	}
 
@@ -197,16 +207,15 @@ func (k *Kontakte) UserGroupMembership(w http.ResponseWriter, r *http.Request) (
 	switch r.Method {
 	case http.MethodPost:
 		if err := r.ParseForm(); err != nil {
-			w.WriteHeader(http.StatusBadRequest)
-
-			return dialogError{err: fmt.Errorf("invalid form: %w", err)}, nil
+			return newUserError(w, fmt.Errorf("invalid form: %w", err)), nil
 		}
 
 		groupname := r.FormValue(membershipGroupID)
 		if groupname == "" {
-			w.WriteHeader(http.StatusBadRequest)
-
-			return dialogError{err: fmt.Errorf("missing group name: %w", webhandler.ErrBadRequest)}, nil
+			return newUserError(
+				w,
+				fmt.Errorf("missing group name: %w", webhandler.ErrBadRequest),
+			), nil
 		}
 
 		client, err := k.ldapFactory.NewClient(r.Context())
@@ -216,16 +225,29 @@ func (k *Kontakte) UserGroupMembership(w http.ResponseWriter, r *http.Request) (
 		defer client.Close()
 
 		if err := client.AddUserToGroup(r.Context(), username, groupname); err != nil {
-			w.WriteHeader(http.StatusBadRequest)
-
-			return dialogError{err: fmt.Errorf("error while adding user to group: %w", err)}, nil
+			return newUserError(w, fmt.Errorf("error while adding user to group: %w", err)), nil
 		}
 
-		w.WriteHeader(http.StatusOK)
+		usr, err := client.User(r.Context(), username)
+		if err != nil {
+			return nil, webhandler.NewInternalError(
+				fmt.Errorf("error while fetching user %q from LDAP: %w", username, err),
+				nil,
+			)
+		}
 
-		return dialogSuccess{
-			username: username,
-			message:  "The user has been added to the group successfully.",
+		groups, accesses, err := k.listMemberships(r.Context(), client)
+		if err != nil {
+			return nil, webhandler.NewInternalError(err, nil)
+		}
+
+		return user{
+			user:     usr,
+			groups:   groups,
+			accesses: accesses,
+			editable: canEditUser(auth, username),
+			admin:    auth.Admin,
+			notice:   "The user has been added to the group successfully.",
 		}, nil
 	}
 
@@ -243,16 +265,15 @@ func (k *Kontakte) UserAccessMembership(w http.ResponseWriter, r *http.Request) 
 	switch r.Method {
 	case http.MethodPost:
 		if err := r.ParseForm(); err != nil {
-			w.WriteHeader(http.StatusBadRequest)
-
-			return dialogError{err: fmt.Errorf("invalid form: %w", err)}, nil
+			return newUserError(w, fmt.Errorf("invalid form: %w", err)), nil
 		}
 
 		accessname := r.FormValue(membershipAccessID)
 		if accessname == "" {
-			w.WriteHeader(http.StatusBadRequest)
-
-			return dialogError{err: fmt.Errorf("missing access name: %w", webhandler.ErrBadRequest)}, nil
+			return newUserError(
+				w,
+				fmt.Errorf("missing access name: %w", webhandler.ErrBadRequest),
+			), nil
 		}
 
 		client, err := k.ldapFactory.NewClient(r.Context())
@@ -262,16 +283,29 @@ func (k *Kontakte) UserAccessMembership(w http.ResponseWriter, r *http.Request) 
 		defer client.Close()
 
 		if err := client.AddUserToAccess(r.Context(), username, accessname); err != nil {
-			w.WriteHeader(http.StatusBadRequest)
-
-			return dialogError{err: fmt.Errorf("error while granting access: %w", err)}, nil
+			return newUserError(w, fmt.Errorf("error while granting access: %w", err)), nil
 		}
 
-		w.WriteHeader(http.StatusOK)
+		usr, err := client.User(r.Context(), username)
+		if err != nil {
+			return nil, webhandler.NewInternalError(
+				fmt.Errorf("error while fetching user %q from LDAP: %w", username, err),
+				nil,
+			)
+		}
 
-		return dialogSuccess{
-			username: username,
-			message:  "The access has been granted successfully.",
+		groups, accesses, err := k.listMemberships(r.Context(), client)
+		if err != nil {
+			return nil, webhandler.NewInternalError(err, nil)
+		}
+
+		return user{
+			user:     usr,
+			groups:   groups,
+			accesses: accesses,
+			editable: canEditUser(auth, username),
+			admin:    auth.Admin,
+			notice:   "The access has been granted successfully.",
 		}, nil
 	}
 
@@ -289,16 +323,15 @@ func (k *Kontakte) UserGroupRemoval(w http.ResponseWriter, r *http.Request) (ui.
 	switch r.Method {
 	case http.MethodPost:
 		if err := r.ParseForm(); err != nil {
-			w.WriteHeader(http.StatusBadRequest)
-
-			return dialogError{err: fmt.Errorf("invalid form: %w", err)}, nil
+			return newUserError(w, fmt.Errorf("invalid form: %w", err)), nil
 		}
 
 		groupname := r.FormValue(membershipGroupID)
 		if groupname == "" {
-			w.WriteHeader(http.StatusBadRequest)
-
-			return dialogError{err: fmt.Errorf("missing group name: %w", webhandler.ErrBadRequest)}, nil
+			return newUserError(
+				w,
+				fmt.Errorf("missing group name: %w", webhandler.ErrBadRequest),
+			), nil
 		}
 
 		client, err := k.ldapFactory.NewClient(r.Context())
@@ -308,12 +341,33 @@ func (k *Kontakte) UserGroupRemoval(w http.ResponseWriter, r *http.Request) (ui.
 		defer client.Close()
 
 		if err := client.RemoveUserFromGroup(r.Context(), username, groupname); err != nil {
-			w.WriteHeader(http.StatusBadRequest)
-
-			return dialogError{err: fmt.Errorf("error while removing user from group: %w", err)}, nil
+			return newUserError(
+				w,
+				fmt.Errorf("error while removing user from group: %w", err),
+			), nil
 		}
 
-		return nil, webhandler.NewRedirectError(PathUser(username), http.StatusFound)
+		usr, err := client.User(r.Context(), username)
+		if err != nil {
+			return nil, webhandler.NewInternalError(
+				fmt.Errorf("error while fetching user %q from LDAP: %w", username, err),
+				nil,
+			)
+		}
+
+		groups, accesses, err := k.listMemberships(r.Context(), client)
+		if err != nil {
+			return nil, webhandler.NewInternalError(err, nil)
+		}
+
+		return user{
+			user:     usr,
+			groups:   groups,
+			accesses: accesses,
+			editable: canEditUser(auth, username),
+			admin:    auth.Admin,
+			notice:   "The user has been removed from the group successfully.",
+		}, nil
 	}
 
 	return nil, fmt.Errorf("invalid method %q: %w", r.Method, webhandler.ErrBadRequest)
@@ -330,16 +384,15 @@ func (k *Kontakte) UserAccessRemoval(w http.ResponseWriter, r *http.Request) (ui
 	switch r.Method {
 	case http.MethodPost:
 		if err := r.ParseForm(); err != nil {
-			w.WriteHeader(http.StatusBadRequest)
-
-			return dialogError{err: fmt.Errorf("invalid form: %w", err)}, nil
+			return newUserError(w, fmt.Errorf("invalid form: %w", err)), nil
 		}
 
 		accessname := r.FormValue(membershipAccessID)
 		if accessname == "" {
-			w.WriteHeader(http.StatusBadRequest)
-
-			return dialogError{err: fmt.Errorf("missing access name: %w", webhandler.ErrBadRequest)}, nil
+			return newUserError(
+				w,
+				fmt.Errorf("missing access name: %w", webhandler.ErrBadRequest),
+			), nil
 		}
 
 		client, err := k.ldapFactory.NewClient(r.Context())
@@ -349,12 +402,30 @@ func (k *Kontakte) UserAccessRemoval(w http.ResponseWriter, r *http.Request) (ui
 		defer client.Close()
 
 		if err := client.RemoveUserFromAccess(r.Context(), username, accessname); err != nil {
-			w.WriteHeader(http.StatusBadRequest)
-
-			return dialogError{err: fmt.Errorf("error while removing access: %w", err)}, nil
+			return newUserError(w, fmt.Errorf("error while removing access: %w", err)), nil
 		}
 
-		return nil, webhandler.NewRedirectError(PathUser(username), http.StatusFound)
+		usr, err := client.User(r.Context(), username)
+		if err != nil {
+			return nil, webhandler.NewInternalError(
+				fmt.Errorf("error while fetching user %q from LDAP: %w", username, err),
+				nil,
+			)
+		}
+
+		groups, accesses, err := k.listMemberships(r.Context(), client)
+		if err != nil {
+			return nil, webhandler.NewInternalError(err, nil)
+		}
+
+		return user{
+			user:     usr,
+			groups:   groups,
+			accesses: accesses,
+			editable: canEditUser(auth, username),
+			admin:    auth.Admin,
+			notice:   "The access has been removed successfully.",
+		}, nil
 	}
 
 	return nil, fmt.Errorf("invalid method %q: %w", r.Method, webhandler.ErrBadRequest)
@@ -394,6 +465,7 @@ type user struct {
 	accesses []ldap.Access
 	editable bool
 	admin    bool
+	notice   string
 }
 
 var UserDNStyle = ui.MustParseStyle(`
@@ -460,6 +532,62 @@ var UserMembershipRowStyle = ui.MustParseStyle(`
 	}
 `)
 
+var UserNoticeSlotStyle = ui.MustParseStyle(`
+	grid-column: 1 / -1;
+	margin-top: calc(var(--size-2) * -1);
+`)
+
+var UserNoticeStyle = ui.MustParseStyle(`
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--size-2);
+	margin-bottom: var(--size-3);
+	width: 100%;
+`)
+
+var UserNoticeDismissStyle = ui.MustParseStyle(`
+	background: transparent;
+	border: none;
+	color: inherit;
+	cursor: pointer;
+	font: inherit;
+	padding: 0;
+	text-decoration: underline;
+`)
+
+func userNotice(ctx ui.Context, message string) g.Node {
+	return h.Div(
+		ctx.Class(components.SuccessNotificationStyle, UserNoticeStyle),
+		h.Span(g.Text(message)),
+		h.Button(
+			ctx.Class(UserNoticeDismissStyle),
+			h.Type("button"),
+			hx.On("click", "this.parentElement.remove()"),
+			g.Text("Dismiss"),
+		),
+	)
+}
+
+type userError struct {
+	err error
+}
+
+func newUserError(w http.ResponseWriter, err error) userError {
+	hxhttp.SetReswap(w.Header(), "none")
+	w.WriteHeader(http.StatusOK)
+
+	return userError{err: err}
+}
+
+func (ue userError) Render(ctx ui.Context) g.Node {
+	return h.Div(
+		hx.SwapOOB("innerHTML:#"+userNoticeID),
+		components.ErrorNotification(ctx, ue.err),
+	)
+}
+
 func (u user) Render(ctx ui.Context) g.Node {
 	keyInputs := make([]g.Node, 0, len(u.user.SSHPublicKeys)+1)
 
@@ -493,7 +621,7 @@ func (u user) Render(ctx ui.Context) g.Node {
 		return slices.Contains(u.user.Accesses, access.DN)
 	})
 
-	return g.Group{
+	return h.Div(h.ID(userViewID), g.Group{
 		h.H2(ctx.Class(HeaderStyle), g.Text("Overview")),
 		h.Section(
 			dn(ctx, u.user.Username, u.user.DN, u.user.Admin),
@@ -502,8 +630,8 @@ func (u user) Render(ctx ui.Context) g.Node {
 				ctx.Class(FormStyle),
 				hx.Ext("response-targets"),
 				hx.Post(PathUser(u.user.Username)),
-				hx.Swap("innerHTML"),
-				g.Attr("hx-target-error", "#error-container"),
+				hx.Target("#"+userViewID),
+				hx.Swap("outerHTML"),
 
 				components.ValueInput(ctx, firstNameID, "text", "First Name", u.user.Firstname, u.editable),
 				components.ValueInput(ctx, lastNameID, "text", "Last Name", u.user.Lastname, u.editable),
@@ -535,7 +663,11 @@ func (u user) Render(ctx ui.Context) g.Node {
 					),
 				),
 
-				h.Div(h.ID("error-container"), h.Class("error")),
+				h.Div(
+					ctx.Class(UserNoticeSlotStyle),
+					h.ID(userNoticeID),
+					g.If(u.notice != "", userNotice(ctx, u.notice)),
+				),
 			),
 		),
 
@@ -547,14 +679,12 @@ func (u user) Render(ctx ui.Context) g.Node {
 				return groupRow(ctx, u.user.Username, group, u.admin, isPrimaryGroup(u, group))
 			}),
 
-			g.If(u.admin, h.Div(h.ID(membershipGroupRemovalErrorID))),
-
 			g.If(u.admin && len(groups) > 0, h.Form(
 				ctx.Class(UserMembershipStyle),
 				hx.Ext("response-targets"),
 				hx.Post(PathUserGroupMembership(u.user.Username)),
-				hx.Swap("innerHTML"),
-				g.Attr("hx-target-error", "#"+membershipGroupErrorID),
+				hx.Target("#"+userViewID),
+				hx.Swap("outerHTML"),
 
 				h.Div(ctx.Class(UserMembershipRowStyle),
 					components.Select(
@@ -569,8 +699,6 @@ func (u user) Render(ctx ui.Context) g.Node {
 					),
 					components.Button(ctx, h.Type("submit"), g.Text("Add group")),
 				),
-
-				h.Div(h.ID(membershipGroupErrorID)),
 			)),
 		),
 
@@ -582,14 +710,12 @@ func (u user) Render(ctx ui.Context) g.Node {
 				return accessRow(ctx, u.user.Username, access, u.admin)
 			}),
 
-			g.If(u.admin, h.Div(h.ID(membershipAccessRemovalErrorID))),
-
 			g.If(u.admin && len(accesses) > 0, h.Form(
 				ctx.Class(UserMembershipStyle),
 				hx.Ext("response-targets"),
 				hx.Post(PathUserAccessMembership(u.user.Username)),
-				hx.Swap("innerHTML"),
-				g.Attr("hx-target-error", "#"+membershipAccessErrorID),
+				hx.Target("#"+userViewID),
+				hx.Swap("outerHTML"),
 
 				h.Div(ctx.Class(UserMembershipRowStyle),
 					components.Select(
@@ -604,11 +730,9 @@ func (u user) Render(ctx ui.Context) g.Node {
 					),
 					components.Button(ctx, h.Type("submit"), g.Text("Add access")),
 				),
-
-				h.Div(h.ID(membershipAccessErrorID)),
 			)),
 		),
-	}
+	})
 }
 
 func dn(ctx ui.Context, name, dn string, admin bool) g.Node {
@@ -670,7 +794,6 @@ func groupRow(ctx ui.Context, username, group string, admin, primary bool) g.Nod
 			PathUserGroupRemoval(username),
 			membershipGroupID,
 			nameFromDN(group),
-			membershipGroupRemovalErrorID,
 			primary,
 		)),
 	)
@@ -684,18 +807,17 @@ func accessRow(ctx ui.Context, username, access string, admin bool) g.Node {
 			PathUserAccessRemoval(username),
 			membershipAccessID,
 			nameFromDN(access),
-			membershipAccessRemovalErrorID,
 			false,
 		)),
 	)
 }
 
-func removalForm(ctx ui.Context, path, field, value, errorID string, disabled bool) g.Node {
+func removalForm(ctx ui.Context, path, field, value string, disabled bool) g.Node {
 	return h.Form(
 		hx.Ext("response-targets"),
 		hx.Post(path),
-		hx.Swap("innerHTML"),
-		g.Attr("hx-target-error", "#"+errorID),
+		hx.Target("#"+userViewID),
+		hx.Swap("outerHTML"),
 
 		h.Input(h.Type("hidden"), h.Name(field), h.Value(value)),
 		components.DangerButton(ctx,

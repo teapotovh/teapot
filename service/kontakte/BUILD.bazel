@@ -40,6 +40,7 @@ go_library(
         "@dev_maragu_gomponents//:gomponents",
         "@dev_maragu_gomponents//html",
         "@dev_maragu_gomponents_htmx//:gomponents-htmx",
+        "@dev_maragu_gomponents_htmx//http",
         "@org_golang_x_crypto//ssh",
     ],
 )
