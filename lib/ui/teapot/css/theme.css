@@ -1,6 +1,17 @@
 html {
   --theme-brand-light-0: var(--green-4);
-  --theme-brand-light-1: var(--green-6);
+  --theme-brand-light-1: var(--green-10);
+
+  --theme-link-light-0: var(--green-10);
+  --theme-link-light-1: var(--green-11);
+
+  --theme-border-light-0: var(--gray-5);
+  --theme-border-light-1: var(--gray-6);
+
+  --theme-muted-light-0: var(--gray-7);
+
+  --theme-surface-light-0: var(--gray-2);
+  --theme-input-light-0: var(--theme-surface-light-0);
 
   --theme-error-light-0: var(--red-10);
   --theme-error-light-1: var(--red-9);
@@ -37,12 +48,23 @@ html {
   --theme-foreground-light-9: var(--gray-3);
   --theme-foreground-light-10: var(--gray-2);
   --theme-foreground-light-11: var(--gray-1);
-  --theme-foreground-light-12: var(--gray0);
+  --theme-foreground-light-12: var(--gray-0);
 }
 
 html {
   --theme-brand-dark-0: var(--green-2);
   --theme-brand-dark-1: var(--green-3);
+
+  --theme-link-dark-0: var(--green-3);
+  --theme-link-dark-1: var(--green-2);
+
+  --theme-border-dark-0: var(--gray-7);
+  --theme-border-dark-1: var(--gray-6);
+
+  --theme-muted-dark-0: var(--gray-5);
+
+  --theme-surface-dark-0: var(--gray-10);
+  --theme-input-dark-0: var(--theme-surface-dark-0);
 
   --theme-error-dark-0: var(--red-10);
   --theme-error-dark-1: var(--red-11);
@@ -65,7 +87,7 @@ html {
   --theme-background-dark-9: var(--gray-3);
   --theme-background-dark-10: var(--gray-2);
   --theme-background-dark-11: var(--gray-1);
-  --theme-background-dark-12: var(--gray0);
+  --theme-background-dark-12: var(--gray-0);
 
   --theme-foreground-dark-0: var(--gray-0);
   --theme-foreground-dark-1: var(--gray-1);
@@ -83,8 +105,23 @@ html {
 }
 
 :root {
+  --theme-border-width: 1px;
+  --theme-focus-width: 2px;
+  --theme-focus-offset: 2px;
+
   --theme-brand-0: var(--theme-brand-light-0);
   --theme-brand-1: var(--theme-brand-light-1);
+
+  --theme-link-0: var(--theme-link-light-0);
+  --theme-link-1: var(--theme-link-light-1);
+
+  --theme-border-0: var(--theme-border-light-0);
+  --theme-border-1: var(--theme-border-light-1);
+
+  --theme-muted-0: var(--theme-muted-light-0);
+
+  --theme-surface-0: var(--theme-surface-light-0);
+  --theme-input-0: var(--theme-input-light-0);
 
   --theme-error-0: var(--theme-error-light-0);
   --theme-error-1: var(--theme-error-light-1);
@@ -123,14 +160,25 @@ html {
   --theme-foreground-11: var(--theme-foreground-light-11);
   --theme-foreground-12: var(--theme-foreground-light-12);
 
-  --theme-wireframe-0: var(--theme-background-light-4);
-  --theme-wireframe-1: var(--theme-background-light-6);
+  --theme-wireframe-0: var(--theme-border-0);
+  --theme-wireframe-1: var(--theme-border-1);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     --theme-brand-0: var(--theme-brand-dark-0);
     --theme-brand-1: var(--theme-brand-dark-1);
+
+    --theme-link-0: var(--theme-link-dark-0);
+    --theme-link-1: var(--theme-link-dark-1);
+
+    --theme-border-0: var(--theme-border-dark-0);
+    --theme-border-1: var(--theme-border-dark-1);
+
+    --theme-muted-0: var(--theme-muted-dark-0);
+
+    --theme-surface-0: var(--theme-surface-dark-0);
+    --theme-input-0: var(--theme-input-dark-0);
 
     --theme-error-0: var(--theme-error-dark-0);
     --theme-error-1: var(--theme-error-dark-1);
@@ -169,12 +217,47 @@ html {
     --theme-foreground-11: var(--theme-foreground-dark-11);
     --theme-foreground-12: var(--theme-foreground-dark-12);
 
-    --theme-wireframe-0: var(--theme-background-dark-4);
-    --theme-wireframe-1: var(--theme-background-dark-5);
+    --theme-wireframe-0: var(--theme-border-0);
+    --theme-wireframe-1: var(--theme-border-1);
   }
 }
 
 html {
   background: var(--theme-background-1);
+  color: var(--theme-foreground-0);
   font-family: var(--font-mono);
+  line-height: var(--font-lineheight-3);
+}
+
+a {
+  color: var(--theme-link-0);
+  text-decoration-color: currentColor;
+}
+
+a:visited {
+  color: var(--theme-link-1);
+}
+
+::placeholder {
+  color: var(--theme-muted-0);
+  opacity: 1;
+}
+
+:focus-visible {
+  outline: var(--theme-focus-width) solid var(--theme-link-0);
+  outline-offset: var(--theme-focus-offset);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

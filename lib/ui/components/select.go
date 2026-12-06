@@ -10,16 +10,16 @@ import (
 
 var SelectStyle = ui.MustParseStyle(`
   font-size: var(--font-size-4);
-  border: calc(var(--size-1) / 2) solid var(--theme-wireframe-1);
-  background: var(--theme-background-2);
+  border: var(--theme-border-width) solid var(--theme-border-0);
+  background: var(--theme-input-0);
   padding: calc(var(--size-1) / 2) var(--size-2);
   color: inherit;
   transition: outline 0.1s var(--ease-in-out-1);
   min-width: 0;
 
-  &:focus {
-    outline-offset: 0;
-    outline: var(--size-1) solid var(--theme-brand-1);
+  &:focus-visible {
+    outline: var(--theme-focus-width) solid var(--theme-link-0);
+    outline-offset: var(--theme-focus-offset);
   }
 `)
 

@@ -16,8 +16,8 @@ const (
 var DialogStyle = ui.MustParseStyle(`
 	padding: var(--size-4);
 	padding-top: var(--size-3);
-	border: calc(var(--size-1) / 2) solid var(--theme-wireframe-1);
-	background: var(--theme-background-2);
+	border: var(--theme-border-width) solid var(--theme-border-0);
+	background: var(--theme-surface-0);
 
 	& .close {
 	  width: 100%;

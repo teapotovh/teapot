@@ -20,8 +20,8 @@ var WireframeStyle = ui.MustParseStyle(`
 	@media (min-width: 1440px) {
 	  padding-left: var(--size-4);
 	  padding-right: var(--size-4);
-		border-left: 1px dashed var(--theme-wireframe-0);
-		border-right: 1px dashed var(--theme-wireframe-0);
+		border-left: var(--theme-border-width) solid var(--theme-border-0);
+		border-right: var(--theme-border-width) solid var(--theme-border-0);
 	}
 `)
 
@@ -30,7 +30,7 @@ var HorizontalLineStyle = ui.MustParseStyle(`
 	width: 100%;
 
 	margin: var(--size-2) 0;
-	border-bottom: 1px dashed var(--theme-wireframe-0);
+	border-bottom: var(--theme-border-width) solid var(--theme-border-0);
 `)
 
 func HorizontalLine(ctx ui.Context, children ...g.Node) g.Node {
