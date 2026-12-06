@@ -6,6 +6,7 @@ resources:
 
 - sendmail.yaml
 - mail.yaml
+- mail-sora.yaml
 - dex.yaml
 - vaultwarden.yaml
 - kontakte.yaml

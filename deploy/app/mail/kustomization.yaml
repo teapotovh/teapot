@@ -17,6 +17,5 @@ resources:
 - arc
 - postfix
 - stalwart
-- sora
 
 - dnsendpoint.yaml

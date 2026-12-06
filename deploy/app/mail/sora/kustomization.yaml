@@ -1,8 +1,12 @@
-namePrefix: sora-
+namePrefix: mail-sora-
 
 labels:
 - includeSelectors: true
   pairs:
+    app: mail
+    app.kubernetes.io/name: mail
+    app.kubernetes.io/part-of: mail
+    app.kubernetes.io/managed-by: kustomize
     app.kubernetes.io/component: sora
 
 resources:
