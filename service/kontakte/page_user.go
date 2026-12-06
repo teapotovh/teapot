@@ -429,49 +429,11 @@ var UserAdminStyle = ui.MustParseStyle(`
   height: 0%;
 `)
 
-var UserFormStyle = ui.MustParseStyle(`
-  display: flex;
-  flex-direction: column;
-
-	& div {
-		margin-top: var(--size-3);
-
-		display: flex;
-		flex-direction: row;
-		justify-content: space-between;
-
-		& input {
-			font-size: var(--font-size-3);
-		}
-	}
-`)
-
-var UserButtonGroupStyle = ui.MustParseStyle(`
-	margin: var(--size-3) 0 !important;
-`)
-
-var UserChangePasswordStyle = ui.MustParseStyle(`
-	&:not([disabled]) {
-		background: var(--theme-error-0);
-		color: var(--theme-background-9);
-	}
-
-	text-decoration: none;
-
-	&:focus {
-		outline-color: var(--theme-error-1) !important;
-	}
-`)
-
-var UserRemoveButtonStyle = ui.MustParseStyle(`
-	&:not([disabled]) {
-		background: var(--theme-error-0);
-		color: var(--theme-background-9);
-	}
-
-	&:focus {
-		outline-color: var(--theme-error-1) !important;
-	}
+var UserSSHKeysStyle = ui.MustParseStyle(`
+	grid-column: 1 / -1;
+	display: flex;
+	flex-direction: column;
+	gap: var(--size-2);
 `)
 
 var UserMembershipStyle = ui.MustParseStyle(`
@@ -537,7 +499,7 @@ func (u user) Render(ctx ui.Context) g.Node {
 			dn(ctx, u.user.Username, u.user.DN, u.user.Admin),
 
 			h.Form(
-				ctx.Class(UserFormStyle),
+				ctx.Class(FormStyle),
 				hx.Ext("response-targets"),
 				hx.Post(PathUser(u.user.Username)),
 				hx.Swap("innerHTML"),
@@ -557,10 +519,10 @@ func (u user) Render(ctx ui.Context) g.Node {
 				components.ValueInput(ctx, homeID, "text", "Unix Home", u.user.Home, false),
 				components.ValueInput(ctx, uidID, "text", "Unix UID", strconv.Itoa(u.user.UID), false),
 				components.ValueInput(ctx, userGIDID, "text", "Unix GID", strconv.Itoa(u.user.GID), false),
-				g.Group(keyInputs),
+				h.Div(ctx.Class(UserSSHKeysStyle), g.Group(keyInputs)),
 
-				h.Div(ctx.Class(UserButtonGroupStyle),
-					h.A(ctx.Class(components.ButtonStyle, UserChangePasswordStyle),
+				h.Div(ctx.Class(FormButtonGroupStyle),
+					h.A(ctx.Class(components.ButtonSecondaryStyle),
 						hx.Boost("true"),
 						h.Href(PathPasswd(u.user.Username)),
 						g.Text("Change Password"),
@@ -573,7 +535,7 @@ func (u user) Render(ctx ui.Context) g.Node {
 					),
 				),
 
-				h.Div(h.ID("error-container")),
+				h.Div(h.ID("error-container"), h.Class("error")),
 			),
 		),
 
@@ -736,8 +698,7 @@ func removalForm(ctx ui.Context, path, field, value, errorID string, disabled bo
 		g.Attr("hx-target-error", "#"+errorID),
 
 		h.Input(h.Type("hidden"), h.Name(field), h.Value(value)),
-		h.Button(
-			ctx.Class(components.ButtonStyle, UserRemoveButtonStyle),
+		components.DangerButton(ctx,
 			g.If(disabled, h.Disabled()),
 			g.If(disabled, g.Attr("title", "You cannot remove the user from the primary group.")),
 			h.Type("submit"),

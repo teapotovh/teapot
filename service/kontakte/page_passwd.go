@@ -122,20 +122,21 @@ var PasswdOtherUserStyle = ui.MustParseStyle(`
 	font-weight: var(--font-weight-6);
 `)
 
-var PasswdInputStyle = ui.MustParseStyle(`
-  margin: var(--size-4) 0;
+var PasswdFormStyle = ui.MustParseStyle(`
+	display: flex;
+	flex-direction: column;
+	gap: var(--size-2);
 `)
 
 var PasswdButtonsStyle = ui.MustParseStyle(`
 	display: flex;
-  flex-direction: row;
-  justify-content: flex-end;
-
-	margin: var(--size-2) 0;
+	flex-direction: row;
+	justify-content: flex-end;
+	gap: var(--size-2);
 `)
 
 var PasswdErrorStyle = ui.MustParseStyle(`
-	margin: var(--size-3) 0;
+	min-height: var(--size-4);
 `)
 
 func (p passwd) Render(ctx ui.Context) g.Node {
@@ -149,16 +150,17 @@ func (p passwd) Render(ctx ui.Context) g.Node {
 		}),
 		h.H2(ctx.Class(HeaderStyle), g.Text("Update password")),
 		h.Form(
+			ctx.Class(PasswdFormStyle),
 			hx.Ext("response-targets"),
 			hx.Post(PathPasswd(p.username)),
 			hx.Swap("innerHTML"),
 			g.Attr("hx-target-error", "#error-container"),
 
-			components.Input(ctx, passwordID, "password", "New password", ctx.Class(PasswdInputStyle)),
-			components.Input(ctx, repeatPasswordID, "password", "Repeat new password", ctx.Class(PasswdInputStyle)),
+			components.Input(ctx, passwordID, "password", "New password"),
+			components.Input(ctx, repeatPasswordID, "password", "Repeat new password"),
 
 			h.Div(ctx.Class(PasswdButtonsStyle),
-				components.Button(ctx, h.Type("submit"), g.Text("Change password")),
+				components.SecondaryButton(ctx, h.Type("submit"), g.Text("Change password")),
 			),
 
 			h.Div(ctx.Class(PasswdErrorStyle), h.ID("error-container")),

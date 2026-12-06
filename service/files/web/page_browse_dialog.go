@@ -525,7 +525,7 @@ func (rd renameDialog) Render(ctx ui.Context) g.Node {
 			components.ValueInput(ctx, renameDialogNameID, "text", "Name", name, true, h.Class("input")),
 
 			h.Div(h.Class("buttons"),
-				components.Button(ctx, h.Type("submit"), g.Text("Rename")),
+				components.SecondaryButton(ctx, h.Type("submit"), g.Text("Rename")),
 			),
 
 			h.Div(h.ID(newFolderDialogErrorContainerID), h.Class("error")),
@@ -564,7 +564,7 @@ func (dd deleteDialog) Render(ctx ui.Context) g.Node {
 			}),
 
 			h.Div(h.Class("buttons"),
-				components.Button(ctx, h.Type("submit"), g.Text("Delete")),
+				components.DangerButton(ctx, h.Type("submit"), g.Text("Delete")),
 			),
 
 			h.Div(h.ID(newFolderDialogErrorContainerID), h.Class("error")),

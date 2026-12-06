@@ -65,38 +65,17 @@ type group struct {
 	group *ldap.Group
 }
 
-var GroupFormStyle = ui.MustParseStyle(`
-  display: flex;
-  flex-direction: column;
-
-	& div {
-		margin-top: var(--size-3);
-
-		display: flex;
-		flex-direction: row;
-		justify-content: space-between;
-
-		& input {
-			font-size: var(--font-size-3);
-		}
-	}
-`)
-
-var GroupButtonGroupStyle = ui.MustParseStyle(`
-	margin: var(--size-3) 0 !important;
-`)
-
 func (gr group) Render(ctx ui.Context) g.Node {
 	return g.Group{
 		h.H2(ctx.Class(HeaderStyle), g.Text("Overview")),
 		h.Section(
 			dn(ctx, gr.group.Groupname, gr.group.DN, false),
 
-			h.Form(ctx.Class(GroupFormStyle),
+			h.Form(ctx.Class(FormStyle),
 				components.ValueInput(ctx, groupNameID, "text", "Group Name", gr.group.Groupname, true),
 				components.ValueInput(ctx, groupGIDID, "text", "Unix GID", strconv.Itoa(gr.group.GID), false),
 
-				h.Div(ctx.Class(GroupButtonGroupStyle),
+				h.Div(ctx.Class(FormButtonGroupStyle),
 					components.Button(ctx, h.Disabled(), h.Type("submit"), g.Text("Update")),
 				),
 			),

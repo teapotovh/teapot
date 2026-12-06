@@ -77,7 +77,7 @@ func (u users) Render(ctx ui.Context) g.Node {
 	return h.Section(
 		h.Div(ctx.Class(UsersHeaderStyle),
 			h.H2(ctx.Class(HeaderStyle), g.Text("Users")),
-			h.A(ctx.Class(components.ButtonStyle),
+			h.A(ctx.Class(components.ButtonPrimaryStyle),
 				hx.Boost("true"),
 				h.Href(PathNewUser),
 				g.Text("Add User"),
@@ -91,7 +91,7 @@ func (u users) Render(ctx ui.Context) g.Node {
 					dn(ctx, user.Username, user.DN, user.Admin),
 				),
 
-				h.A(ctx.Class(components.ButtonStyle),
+				h.A(ctx.Class(components.ButtonSecondaryStyle),
 					hx.Boost("true"),
 					h.Href(PathPasswd(user.Username)),
 					g.Text("Change Password"),

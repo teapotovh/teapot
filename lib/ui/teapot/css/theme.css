@@ -16,6 +16,8 @@ html {
   --theme-error-light-0: var(--red-10);
   --theme-error-light-1: var(--red-9);
 
+  --theme-error-foreground-light-0: var(--gray-0);
+
   --theme-success-light-0: var(--green-10);
   --theme-success-light-1: var(--green-9);
 
@@ -68,6 +70,8 @@ html {
 
   --theme-error-dark-0: var(--red-10);
   --theme-error-dark-1: var(--red-11);
+
+  --theme-error-foreground-dark-0: var(--gray-0);
 
   --theme-success-dark-0: var(--green-10);
   --theme-success-dark-1: var(--green-11);
@@ -126,6 +130,8 @@ html {
   --theme-error-0: var(--theme-error-light-0);
   --theme-error-1: var(--theme-error-light-1);
 
+  --theme-error-foreground-0: var(--theme-error-foreground-light-0);
+
   --theme-success-0: var(--theme-success-light-0);
   --theme-success-1: var(--theme-success-light-1);
 
@@ -182,6 +188,8 @@ html {
 
     --theme-error-0: var(--theme-error-dark-0);
     --theme-error-1: var(--theme-error-dark-1);
+
+    --theme-error-foreground-0: var(--theme-error-foreground-dark-0);
 
     --theme-success-0: var(--theme-success-dark-0);
     --theme-success-1: var(--theme-success-dark-1);
