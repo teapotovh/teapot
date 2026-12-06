@@ -15,6 +15,7 @@ go_library(
         "notification.go",
         "select.go",
         "styles.go",
+        "tag.go",
         "wireframe.go",
     ],
     importpath = "github.com/teapotovh/teapot/lib/ui/components",

@@ -477,6 +477,7 @@ var UserDNStyle = ui.MustParseStyle(`
 	  display: flex;
 		flex-direction: row;
 		align-items: center;
+		gap: var(--size-2);
 
 		& h3 {
 			font-weight: var(--font-weight-4);
@@ -488,17 +489,6 @@ var UserDNStyle = ui.MustParseStyle(`
 		color: var(--theme-wireframe-1);
 		user-select: none;
 	}
-`)
-
-var UserAdminStyle = ui.MustParseStyle(`
-  border: var(--size-1) solid var(--theme-error-0);
-	font-size: var(--font-size-1);
-  padding: var(--size-2);
-  margin: 0 var(--size-3);
-
-  display: flex;
-  align-items: center;
-  height: 0%;
 `)
 
 var UserSSHKeysStyle = ui.MustParseStyle(`
@@ -650,7 +640,7 @@ func (u user) Render(ctx ui.Context) g.Node {
 				h.Div(ctx.Class(UserSSHKeysStyle), g.Group(keyInputs)),
 
 				h.Div(ctx.Class(FormButtonGroupStyle),
-					h.A(ctx.Class(components.ButtonSecondaryStyle),
+					h.A(ctx.Class(components.ButtonStyle, components.ButtonSecondaryStyle),
 						hx.Boost("true"),
 						h.Href(PathPasswd(u.user.Username)),
 						g.Text("Change Password"),
@@ -739,7 +729,7 @@ func dn(ctx ui.Context, name, dn string, admin bool) g.Node {
 	return h.Div(ctx.Class(UserDNStyle),
 		h.Div(
 			h.H3(g.Text(name)),
-			g.If(admin, h.Div(ctx.Class(UserAdminStyle), g.Text("admin"))),
+			g.If(admin, components.DangerTag(ctx, g.Text("admin"))),
 		),
 		h.Span(g.Text(dn)),
 	)
