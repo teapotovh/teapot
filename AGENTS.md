@@ -4,6 +4,10 @@ Only use ASCII characters for any output. Only ever write in plain English
 ASD-STE100. You MUST NOT use any unicode characters in the code or comments or
 any type of output committed to Git.
 
+## Kubectl
+
+NEVER run any apply/create/delete/modify `kubectl` commands unless explicitly asked to by the user.
+
 ## Sub-Agents
 
 When starting sub-agents, always pick the cheapest model. If free models (non
