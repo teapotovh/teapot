@@ -12,19 +12,8 @@ import (
 	"github.com/teapotovh/teapot/tools/docs/sections"
 )
 
-func fakeParseFunc(reader io.Reader, _ string) (*markdown.ParsedFile, error) {
-	content, err := io.ReadAll(reader)
-	if err != nil {
-		return nil, err
-	}
-
-	uglyURL := string(content) == "uglyURL"
-
-	return &markdown.ParsedFile{
-		FrontMatter: markdown.FrontMatter{
-			UglyURL: uglyURL,
-		},
-	}, nil
+func fakeParseFunc(_ io.Reader, _ string) (*markdown.ParsedFile, error) {
+	return &markdown.ParsedFile{}, nil
 }
 
 func TestFromFS(t *testing.T) {
@@ -94,23 +83,6 @@ func TestFromFS(t *testing.T) {
 					Files: []sections.File{
 						{
 							URL: "about.html",
-						},
-					},
-				},
-			},
-		},
-		{
-			name: "can handle uglyURL frontmatter",
-			contentFS: fstest.MapFS{
-				"post.md": &fstest.MapFile{Data: []byte("uglyURL")},
-			},
-			expected: map[string]*sections.Section{
-				".": {
-					Pages: []sections.Page{
-						{
-							URL:     "post.html",
-							Source:  "post.md",
-							UglyURL: true,
 						},
 					},
 				},

@@ -132,6 +132,7 @@ type Builder struct {
 	renderer  *ui.Renderer
 	appName   string
 	cnameFile string
+	tree      tree
 }
 
 func New(contentFS fs.FS, renderer *ui.Renderer, appName string, cnameFile string) *Builder {
@@ -165,6 +166,8 @@ func (b *Builder) Build(ctx context.Context, buildDir string, cname string) erro
 	if err != nil {
 		return fmt.Errorf("error while reading content: %w", err)
 	}
+
+	b.tree = buildTree(content)
 
 	if err := b.writeExamples(ctx, buildDir); err != nil {
 		return err
@@ -248,7 +251,7 @@ func (b *Builder) writePage(ctx context.Context, page sections.Page, buildDir st
 		Language: "en",
 	}
 
-	component := pageComponent{page: page, appName: b.appName}
+	component := pageComponent{page: page, appName: b.appName, tree: b.tree}
 	if err := b.renderer.RenderPage(ctx, &buf, ui.EmptyAlreadyLoaded(), opts, component); err != nil {
 		return fmt.Errorf("error while rendering page %q: %w", page.Source, err)
 	}
@@ -313,16 +316,22 @@ func highlightCSS(selectors []string) string {
 type pageComponent struct {
 	page    sections.Page
 	appName string
+	tree    tree
 }
 
 func (p pageComponent) Render(ctx ui.Context) g.Node {
+	article := []g.Node{g.Raw(p.page.Content)}
+	if p.page.Source == "index.md" && len(p.tree) > 0 {
+		article = append(article, p.tree.Render(ctx))
+	}
+
 	return g.Group{
 		components.Header(ctx,
 			g.Group{components.HeaderTitle(ctx, h.Href("/"), g.Text(p.appName))},
 			g.Group{},
 		),
 		h.Main(ctx.Class(pageStyle),
-			h.Article(ctx.Class(contentStyle, exampleStyle), g.Raw(p.page.Content)),
+			h.Article(ctx.Class(contentStyle, exampleStyle), g.Group(article)),
 		),
 		components.Dialog(ctx),
 	}

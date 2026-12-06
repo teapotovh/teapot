@@ -30,10 +30,10 @@ type ParsedFile struct {
 }
 
 type FrontMatter struct {
-	Title     string     `json:"title"`
-	CreatedAt time.Time  `json:"createdAt"`
-	UpdatedAt *time.Time `json:"updatedAt"`
-	UglyURL   bool       `json:"uglyURL"` //nolint:tagliatelle // Upstream uses this JSON key.
+	Title       string     `json:"title"`
+	Description string     `json:"description"`
+	CreatedAt   time.Time  `json:"createdAt"`
+	UpdatedAt   *time.Time `json:"updatedAt"`
 }
 
 func (fm *FrontMatter) validate() error {
@@ -58,9 +58,9 @@ func (fm *FrontMatter) validate() error {
 }
 
 // URL returns the generated URL for a markdown source path.
-func URL(filePath string, uglyURL bool) string {
+func URL(filePath string) string {
 	trimmed := strings.TrimSuffix(filePath, ".md")
-	if path.Base(filePath) == "index.md" || uglyURL {
+	if path.Base(filePath) == "index.md" {
 		return trimmed + ".html"
 	}
 
@@ -108,7 +108,7 @@ func rewriteRelativeLink(source, dest string) (string, bool) {
 
 	resolved := path.Clean(path.Join(path.Dir(source), target))
 
-	return "/" + URL(resolved, false) + suffix, true
+	return "/" + URL(resolved) + suffix, true
 }
 
 func splitLinkSuffix(dest string) (string, string) {

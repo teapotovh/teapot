@@ -20,13 +20,13 @@ type Section struct {
 type Pages []Page
 
 type Page struct {
-	URL       string
-	Source    string
-	Title     string
-	CreatedAt time.Time
-	UpdatedAt *time.Time
-	Content   string
-	UglyURL   bool
+	URL         string
+	Source      string
+	Title       string
+	Description string
+	CreatedAt   time.Time
+	UpdatedAt   *time.Time
+	Content     string
 }
 
 type File struct {
@@ -79,13 +79,13 @@ func FromFS(contentFS fs.FS, parse ParseFunc) (map[string]*Section, error) {
 		}
 
 		sections[dir].Pages = append(sections[dir].Pages, Page{
-			URL:       markdown.URL(filePath, parsed.FrontMatter.UglyURL),
-			Source:    filePath,
-			Title:     parsed.FrontMatter.Title,
-			CreatedAt: parsed.FrontMatter.CreatedAt,
-			UpdatedAt: parsed.FrontMatter.UpdatedAt,
-			Content:   parsed.HTML,
-			UglyURL:   parsed.FrontMatter.UglyURL,
+			URL:         markdown.URL(filePath),
+			Source:      filePath,
+			Title:       parsed.FrontMatter.Title,
+			Description: parsed.FrontMatter.Description,
+			CreatedAt:   parsed.FrontMatter.CreatedAt,
+			UpdatedAt:   parsed.FrontMatter.UpdatedAt,
+			Content:     parsed.HTML,
 		})
 
 		return nil

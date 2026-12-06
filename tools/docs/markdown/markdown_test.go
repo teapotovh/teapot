@@ -36,7 +36,6 @@ func TestURL(t *testing.T) {
 	tests := []struct {
 		name     string
 		path     string
-		uglyURL  bool
 		expected string
 	}{
 		{
@@ -59,25 +58,13 @@ func TestURL(t *testing.T) {
 			path:     "guide/page.md",
 			expected: "guide/page/index.html",
 		},
-		{
-			name:     "ugly root page",
-			path:     "about.md",
-			uglyURL:  true,
-			expected: "about.html",
-		},
-		{
-			name:     "ugly nested page",
-			path:     "guide/page.md",
-			uglyURL:  true,
-			expected: "guide/page.html",
-		},
 	}
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
-			actual := markdown.URL(test.path, test.uglyURL)
+			actual := markdown.URL(test.path)
 			if actual != test.expected {
 				t.Fatalf("expected URL %q, got %q", test.expected, actual)
 			}
@@ -116,19 +103,19 @@ func TestParse(t *testing.T) {
 			markdown: pageContent(
 				t,
 				map[string]any{
-					"title":     testTitle,
-					"createdAt": "2025-05-13T00:00:00Z",
-					"updatedAt": "2025-05-14T00:00:00Z",
-					"uglyURL":   true,
+					"title":       testTitle,
+					"description": "Test description",
+					"createdAt":   "2025-05-13T00:00:00Z",
+					"updatedAt":   "2025-05-14T00:00:00Z",
 				},
 				"# Test Content",
 			),
 			wantPage: &markdown.ParsedFile{
 				FrontMatter: markdown.FrontMatter{
-					Title:     testTitle,
-					CreatedAt: time.Date(2025, 5, 13, 0, 0, 0, 0, time.UTC),
-					UpdatedAt: new(time.Date(2025, 5, 14, 0, 0, 0, 0, time.UTC)),
-					UglyURL:   true,
+					Title:       testTitle,
+					Description: "Test description",
+					CreatedAt:   time.Date(2025, 5, 13, 0, 0, 0, 0, time.UTC),
+					UpdatedAt:   new(time.Date(2025, 5, 14, 0, 0, 0, 0, time.UTC)),
 				},
 				HTML: "<h1>Test Content</h1>\n",
 			},
