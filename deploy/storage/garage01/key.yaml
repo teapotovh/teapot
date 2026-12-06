@@ -51,3 +51,21 @@ spec:
         reflector.v1.k8s.emberstack.com/reflection-allowed-namespaces: "app"
         reflector.v1.k8s.emberstack.com/reflection-auto-enabled: "true"
         reflector.v1.k8s.emberstack.com/reflection-auto-namespaces: "app"
+---
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  name: key-sora
+  annotations:
+    sealedsecrets.bitnami.com/namespace-wide: "true"
+spec:
+  encryptedData:
+    id: AgAemtVs9A0BXi6LnKHGnNJvFAD0dQtjWMaPRbsWs72fGLcFK6iDMWm0Z6XPCYOqvPynHb3Qj/lr0vxdbU9B0/nxRZWEMM8KG1DAkIJxsAggwbsv4WQhNfFonJe67vGv9a8pybXA9ILXRHdJCOZdxn/ruuxkp/eH16etdAWPWOWlIyImhuWUxl6mvKvCMf4SvLn6frAarRQuz4DDeXeM+jMSurEFSFDMQc/V8lUsmAd7C7wTBXdTp3aWlF/xvVM9aWTGjAMHFRDauLuE+rvyKd572pSD39r+0vzELGmONRE/8qzaVbQN4vXiW4QUvu0lXdFcScu1rTiunXa3dTgro527Q25VFvPqxVTBldmu3g6ZnObQgSm+D4qjgJ2/Yu9/9dWUynkh+usY6ojmcgOskAAHUqpf61cEMF0IhngRcNAQ6PIGlJa+HuZtAzrl08v6kxiZiazMx1l7/dxN0JbTP9H9RTNe7Y68ibz4i3jRsp+PE56K+pvVhkTnJwEqA3k946TpVy8CFeiV109bI6PkL8jSLyhqD14jqGHvInSvfmRi8sFTXpLvcmYkLVwipW7uPsEYNf554AT9Qch3J7kDzijBsMV3JOEXOWpXi8mUNxC603v81iUVW59Br8htE3NTzSGvHR9XQfmZbPkjM58+F2/tH1viSBhNqHBORtLy5hcG4FQit0bToO8pPDHRBPx4xzMi1Sd9oSnRzni1vmZ5r7Omdu7jfmLnH/JzBg==
+    key: AgAmgXbpH5MtVQs8OHBqeYTSwxaZuVH/On3wUvUaUNHG/fRK5vAzJ+4TBkHEc6mt9wGzc+cNVHmrWZPVgTyGhe+d5TpcfeqxOxs1aLUTPp+0SvgRyjWh8mpBGGW5qBX4wwqex8eXMHd9Nd8xTXdBqGp4hOxKhjPbX1Zxr8jO6kxftZdn7QlAx2scYZ1xa6nx8MJFnzhm9mhgVoVt3xcuOochOT2jsG40/uLk3oylQ033h6YGLgYH+CQfXjXTvaZFAezhavr6Yt/U6jUIYR1fbN69uBVTiBlJNMAoMegN3Qjc1gS/7hf5exx5W85u/Mxa2O4Ha5NtyqHFnR3znYnfR/5M0n5DEMf5GkKNHOORBBStsB/+DyC4rtvfG3x1f3LdsvWqS1WUuZVXLTRvMWOI6eSr55l7xeNLP26nSG11omH9ESnNO1puhlT33w8E2bbnWiC+ZYWxpbDuIbSLHZD+8OFkkTW2a05b/YAor+pLmalw0louDH0+oAxAg7Hd8mFQ0OdDc1tMfp/KrtnPGGjiW213sgyuu0Jd2KE79BuMGFL+2n1029t2wiTR0rvwe9pfbHzT3LFww/XoJn0CCZjEfEumBd++FaaDE1+lMt+YXKICp6SESj3ERzvCo5cbQSugq7nSbb8ejcuWEwR/IXsTuQpp5K3fu88e04GAoBmEOqiX0nYEkIc84LzDI8ZfwlckZwuwBfn1pqN/kpMHByQ5VKoGys65Z4VlcxaP1cTIKumOmnHkx+ATCVQSjGRxTxHeyloWRR843QoFQjS6PMhENvzG
+  template:
+    metadata:
+      annotations:
+        reflector.v1.k8s.emberstack.com/reflection-allowed: "true"
+        reflector.v1.k8s.emberstack.com/reflection-allowed-namespaces: "app"
+        reflector.v1.k8s.emberstack.com/reflection-auto-enabled: "true"
+        reflector.v1.k8s.emberstack.com/reflection-auto-namespaces: "app"
