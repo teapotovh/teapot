@@ -30,6 +30,9 @@ data:
     quota_attribute = "diskQuota"
     connections = 2
     timeout = "5s"
+    retries = 2
+    retry_backoff = "100ms"
+    retry_backoff_max = "1s"
 
     [s3]
     endpoint = "http://garage01-garage.storage:3900"
