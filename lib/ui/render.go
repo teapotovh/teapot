@@ -146,6 +146,10 @@ var (
 		Type: dependency.DependencyTypeScript,
 		Name: "render",
 	} // teapot/render
+	ScriptTeapotProgress = dependency.Dependency{
+		Type: dependency.DependencyTypeScript,
+		Name: "progress",
+	} // teapot/progress
 
 	StyleNormalize = dependency.Dependency{
 		Type: dependency.DependencyTypeStyle,
@@ -160,6 +164,7 @@ var defaultDependencies = map[dependency.Dependency]Unit{
 	ScriptHTMXResponseTargets: {},
 	ScriptHTMXHeadSupport:     {},
 	ScriptTeapotRender:        {},
+	ScriptTeapotProgress:      {},
 
 	StyleColors:    {},
 	StyleNormalize: {},
@@ -170,6 +175,7 @@ var DependencyGraph = dependency.DependencyGraph{
 	ScriptHTMXResponseTargets: []dependency.Dependency{ScriptHTMX},
 	ScriptHTMXHeadSupport:     []dependency.Dependency{ScriptHTMX},
 	ScriptTeapotRender:        []dependency.Dependency{ScriptHTMX},
+	ScriptTeapotProgress:      []dependency.Dependency{ScriptHTMX},
 
 	StyleColors: []dependency.Dependency{StyleNormalize},
 	StyleFont:   []dependency.Dependency{StyleNormalize},

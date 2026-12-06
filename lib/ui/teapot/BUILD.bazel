@@ -5,6 +5,7 @@ go_library(
     srcs = ["components.go"],
     embedsrcs = [
         "css/theme.css",
+        "js/progress.js",
         "js/render.js",
     ],
     importpath = "github.com/teapotovh/teapot/lib/ui/teapot",

@@ -24,7 +24,10 @@ var BodyStyle = ui.MustParseStyle(`
 `)
 
 func Body(ctx ui.Context, opts ...g.Node) g.Node {
-	return Grid(ctx, h.Main,
-		Clamp(ctx, h.Section, ctx.Class(WireframeStyle, BodyStyle), g.Group(opts)),
-	)
+	return g.Group{
+		Progress(ctx),
+		Grid(ctx, h.Main,
+			Clamp(ctx, h.Section, ctx.Class(WireframeStyle, BodyStyle), g.Group(opts)),
+		),
+	}
 }

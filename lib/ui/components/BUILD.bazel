@@ -13,6 +13,7 @@ go_library(
         "input.go",
         "logo.go",
         "notification.go",
+        "progress.go",
         "select.go",
         "styles.go",
         "tag.go",

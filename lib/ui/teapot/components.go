@@ -13,6 +13,7 @@ var (
 	}
 	JSComponents = []string{
 		"render",
+		"progress",
 	}
 )
 

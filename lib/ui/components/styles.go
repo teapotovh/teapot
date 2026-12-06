@@ -11,4 +11,6 @@ var Styles = []*ui.Style{
 	CodeStyle,
 	TagStyle,
 	TagDangerStyle,
+	ProgressStyle,
+	ProgressBarStyle,
 }
