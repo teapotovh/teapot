@@ -11,7 +11,7 @@ import (
 
 var HeaderStyle = ui.MustParseStyle(`
 	height: var(--size-8);
-	border-bottom: calc(var(--size-1) / 2) solid var(--theme-wireframe-1);
+	border-bottom: var(--theme-border-width) solid var(--theme-border-0);
 	width: 100vw;
 
 	.logo {
