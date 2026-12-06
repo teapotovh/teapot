@@ -71,3 +71,4 @@ data:
     tls_use_starttls = true
     tls_cert_file = "/etc/sora/tls/tls.crt"
     tls_key_file = "/etc/sora/tls/tls.key"
+    # Keep this final comment: the TOML parser needs a terminated last line.
