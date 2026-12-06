@@ -85,7 +85,7 @@ data:
     alias_database =
     smtpd_sender_login_maps = ldap:/etc/postfix/ldap_sender_map.cf
 
-    virtual_transport = lmtp:inet:mail-stalwart-lmtp:24
+    virtual_transport = lmtp:inet:mail-sora-lmtp:24
     lmtp_host_lookup = dns, native
 
     # https://wiki.debian.org/Postfix#anti-spam:_smtp_restrictions

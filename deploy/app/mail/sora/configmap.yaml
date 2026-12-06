@@ -23,7 +23,7 @@ data:
     bind_dn = "${LDAP_BIND_DN}"
     bind_password = "${LDAP_BIND_PASSWORD}"
     base_dn = "ou=users,dc=teapot,dc=ovh"
-    user_filter = "(&(objectClass=posixAccount)(memberOf=cn=mail,ou=accesses,dc=teapot,dc=ovh)(mail=%s))"
+    user_filter = "(&(objectClass=posixAccount)(memberOf=cn=mail,ou=accesses,dc=teapot,dc=ovh)(cn=%s))"
     id_attribute = "entryuuid"
     mail_attribute = "mail"
     quota_attribute = "diskQuota"
