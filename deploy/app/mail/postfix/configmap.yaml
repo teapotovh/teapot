@@ -87,6 +87,9 @@ data:
 
     virtual_transport = lmtp:inet:mail-sora-lmtp:24
     lmtp_host_lookup = dns, native
+    address_verify_negative_cache = yes
+    address_verify_negative_expire_time = 1h
+    address_verify_negative_refresh_time = 10m
 
     # https://wiki.debian.org/Postfix#anti-spam:_smtp_restrictions
     smtpd_helo_required = yes
