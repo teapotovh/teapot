@@ -16,20 +16,20 @@ type Example struct {
 func All() []Example {
 	return []Example{
 		{
+			Name:      "kontakte-login",
+			Title:     "Kontakte login",
+			URL:       "user.teapot.ovh/login",
+			Height:    "var(--size-15)",
+			Component: loginPage(),
+			Highlight: []string{`button[type="submit"]`},
+		},
+		{
 			Name:      "kontakte-login-recover",
 			Title:     "Kontakte login",
 			URL:       "user.teapot.ovh/login",
 			Height:    "var(--size-15)",
 			Component: loginPage(),
 			Highlight: []string{`a[href="/recover"]`},
-		},
-		{
-			Name:      "kontakte-login-admin",
-			Title:     "Kontakte login",
-			URL:       "user.teapot.ovh/login",
-			Height:    "var(--size-15)",
-			Component: loginPage(),
-			Highlight: []string{`button[type="submit"]`},
 		},
 		{
 			Name:      "kontakte-recover",
@@ -40,20 +40,29 @@ func All() []Example {
 			Highlight: []string{`input[name="username"]`, `button[type="submit"]`},
 		},
 		{
-			Name:      "kontakte-users",
-			Title:     "Kontakte users",
-			URL:       "user.teapot.ovh/users",
-			Height:    "calc(var(--size-15) + var(--size-9))",
-			Component: usersPage(),
-			Highlight: []string{`a[href="/users/alice"]`},
+			Name:      "kontakte-user-details",
+			Title:     "Kontakte user details",
+			URL:       "user.teapot.ovh/users/alice",
+			Height:    "calc(var(--size-15) * 2)",
+			Component: userPage(),
+			Highlight: []string{
+				`input[name="firstname"]`,
+				`input[name="lastname"]`,
+				`input[name="recoverymail"]`,
+				`button[type="submit"]`,
+			},
 		},
 		{
-			Name:      "kontakte-user-recovery",
-			Title:     "Kontakte recovery email",
-			URL:       "user.teapot.ovh/users/alice",
-			Height:    "calc(var(--size-15) + var(--size-10) + var(--size-8))",
-			Component: userPage(),
-			Highlight: []string{`input[name="recoverymail"]`, `button[type="submit"]`},
+			Name:      "kontakte-password",
+			Title:     "Kontakte password",
+			URL:       "user.teapot.ovh/users/alice/passwd",
+			Height:    "var(--size-15)",
+			Component: passwdPage(),
+			Highlight: []string{
+				`input[name="password"]`,
+				`input[name="repeat-password"]`,
+				`button[type="submit"]`,
+			},
 		},
 	}
 }

@@ -20,9 +20,12 @@ func ViewRecover() ui.Component {
 	return recoverForm{}
 }
 
-// ViewUsers returns the production users list view.
-func ViewUsers(items []ldap.User) ui.Component {
-	return users{users: items}
+// ViewPasswd returns the production password change view.
+func ViewPasswd(username string, adminChange bool) ui.Component {
+	return passwd{
+		username:    username,
+		adminChange: adminChange,
+	}
 }
 
 // ViewUser returns the production user view.
