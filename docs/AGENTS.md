@@ -65,7 +65,8 @@ Use short paragraphs and tables. Put the most important information first.
 ## Page Format
 
 Each page starts with JSON front matter. The `title` and `createdAt` fields are
-required. Add a one-sentence `description` field. The index page uses it.
+required. Add a one-sentence `description` field. Keep it short. The index page
+uses it.
 
 ```markdown
 ---
@@ -110,7 +111,7 @@ The docs generator renders the example in a browser frame.
 ## Writing Style
 
 Use simple English. Follow ASD-STE100.
-Use short sentences. Use one idea per sentence.
+Use clear, natural sentences. Do not make sentences choppy.
 Use the active voice and the present tense.
 Write to the user as "you".
 Use "must" for a requirement. Use "can" for an option.
@@ -120,6 +121,7 @@ Define a term before you use it.
 Start with the task. Put the most important information first.
 Use examples with real values. Mark placeholders clearly.
 Use a Markdown link for every URL. Do not put a URL in inline code.
+State each instruction and fact once. Do not repeat the same step on a page.
 
 Do not use marketing words, jokes, emojis, or filler.
 Do not use "simply", "just", "easy", or "obviously".

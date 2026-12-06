@@ -19,27 +19,9 @@ func recoverPage() ui.Component {
 	return kontakte.ViewSkeleton(nil, kontakte.PathRecover, kontakte.ViewRecover())
 }
 
-func usersPage() ui.Component {
-	return kontakte.ViewSkeleton(
-		adminAuth(),
-		kontakte.PathUsers,
-		kontakte.ViewUsers([]ldap.User{
-			{
-				DN:       "uid=alice,ou=people,dc=teapot,dc=ovh",
-				Username: "alice",
-				Admin:    true,
-			},
-			{
-				DN:       "uid=bob,ou=people,dc=teapot,dc=ovh",
-				Username: "bob",
-			},
-		}),
-	)
-}
-
 func userPage() ui.Component {
 	return kontakte.ViewSkeleton(
-		adminAuth(),
+		userAuth(),
 		kontakte.PathUser("alice"),
 		kontakte.ViewUser(
 			&ldap.User{
@@ -52,19 +34,25 @@ func userPage() ui.Component {
 				Home:         "/home/alice",
 				UID:          1000,
 				GID:          1000,
-				Admin:        true,
 			},
 			nil,
 			nil,
 			true,
-			true,
+			false,
 		),
 	)
 }
 
-func adminAuth() *webauth.Auth {
+func passwdPage() ui.Component {
+	return kontakte.ViewSkeleton(
+		userAuth(),
+		kontakte.PathPasswd("alice"),
+		kontakte.ViewPasswd("alice", false),
+	)
+}
+
+func userAuth() *webauth.Auth {
 	return &webauth.Auth{
-		Username: "admin",
-		Admin:    true,
+		Username: "alice",
 	}
 }

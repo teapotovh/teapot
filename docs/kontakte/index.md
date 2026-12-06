@@ -1,28 +1,26 @@
 ---
-{"title": "Kontakte", "description": "Manage your Teapot account, SSH keys, and recovery settings.", "createdAt": "2026-12-06T00:00:00Z"}
+{"title": "Kontakte", "description": "Manage your account details, password, and recovery settings.", "createdAt": "2026-12-06T00:00:00Z"}
 ---
 
 # Kontakte
 
-Kontakte is the user and administrator portal for Teapot.
+Kontakte is the user portal for Teapot.
 Open [user.teapot.ovh](https://user.teapot.ovh) in a browser and log in with
 your Teapot username and password.
-Select the highlighted Login button.
 
 ```example
-kontakte-login-admin
+kontakte-login
 ```
 
-You can use Kontakte to do these tasks:
+Use Kontakte to do these tasks:
 
-- Update your first name, last name, and recovery email address.
-- Add or update your SSH public keys.
+- Update your name and recovery email address.
 - Change your password.
+- Recover your password.
+- Add or update your SSH public keys.
 
-An administrator can also use Kontakte to do these tasks:
+Read these pages for more details:
 
-- Add users and update their details.
-- Add or remove users from groups.
-- Grant or remove accesses.
-
-If you forget your password, see [Recovery email](recovery.md).
+- [Edit Your Details](details.md)
+- [Change Your Password](password.md)
+- [Recovery Email](recovery.md)
