@@ -9,6 +9,7 @@ import (
 
 	g "maragu.dev/gomponents"
 	hx "maragu.dev/gomponents-htmx"
+	hxhttp "maragu.dev/gomponents-htmx/http"
 	h "maragu.dev/gomponents/html"
 
 	"github.com/teapotovh/teapot/lib/ldap"
@@ -28,6 +29,9 @@ const (
 	recoveryMailSubject = "Password recovery for Teapot"
 	recoveryTokenID     = "token"
 )
+
+// ErrRecoveryLinkInvalid means the password recovery link is invalid or expired.
+var ErrRecoveryLinkInvalid = errors.New("the password recovery link is invalid or expired")
 
 func recoveryURL(base, token string) (string, error) {
 	link, err := url.Parse(base)
@@ -151,7 +155,17 @@ func (k *Kontakte) ResetPasswd(w http.ResponseWriter, r *http.Request) (ui.Compo
 
 	username, err := k.webAuth.ValidateRecoveryToken(token)
 	if err != nil {
-		return nil, webhandler.NewRedirectError(PathRecover, http.StatusFound)
+		w.WriteHeader(http.StatusBadRequest)
+
+		if hxhttp.IsRequest(r.Header) && !hxhttp.IsBoosted(r.Header) {
+			return dialogError{err: ErrRecoveryLinkInvalid}, nil
+		}
+
+		return webhandler.NewPage(
+			pagetitle.Title("Recover your password", App),
+			"Request a password recovery email",
+			recoverForm{err: ErrRecoveryLinkInvalid},
+		), nil
 	}
 
 	switch r.Method {
@@ -214,11 +228,14 @@ func (recoveryPasswdSuccess) Render(ctx ui.Context) g.Node {
 	))
 }
 
-type recoverForm struct{}
+type recoverForm struct {
+	err error
+}
 
-func (recoverForm) Render(ctx ui.Context) g.Node {
+func (r recoverForm) Render(ctx ui.Context) g.Node {
 	return g.Group{
 		h.H2(ctx.Class(HeaderStyle), g.Text("Recover password")),
+		g.If(r.err != nil, components.ErrorNotification(ctx, r.err)),
 		h.P(
 			g.Text(
 				"Enter your username. If you have an account, we will send a recovery email to your recovery email address.",

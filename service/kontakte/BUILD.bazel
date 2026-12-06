@@ -59,6 +59,7 @@ go_test(
         "//lib/ldap",
         "//lib/tmplstring",
         "//lib/ui",
+        "//lib/webauth",
         "@com_github_stretchr_testify//require",
         "@dev_maragu_gomponents//:gomponents",
         "@org_golang_x_crypto//ssh",
