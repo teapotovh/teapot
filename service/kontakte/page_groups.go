@@ -55,30 +55,38 @@ type groups struct {
 	groups []ldap.Group
 }
 
-var GroupsLineStyle = ui.MustParseStyle(`
-	border: 1px solid var(--theme-wireframe-0);
-  margin: 1em 0;
-  padding: .5em;
-
-  display: flex;
-  flex-direction: row;
-  justify-content: space-between;
-  align-items: center;
-
-  text-decoration: none;
-`)
-
 func (u groups) Render(ctx ui.Context) g.Node {
-	return h.Section(
-		h.H2(ctx.Class(HeaderStyle), g.Text("Groups")),
-		g.Map(u.groups, func(group ldap.Group) g.Node {
-			return h.Div(ctx.Class(GroupsLineStyle),
+	rows := make([]g.Node, 0, len(u.groups)+1)
+
+	for _, group := range u.groups {
+		rows = append(rows, h.Tr(ctx.Class(TableRowStyle),
+			h.Td(ctx.Class(TableCellStyle),
 				h.A(
 					hx.Boost("true"),
 					h.Href(PathGroup(group.Groupname)),
-					dn(ctx, group.Groupname, group.DN, false),
+					g.Text(group.Groupname),
 				),
-			)
-		}),
+			),
+			h.Td(ctx.Class(TableCellStyle, TableCellDNStyle), g.Text(group.DN)),
+		))
+	}
+
+	if len(u.groups) == 0 {
+		rows = append(rows, h.Tr(ctx.Class(TableRowStyle),
+			h.Td(h.ColSpan("2"), ctx.Class(TableCellStyle, TableEmptyStyle), g.Text("No groups found.")),
+		))
+	}
+
+	return h.Section(
+		h.H2(ctx.Class(HeaderStyle), g.Text("Groups")),
+		h.Table(ctx.Class(TableStyle), h.Aria("label", "Groups"),
+			h.THead(
+				h.Tr(
+					h.Th(h.Scope("col"), ctx.Class(TableHeadCellStyle), g.Text("Group")),
+					h.Th(h.Scope("col"), ctx.Class(TableHeadCellStyle, TableCellDNStyle), g.Text("Distinguished Name")),
+				),
+			),
+			h.TBody(g.Group(rows)),
+		),
 	)
 }

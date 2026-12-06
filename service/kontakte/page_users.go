@@ -53,19 +53,6 @@ type users struct {
 	users []ldap.User
 }
 
-var UsersLineStyle = ui.MustParseStyle(`
-	border: 1px solid var(--theme-wireframe-0);
-  margin: 1em 0;
-  padding: .5em;
-
-  display: flex;
-  flex-direction: row;
-  justify-content: space-between;
-  align-items: center;
-
-  text-decoration: none;
-`)
-
 var UsersHeaderStyle = ui.MustParseStyle(`
 	display: flex;
 	flex-direction: row;
@@ -74,29 +61,55 @@ var UsersHeaderStyle = ui.MustParseStyle(`
 `)
 
 func (u users) Render(ctx ui.Context) g.Node {
+	rows := make([]g.Node, 0, len(u.users)+1)
+
+	for _, user := range u.users {
+		rows = append(rows, h.Tr(ctx.Class(TableRowStyle),
+			h.Td(ctx.Class(TableCellStyle),
+				h.Div(ctx.Class(TableUserStyle),
+					h.A(
+						hx.Boost("true"),
+						h.Href(PathUser(user.Username)),
+						g.Text(user.Username),
+					),
+					g.If(user.Admin, components.DangerTag(ctx, g.Text("admin"))),
+				),
+			),
+			h.Td(ctx.Class(TableCellStyle, TableCellDNStyle), g.Text(user.DN)),
+			h.Td(ctx.Class(TableCellStyle, TableCellActionsStyle),
+				h.A(ctx.Class(components.ButtonStyle, components.ButtonSecondaryStyle),
+					hx.Boost("true"),
+					h.Href(PathPasswd(user.Username)),
+					g.Text("Change Password"),
+				),
+			),
+		))
+	}
+
+	if len(u.users) == 0 {
+		rows = append(rows, h.Tr(ctx.Class(TableRowStyle),
+			h.Td(h.ColSpan("3"), ctx.Class(TableCellStyle, TableEmptyStyle), g.Text("No users found.")),
+		))
+	}
+
 	return h.Section(
 		h.Div(ctx.Class(UsersHeaderStyle),
 			h.H2(ctx.Class(HeaderStyle), g.Text("Users")),
-			h.A(ctx.Class(components.ButtonPrimaryStyle),
+			h.A(ctx.Class(components.ButtonStyle, components.ButtonPrimaryStyle),
 				hx.Boost("true"),
 				h.Href(PathNewUser),
 				g.Text("Add User"),
 			),
 		),
-		g.Map(u.users, func(user ldap.User) g.Node {
-			return h.Div(ctx.Class(UsersLineStyle),
-				h.A(
-					hx.Boost("true"),
-					h.Href(PathUser(user.Username)),
-					dn(ctx, user.Username, user.DN, user.Admin),
+		h.Table(ctx.Class(TableStyle), h.Aria("label", "Users"),
+			h.THead(
+				h.Tr(
+					h.Th(h.Scope("col"), ctx.Class(TableHeadCellStyle), g.Text("User")),
+					h.Th(h.Scope("col"), ctx.Class(TableHeadCellStyle, TableCellDNStyle), g.Text("Distinguished Name")),
+					h.Th(h.Scope("col"), ctx.Class(TableHeadCellStyle, TableCellActionsStyle), g.Text("Actions")),
 				),
-
-				h.A(ctx.Class(components.ButtonSecondaryStyle),
-					hx.Boost("true"),
-					h.Href(PathPasswd(user.Username)),
-					g.Text("Change Password"),
-				),
-			)
-		}),
+			),
+			h.TBody(g.Group(rows)),
+		),
 	)
 }
