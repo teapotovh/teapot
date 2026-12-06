@@ -10,8 +10,9 @@ import (
 )
 
 const (
-	App      = "Teapot Files"
-	AppShort = "Files"
+	App        = "Teapot Files"
+	AppShort   = "Files"
+	PageBrowse = "Browse"
 
 	PathLogin  = "/login"
 	PathLogout = "/logout"

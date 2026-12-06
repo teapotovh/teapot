@@ -50,9 +50,11 @@ go_test(
         "page_new_user_test.go",
         "page_recover_test.go",
         "page_user_test.go",
+        "skeleton_test.go",
     ],
     embed = [":kontakte"],
     deps = [
+        "//lib/httpauth",
         "//lib/ldap",
         "//lib/tmplstring",
         "//lib/ui",
