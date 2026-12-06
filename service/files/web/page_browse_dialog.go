@@ -329,28 +329,29 @@ const (
 )
 
 var dialogStyle = ui.MustParseStyle(`
-	max-width: calc(var(--size-content-3) + var(--size-10));
-
 	& h3 {
-	  margin-bottom: var(--size-3);
+		margin: 0 0 var(--size-3);
+		padding-right: var(--size-9);
+		font-size: var(--font-size-3);
+		font-weight: var(--font-weight-6);
+		line-height: var(--font-lineheight-2);
+		max-inline-size: none;
 	}
 
 	& p {
-	  margin-bottom: var(--size-3);
+		margin: 0 0 var(--size-2);
+		line-height: var(--font-lineheight-4);
 	}
 
 	& ul {
-	  margin-bottom: var(--size-3);
-	  padding-left: var(--size-5);
+		margin: 0 0 var(--size-2);
+		padding-left: var(--size-5);
+		line-height: var(--font-lineheight-4);
 	}
 
 	& form {
-	  margin-top: var(--size-3);
+		margin-top: var(--size-4);
 	}
-`)
-
-var renameDialogStyle = ui.MustParseStyle(`
-	width: calc(var(--size-content-3) + var(--size-10));
 `)
 
 type newFolderDialog struct {
@@ -361,25 +362,19 @@ type newFolderDialog struct {
 var newFolderFormStyle = ui.MustParseStyle(`
 	display: flex;
 	flex-direction: column;
-	justify-content: center;
+	gap: var(--size-3);
 
 	& .hidden {
-	  display: none;
+		display: none;
 	}
 
 	& .buttons {
-	  width: 100%;
-	  display: flex;
-		flex-direction: row;
-	  justify-content: center;
-	}
-
-	& .input {
-    margin: var(--size-6) 0;
+		display: flex;
+		justify-content: flex-end;
 	}
 
 	& .error {
-		margin: var(--size-3) 0;
+		min-height: var(--size-7);
 	}
 `)
 
@@ -408,7 +403,7 @@ func (nfd newFolderDialog) Render(ctx ui.Context) g.Node {
 				h.ID(dialogBaseID),
 				h.Value(nfd.path),
 			),
-			components.Input(ctx, newFolderDialogPathID, "text", "Path", h.Class("input")),
+			components.Input(ctx, newFolderDialogPathID, "text", "Path"),
 
 			h.Div(h.Class("buttons"),
 				components.Button(ctx, h.Type("submit"), g.Text("Create")),
@@ -426,24 +421,33 @@ type uploadDialog struct {
 
 var uploadFormStyle = ui.MustParseStyle(`
 	display: flex;
-	flex-direction: row;
-	justify-content: center;
+	flex-direction: column;
+	gap: var(--size-3);
 
 	& .hidden {
-	  display: none;
+		display: none;
 	}
 
 	& .input {
-	  width: 100%;
-		margin: var(--size-7) 0;
+		display: flex;
+		align-items: center;
+		gap: var(--size-2);
+	}
 
-	  display: flex;
-		flex-direction: row;
-	  justify-content: center;
+	& .input > div {
+		flex: 1;
+		min-width: 0;
 	}
 
 	& .error {
-		margin: var(--size-3) 0;
+		min-height: var(--size-7);
+	}
+
+	@media (max-width: 480px) {
+		& .input {
+			flex-direction: column;
+			align-items: stretch;
+		}
 	}
 `)
 
@@ -456,8 +460,8 @@ func (ud uploadDialog) Render(ctx ui.Context) g.Node {
 		h.H3(g.Text("Upload")),
 		h.P(g.Text("Upload files in the current directory.")),
 		h.P(
-			g.Text("Each file will maintain the same name it has when you upload it."),
-			g.Text("For example, if you upload a file called"),
+			g.Text("Each file will maintain the same name it has when you upload it. "),
+			g.Text("For example, if you upload a file called "),
 			components.Code(ctx, g.Text(exampleFile)),
 			g.Text(" it will be placed in the current folder ("), components.Code(ctx, g.Text(cd)),
 			g.Text(") as "), components.Code(ctx, g.Text(exampleFile)), g.Text("."),
@@ -510,7 +514,7 @@ type renameDialog struct {
 func (rd renameDialog) Render(ctx ui.Context) g.Node {
 	name := path.Base(rd.path)
 
-	return h.Div(ctx.Class(dialogStyle, renameDialogStyle),
+	return h.Div(ctx.Class(dialogStyle),
 		h.H3(g.Text("Rename")),
 		h.P(g.Text("Rename the selected entry.")),
 		h.P(components.Code(ctx, g.Text(name))),
@@ -522,10 +526,10 @@ func (rd renameDialog) Render(ctx ui.Context) g.Node {
 			hx.Swap("innerHTML"),
 			g.Attr("hx-target-error", "#"+newFolderDialogErrorContainerID),
 
-			components.ValueInput(ctx, renameDialogNameID, "text", "Name", name, true, h.Class("input")),
+			components.ValueInput(ctx, renameDialogNameID, "text", "Name", name, true),
 
 			h.Div(h.Class("buttons"),
-				components.SecondaryButton(ctx, h.Type("submit"), g.Text("Rename")),
+				components.Button(ctx, h.Type("submit"), g.Text("Rename")),
 			),
 
 			h.Div(h.ID(newFolderDialogErrorContainerID), h.Class("error")),

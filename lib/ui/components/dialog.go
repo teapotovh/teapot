@@ -14,22 +14,31 @@ const (
 )
 
 var DialogStyle = ui.MustParseStyle(`
-	padding: var(--size-4);
-	padding-top: var(--size-3);
+	padding: 0;
+	margin: auto;
+	width: min(42rem, calc(100vw - 2rem));
+	max-height: calc(100vh - 2rem);
+	overflow-y: auto;
 	border: var(--theme-border-width) solid var(--theme-border-0);
+	border-radius: 0;
 	background: var(--theme-surface-0);
 
-	& .close {
-	  width: 100%;
-	  display: flex;
-	  flex-direction: row;
-	  justify-content: flex-end;
-		margin-bottom: var(--size-3);
+	&::backdrop {
+		background: rgb(0 0 0 / 45%);
+	}
 
-		& button {
-		  padding: var(--size-2);
-			line-height: calc(var(--size-3) / 2 + var(--size-1));
-	  }
+	&[open] {
+		animation: teapot-dialog-open 0.12s var(--ease-out-3) both;
+	}
+
+	& .close {
+		position: absolute;
+		top: var(--size-2);
+		right: var(--size-2);
+	}
+
+	& .content {
+		padding: var(--size-4);
 	}
 `)
 
@@ -45,10 +54,16 @@ func Dialog(ctx ui.Context) g.Node {
 				h.Class("close"),
 				h.Method("dialog"),
 				hx.On("submit", "disposeElements.call(this);"),
-				Button(ctx, g.Text("×")),
+				SecondaryButton(
+					ctx,
+					h.Type("submit"),
+					h.Aria("label", "Close"),
+					h.Title("Close"),
+					g.Text("Close"),
+				),
 			),
 
-			h.Div(h.ID(DialogContentID)),
+			h.Div(h.ID(DialogContentID), h.Class("content")),
 		),
 		h.Script(g.Raw(`
 	  function disposeElements() {
