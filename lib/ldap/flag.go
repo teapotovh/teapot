@@ -32,7 +32,7 @@ func LDAPFlagSet() (*flag.FlagSet, func() LDAPConfig) {
 	groupsDN := fs.String("ldap-groups-dn", "ou=groups,dc=teapot,dc=ovh", "the base DN where all groups are stored")
 	groupsFilter := fs.String(
 		"ldap-groups-filter",
-		"(&(objectClass=posixGroup)(cn={{ .Groupname }}))",
+		"(&(|(objectClass=posixGroup)(objectClass=groupOfNames)(!(objectClass=*)))(cn={{ .Groupname }}))",
 		"a templated filter to identify a unique group given the groupname",
 	)
 	adminGroupDN := fs.String(

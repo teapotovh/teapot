@@ -43,9 +43,15 @@ func (c *Client) mapGroup(entry *ldap.Entry) (*Group, error) {
 	groupname := entry.GetAttributeValue("cn")
 	rawUID := entry.GetAttributeValue("gidnumber")
 
-	gid, err := strconv.Atoi(rawUID)
-	if err != nil {
-		return nil, fmt.Errorf("error while parsing gid: %w", err)
+	gid := 0
+
+	if rawUID != "" {
+		var err error
+
+		gid, err = strconv.Atoi(rawUID)
+		if err != nil {
+			return nil, fmt.Errorf("error while parsing gid: %w", err)
+		}
 	}
 
 	rawMemebers := entry.GetAttributeValues("member")

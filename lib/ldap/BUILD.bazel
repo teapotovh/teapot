@@ -38,9 +38,16 @@ go_library(
 
 go_test(
     name = "ldap_test",
-    srcs = ["user_test.go"],
+    srcs = [
+        "group_test.go",
+        "user_test.go",
+    ],
     embed = [":ldap"],
     deps = [
+        "//lib/ldapsrv",
+        "//lib/run",
+        "//service/bottin",
+        "//service/bottin/store",
         "@com_github_go_ldap_ldap_v3//:ldap",
         "@com_github_stretchr_testify//assert",
         "@com_github_stretchr_testify//require",
