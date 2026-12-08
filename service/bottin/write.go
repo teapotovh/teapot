@@ -68,9 +68,6 @@ func (server *Bottin) Add(ctx context.Context, state State, r ldap.AddRequest) (
 			parentDN)
 	}
 
-	// If adding a group, track of who the members will be so that their memberOf field can be updated later
-	var members []store.DN
-
 	// Check attributes
 	attrs := make(store.Attributes)
 
@@ -89,32 +86,10 @@ func (server *Bottin) Add(ctx context.Context, state State, r ldap.AddRequest) (
 		}
 
 		if key.EqualFold(AttrMember) {
-			// If they are writing a member list, we have to check they are adding valid members
-			// Also, rewrite member list to use canonical DN syntax (no spaces, all lowercase)
-			for _, member := range vals {
-				memberCanonical, err := server.parseDN(member, false)
-				if err != nil {
-					return state, fmt.Errorf("(%w) %w", ldapsrv.ErrInvalidDNSyntax, err)
-				}
-
-				exists, err = server.existsEntry(ctx, memberCanonical)
-				if err != nil {
-					return state, fmt.Errorf("(%w) %w", ldapsrv.ErrOperationsError, err)
-				}
-
-				if !exists {
-					return state, fmt.Errorf(
-						"(%w) cannot add %q to members, it does not exist",
-						ldapsrv.ErrNoSuchObject,
-						memberCanonical)
-				}
-
-				members = append(members, memberCanonical)
-			}
-
-			var memberVal store.AttributeValue
-			for _, member := range members {
-				memberVal = append(memberVal, member.String())
+			// Rewrite values to canonical DN syntax
+			memberVal, err := server.canonicalMembers(vals)
+			if err != nil {
+				return state, fmt.Errorf("(%w) %w", ldapsrv.ErrInvalidDNSyntax, err)
 			}
 
 			attrs[key] = memberVal
@@ -145,17 +120,9 @@ func (server *Bottin) Add(ctx context.Context, state State, r ldap.AddRequest) (
 		return state, fmt.Errorf("(%w) error while storing entry: %w", ldapsrv.ErrOperationsError, err)
 	}
 
-	// If our item has a member list, add it to all of its member's memberOf attribute
-	for _, member := range members {
-		if err := server.membershipAdd(ctx, tx, AttrMemberOf, member, dn); err != nil {
-			return state, fmt.Errorf(
-				"(%w) error while adding %q to group %q: %w",
-				ldapsrv.ErrOperationsError,
-				member,
-				dn,
-				err,
-			)
-		}
+	// Update memberOf for all members of the new entry
+	if err := server.syncMembership(ctx, tx, dn, nil, attrs); err != nil {
+		return state, err
 	}
 
 	if err := tx.Commit(ctx); err != nil {
@@ -165,7 +132,6 @@ func (server *Bottin) Add(ctx context.Context, state State, r ldap.AddRequest) (
 	return state, nil
 }
 
-//nolint:gocyclo
 func (server *Bottin) Del(ctx context.Context, state State, r ldap.DelRequest) (_ State, err error) {
 	dn, err := server.parseDN(string(r), false)
 	if err != nil {
@@ -207,10 +173,6 @@ func (server *Bottin) Del(ctx context.Context, state State, r ldap.DelRequest) (
 
 	entry := entries[0]
 
-	// Retrieve group membership before we delete everything
-	memberOf := entry.Get(AttrMemberOf)
-	memberList := entry.Get(AttrMember)
-
 	tx, err := server.store.Begin(ctx)
 	if err != nil {
 		return state, fmt.Errorf("(%w) error while beginning transaction: %w", ldapsrv.ErrOperationsError, err)
@@ -223,41 +185,9 @@ func (server *Bottin) Del(ctx context.Context, state State, r ldap.DelRequest) (
 		return state, fmt.Errorf("(%w) error while deleting entry: %w", ldapsrv.ErrOperationsError, err)
 	}
 
-	// Delete it from the member list of all the groups it was a member of
-	for _, group := range memberOf {
-		gdn, err := server.parseDN(group, false)
-		if err != nil {
-			return state, fmt.Errorf(
-				"(%w) error while parsing DN from group members attribute: %w",
-				ldapsrv.ErrInvalidDNSyntax,
-				err,
-			)
-		}
-
-		err = server.membershipRemove(ctx, tx, AttrMember, gdn, dn)
-		if err != nil {
-			return state, fmt.Errorf(
-				"(%w) could not update attribute after removal: %w",
-				ldapsrv.ErrOperationsError,
-				err,
-			)
-		}
-	}
-
-	// Delete it from all of its member's memberOf info
-	for _, member := range memberList {
-		mdn, err := server.parseDN(member, false)
-		if err != nil {
-			return state, fmt.Errorf(
-				"(%w) error while parsing DN from memberOf attribute: %w",
-				ldapsrv.ErrInvalidDNSyntax,
-				err,
-			)
-		}
-
-		if err := server.membershipRemove(ctx, tx, AttrMemberOf, mdn, dn); err != nil {
-			return state, fmt.Errorf("(%w) error while removing memberOf: %w", ldapsrv.ErrOperationsError, err)
-		}
+	// Remove the entry from the member and memberOf attributes of related entries
+	if err := server.syncMembership(ctx, tx, dn, entry.Attributes, nil); err != nil {
+		return state, err
 	}
 
 	if err := tx.Commit(ctx); err != nil {
@@ -292,14 +222,19 @@ func (server *Bottin) Modify(ctx context.Context, state State, r ldap.ModifyRequ
 
 	dnFirstComponent := prevEntry.DN[0]
 
-	var (
-		addMembers []store.DN
-		delMembers []store.DN
-	)
-
 	// Produce new entry values to be saved. Start from the previous entry
 	// so attributes that are not part of the change list are preserved.
 	attrs := maps.Clone(prevEntry.Attributes)
+
+	// Rewrite existing member values to canonical form before comparing them
+	if members, ok := attrs[AttrMember]; ok {
+		canonical, err := server.canonicalMembers(members)
+		if err != nil {
+			return state, fmt.Errorf("(%w) %w", ldapsrv.ErrInvalidDNSyntax, err)
+		}
+
+		attrs[AttrMember] = canonical
+	}
 
 	for _, change := range r.Changes() {
 		attr := store.NewAttributeKey(string(change.Modification().Type_()))
@@ -344,14 +279,12 @@ func (server *Bottin) Modify(ctx context.Context, state State, r ldap.ModifyRequ
 
 		// If we are changing ATTR_MEMBER, rewrite all values to canonical form
 		if attr.EqualFold(AttrMember) {
-			for i := range changeValues {
-				canonicalVal, err := server.parseDN(changeValues[i], false)
-				if err != nil {
-					return state, fmt.Errorf("(%w) %w", ldapsrv.ErrInvalidDNSyntax, err)
-				}
-
-				changeValues[i] = canonicalVal.String()
+			canonical, err := server.canonicalMembers(changeValues)
+			if err != nil {
+				return state, fmt.Errorf("(%w) %w", ldapsrv.ErrInvalidDNSyntax, err)
 			}
+
+			changeValues = canonical
 		}
 
 		// If we don't yet have a new value for this attr,
@@ -367,107 +300,28 @@ func (server *Bottin) Modify(ctx context.Context, state State, r ldap.ModifyRequ
 		// Apply effective modification on entry[attr]
 		if change.Operation() == ldapsrv.ModifyRequestChangeOperationAdd {
 			for _, val := range changeValues {
-				if attr.EqualFold(AttrMember) {
-					if store.ContainsFold(attrs[attr], val) {
-						continue
-					}
-				} else if slices.Contains(attrs[attr], val) {
+				if slices.Contains(attrs[attr], val) {
 					continue
 				}
 
 				attrs[attr] = append(attrs[attr], val)
-				if attr.EqualFold(AttrMember) {
-					valDN, err := server.parseDN(val, false)
-					if err != nil {
-						return state, fmt.Errorf("(%w) %w", ldapsrv.ErrInvalidDNSyntax, err)
-					}
-
-					addMembers = append(addMembers, valDN)
-				}
 			}
 		} else if change.Operation() == ldapsrv.ModifyRequestChangeOperationDelete {
 			if len(changeValues) == 0 {
-				// Delete everything
-				if attr.EqualFold(AttrMember) {
-					for _, val := range attrs[attr] {
-						valDN, err := server.parseDN(val, false)
-						if err != nil {
-							return state, fmt.Errorf("(%w) %w", ldapsrv.ErrInvalidDNSyntax, err)
-						}
-
-						delMembers = append(delMembers, valDN)
-					}
-				}
-
 				attrs[attr] = store.AttributeValue{}
 			} else {
-				// Delete only those specified
-				newList := []string{}
+				newList := make([]string, 0, len(attrs[attr]))
 
 				for _, prevVal := range attrs[attr] {
-					matched := slices.Contains(changeValues, prevVal)
-					if attr.EqualFold(AttrMember) {
-						matched = store.ContainsFold(changeValues, prevVal)
-					}
-
-					if !matched {
+					if !slices.Contains(changeValues, prevVal) {
 						newList = append(newList, prevVal)
-					} else {
-						if attr.EqualFold(AttrMember) {
-							valDN, err := server.parseDN(prevVal, false)
-							if err != nil {
-								return state, fmt.Errorf("(%w) %w", ldapsrv.ErrInvalidDNSyntax, err)
-							}
-
-							delMembers = append(delMembers, valDN)
-						}
 					}
 				}
 
 				attrs[attr] = newList
 			}
 		} else if change.Operation() == ldapsrv.ModifyRequestChangeOperationReplace {
-			if attr.EqualFold(AttrMember) {
-				for _, newMem := range changeValues {
-					if !store.ContainsFold(attrs[attr], newMem) {
-						valDN, err := server.parseDN(newMem, false)
-						if err != nil {
-							return state, fmt.Errorf("(%w) %w", ldapsrv.ErrInvalidDNSyntax, err)
-						}
-
-						addMembers = append(addMembers, valDN)
-					}
-				}
-
-				for _, prevMem := range attrs[attr] {
-					if !store.ContainsFold(changeValues, prevMem) {
-						valDN, err := server.parseDN(prevMem, false)
-						if err != nil {
-							return state, fmt.Errorf("(%w) %w", ldapsrv.ErrInvalidDNSyntax, err)
-						}
-
-						delMembers = append(delMembers, valDN)
-					}
-				}
-			}
-
 			attrs[attr] = changeValues
-		}
-	}
-
-	// Check that added members actually exist
-	for i := range addMembers {
-		exists, err := server.existsEntry(ctx, addMembers[i])
-		if err != nil {
-			return state, fmt.Errorf("(%w) %w", ldapsrv.ErrOperationsError, err)
-		}
-
-		if !exists {
-			return state, fmt.Errorf(
-				"(%w) cannot add member %q, it does not exist",
-				ldapsrv.ErrNoSuchObject,
-				addMembers[i],
-			)
 		}
 	}
 
@@ -495,17 +349,9 @@ func (server *Bottin) Modify(ctx context.Context, state State, r ldap.ModifyRequ
 		return state, fmt.Errorf("(%w) error while storing updated entry: %w", ldapsrv.ErrOperationsError, err)
 	}
 
-	// Update memberOf for added members and deleted members
-	for _, addMem := range addMembers {
-		if err := server.membershipAdd(ctx, tx, AttrMemberOf, addMem, dn); err != nil {
-			return state, fmt.Errorf("(%w) error while adding memberOf: %w", ldapsrv.ErrOperationsError, err)
-		}
-	}
-
-	for _, delMem := range delMembers {
-		if err := server.membershipRemove(ctx, tx, AttrMemberOf, delMem, dn); err != nil {
-			return state, fmt.Errorf("(%w) error while removing memberOf: %w", ldapsrv.ErrOperationsError, err)
-		}
+	// Update memberOf for added members and removed members
+	if err := server.syncMembership(ctx, tx, dn, prevEntry.Attributes, attrs); err != nil {
+		return state, err
 	}
 
 	if err := tx.Commit(ctx); err != nil {
