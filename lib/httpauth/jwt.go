@@ -57,7 +57,7 @@ func NewJWTAuth(authenticator ldap.Authenticator, config JWTAuthConfig, logger *
 
 		authenticator: authenticator,
 	}
-	ja.metrics.init()
+	ja.metrics.init(metricsSubsystemJWT)
 
 	return ja
 }
@@ -79,7 +79,7 @@ func (ja *JWTAuth) Middleware(next http.Handler) http.Handler {
 }
 
 func (ja *JWTAuth) Authenticate(ctx context.Context, username, password string) (*http.Cookie, *Auth, error) {
-	user, err := authenticate(ctx, ja.authenticator, username, password, metricsMethodJWT, &ja.metrics, ja.logger)
+	user, err := authenticate(ctx, ja.authenticator, username, password, &ja.metrics, ja.logger)
 	if err != nil {
 		return nil, nil, err
 	}

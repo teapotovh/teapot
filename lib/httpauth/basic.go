@@ -50,7 +50,7 @@ func NewBasicAuth(authenticator ldap.Authenticator, errorHandler http.Handler, l
 		errorHandler:  errorHandler,
 		authenticator: authenticator,
 	}
-	ba.metrics.init()
+	ba.metrics.init(metricsSubsystemBasic)
 
 	return ba
 }
@@ -69,7 +69,6 @@ func (ba *BasicAuth) Middleware(next http.Handler) http.Handler {
 				ba.authenticator,
 				username,
 				password,
-				metricsMethodBasic,
 				&ba.metrics,
 				ba.logger,
 			)

@@ -79,9 +79,11 @@ func (m *metrics) observeOperation(operation string, start time.Time, err error)
 
 // Metrics implements observability.Metrics.
 func (web *Web) Metrics() []prometheus.Collector {
-	return []prometheus.Collector{
+	collectors := []prometheus.Collector{
 		web.metrics.uploadBytes,
 		web.metrics.downloadBytes,
 		web.metrics.operationDuration,
 	}
+
+	return append(collectors, web.webAuth.Metrics()...)
 }

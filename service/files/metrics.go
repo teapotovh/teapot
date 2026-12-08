@@ -6,5 +6,8 @@ import (
 
 // Metrics implements observability.Metrics.
 func (f *Files) Metrics() []prometheus.Collector {
-	return f.store.Metrics()
+	collectors := f.store.Metrics()
+	collectors = append(collectors, f.ldapFactory.Metrics()...)
+
+	return collectors
 }

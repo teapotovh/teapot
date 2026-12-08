@@ -68,7 +68,6 @@ func authenticate(
 	ctx context.Context,
 	authenticator ldap.Authenticator,
 	username, password string,
-	method string,
 	m *metrics,
 	logger *slog.Logger,
 ) (user *ldap.User, err error) {
@@ -81,23 +80,23 @@ func authenticate(
 	if err != nil {
 		if errors.Is(err, ldap.ErrClientCreation) {
 			logger.ErrorContext(ctx, "error while creating LDAP client", "err", err)
-			m.observe(method, metricsStatusError, time.Since(start))
+			m.observe(metricsStatusError, time.Since(start))
 
 			return nil, err
 		}
 
 		if errors.Is(err, ldap.ErrInvalidCredentials) {
-			m.observe(method, metricsStatusInvalid, time.Since(start))
+			m.observe(metricsStatusInvalid, time.Since(start))
 			return nil, ErrInvalidCredentials
 		}
 
 		logger.ErrorContext(ctx, "unexpected error while authenticating", "username", username, "err", err)
-		m.observe(method, metricsStatusError, time.Since(start))
+		m.observe(metricsStatusError, time.Since(start))
 
 		return nil, err
 	}
 
-	m.observe(method, metricsStatusSuccess, time.Since(start))
+	m.observe(metricsStatusSuccess, time.Since(start))
 
 	return user, nil
 }
