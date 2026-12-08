@@ -19,10 +19,16 @@ apiVersion: v1
 kind: Service
 metadata:
   name: managesieve
+  annotations:
+    external-dns.kubernetes.io/hostname: managesieve.teapot.ovh
 spec:
+  type: NodePort
+  trafficDistribution: PreferSameNode
+  externalTrafficPolicy: Local
   ports:
   - name: managesieve
     port: 4190
+    nodePort: 34190
     targetPort: managesieve
     protocol: TCP
 ---
