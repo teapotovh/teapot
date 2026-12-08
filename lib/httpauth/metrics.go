@@ -4,8 +4,6 @@ import (
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
-
-	"github.com/teapotovh/teapot/lib/observability"
 )
 
 type metrics struct {
@@ -15,48 +13,37 @@ type metrics struct {
 const metricsNamespace = "httpauth"
 
 const (
-	metricsMethodBasic = "basic"
-	metricsMethodJWT   = "jwt"
+	metricsSubsystemBasic = "basic"
+	metricsSubsystemJWT   = "jwt"
 
 	metricsStatusSuccess = "success"
 	metricsStatusInvalid = "invalid"
 	metricsStatusError   = "error"
 )
 
-func (m *metrics) init() {
+func (m *metrics) init(subsystem string) {
 	m.duration = prometheus.NewHistogramVec(
 		prometheus.HistogramOpts{
 			Namespace: metricsNamespace,
+			Subsystem: subsystem,
 			Name:      "authentication_duration_seconds",
 			Help:      "Authentication attempt latency in seconds",
 			Buckets:   prometheus.DefBuckets,
 		},
-		[]string{"method", "status"},
+		[]string{"status"},
 	)
 }
 
-func (m *metrics) observe(method, status string, duration time.Duration) {
-	m.duration.WithLabelValues(method, status).Observe(duration.Seconds())
+func (m *metrics) observe(status string, duration time.Duration) {
+	m.duration.WithLabelValues(status).Observe(duration.Seconds())
 }
 
 // Metrics implements observability.Metrics.
 func (ba *BasicAuth) Metrics() []prometheus.Collector {
-	collectors := []prometheus.Collector{ba.metrics.duration}
-
-	if m, ok := ba.authenticator.(observability.Metrics); ok {
-		collectors = append(collectors, m.Metrics()...)
-	}
-
-	return collectors
+	return []prometheus.Collector{ba.metrics.duration}
 }
 
 // Metrics implements observability.Metrics.
 func (ja *JWTAuth) Metrics() []prometheus.Collector {
-	collectors := []prometheus.Collector{ja.metrics.duration}
-
-	if m, ok := ja.authenticator.(observability.Metrics); ok {
-		collectors = append(collectors, m.Metrics()...)
-	}
-
-	return collectors
+	return []prometheus.Collector{ja.metrics.duration}
 }

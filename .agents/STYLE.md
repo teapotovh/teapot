@@ -52,7 +52,8 @@ values only through helper methods on the `metrics` struct. Do not add helper
 methods that are only used in `metrics.go`. Do not call `Observe`, `Inc`, `Add`,
 or other methods on the Prometheus collectors from other files. Do not add
 separate `newMetrics` constructors. Keep the `Metrics` method in the
-`metrics.go` file. NEVER register tests for metrics.
+`metrics.go` file. Never re-export metrics unless the source is internal to the
+abstraction. NEVER register tests for metrics.
 
 ## Testing
 
