@@ -27,6 +27,12 @@ spec:
         volumeMounts:
         - name: hints
           mountPath: /hints
+      - name: fetch-anchor
+        image: mirror.gcr.io/linuxcontainers/unbound:1.0
+        command: ["sh", "-c", "unbound-anchor -a /anchor/root.key -4 || cp /usr/share/dnssec-root/trusted-key.key /anchor/root.key; chown unbound:unbound /anchor/root.key"]
+        volumeMounts:
+        - name: anchor
+          mountPath: /anchor
       containers:
       - name: unbound
         image: mirror.gcr.io/linuxcontainers/unbound:1.0
@@ -37,6 +43,20 @@ spec:
         - name: dns-tcp
           containerPort: 53
           protocol: TCP
+        readinessProbe:
+          tcpSocket:
+            port: 53
+          initialDelaySeconds: 5
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 3
+        livenessProbe:
+          tcpSocket:
+            port: 53
+          initialDelaySeconds: 30
+          periodSeconds: 30
+          timeoutSeconds: 3
+          failureThreshold: 3
         resources:
           requests:
             cpu: 100m
@@ -51,10 +71,15 @@ spec:
         - name: hints
           mountPath: /etc/unbound/root.hints
           subPath: root.hints
+        - name: anchor
+          mountPath: /etc/unbound/root.key
+          subPath: root.key
       volumes:
       - name: config
         configMap:
           name: unbound-config
       - name: hints
+        emptyDir: {}
+      - name: anchor
         emptyDir: {}
 ---
