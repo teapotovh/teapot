@@ -6,6 +6,7 @@ spec:
   secretName: mail-sora-certificate
   dnsNames:
   - imap.teapot.ovh
+  - managesieve.teapot.ovh
   issuerRef:
     name: letsencrypt-prod
     kind: ClusterIssuer

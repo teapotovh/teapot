@@ -64,11 +64,13 @@ data:
     tls = true
     tls_cert_file = "/etc/sora/tls/tls.crt"
     tls_key_file = "/etc/sora/tls/tls.key"
+    append_limit = "50mb"
 
     [[server]]
     type = "lmtp"
     name = "lmtp"
     addr = ":24"
+    max_message_size = "50mb"
 
     [[server]]
     type = "managesieve"
@@ -78,4 +80,7 @@ data:
     tls_use_starttls = true
     tls_cert_file = "/etc/sora/tls/tls.crt"
     tls_key_file = "/etc/sora/tls/tls.key"
+
+    [admin_cli]
+    import_message_limit = "50mb"
     # Keep this final comment: the TOML parser needs a terminated last line.
