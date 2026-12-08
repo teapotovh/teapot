@@ -83,7 +83,7 @@ spec:
           mountPath: /etc/syslog.conf
           subPath: syslog.conf
           readOnly: true
-        - name: other-config
+        - name: config
           mountPath: /etc/saslauthd.conf
           subPath: saslauthd.conf
           readOnly: true
