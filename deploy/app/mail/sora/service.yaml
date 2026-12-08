@@ -28,7 +28,7 @@ spec:
   ports:
   - name: managesieve
     port: 4190
-    nodePort: 34190
+    nodePort: 30419
     targetPort: managesieve
     protocol: TCP
 ---
