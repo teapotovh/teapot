@@ -8,6 +8,7 @@ import (
 
 	"github.com/teapotovh/teapot/lib/ldapsrv"
 	ldap "github.com/teapotovh/teapot/lib/ldapsrv/goldap"
+	"github.com/teapotovh/teapot/lib/wideevent"
 	"github.com/teapotovh/teapot/service/bottin/store"
 )
 
@@ -51,7 +52,10 @@ func (server *Bottin) existsEntry(ctx context.Context, dn store.DN) (bool, error
 	return true, nil
 }
 
-func (server *Bottin) Compare(ctx context.Context, state State, r ldap.CompareRequest) (bool, State, error) {
+func (server *Bottin) Compare(ctx context.Context, state State, r ldap.CompareRequest) (_ bool, _ State, err error) {
+	ctx, we, handle := wideevent.Start[CompareWideEvent](ctx, "Compare")
+	defer func() { handle.End(err) }()
+
 	attr := store.NewAttributeKey(string(r.Ava().AttributeDesc()))
 	expected := string(r.Ava().AssertionValue())
 
@@ -59,6 +63,10 @@ func (server *Bottin) Compare(ctx context.Context, state State, r ldap.CompareRe
 	if err != nil {
 		return false, state, fmt.Errorf("(%w) %w", ldapsrv.ErrInvalidDNSyntax, err)
 	}
+
+	we.DN = dn.String()
+	we.Attribute = string(attr)
+	we.Expected = expected
 
 	// Check permissions
 	if !server.acl.Check(state.User(), "read", dn, []store.AttributeKey{attr}) {
@@ -69,8 +77,6 @@ func (server *Bottin) Compare(ctx context.Context, state State, r ldap.CompareRe
 		)
 	}
 
-	server.logger.InfoContext(ctx, "comparing entry", "dn", dn, "attr", attr)
-
 	entry, err := server.getEntry(ctx, dn)
 	if err != nil {
 		return false, state, err
@@ -79,6 +85,8 @@ func (server *Bottin) Compare(ctx context.Context, state State, r ldap.CompareRe
 	values := entry.Get(attr)
 	for _, v := range values {
 		if valueMatch(attr, v, expected) {
+			we.Matched = true
+
 			return true, state, nil
 		}
 	}
@@ -87,28 +95,30 @@ func (server *Bottin) Compare(ctx context.Context, state State, r ldap.CompareRe
 }
 
 //nolint:all
-func (server *Bottin) Search(ctx context.Context, state State, r ldap.SearchRequest) ([]ldap.SearchResultEntry, State, error) {
+func (server *Bottin) Search(ctx context.Context, state State, r ldap.SearchRequest) (
+	_ []ldap.SearchResultEntry,
+	_ State,
+	err error,
+) {
+	ctx, we, handle := wideevent.Start[SearchWideEvent](ctx, "Search")
+	defer func() { handle.End(err) }()
+
 	baseObject, err := server.parseDN(string(r.BaseObject()), true)
 	if err != nil {
 		return nil, state, fmt.Errorf("(%w) %w", ldapsrv.ErrInvalidDNSyntax, err)
 	}
 
+	we.Base = baseObject.String()
+	we.Filter = r.FilterString()
+	we.TimeLimit = int32(r.TimeLimit())
+
+	for _, attr := range r.Attributes() {
+		we.Attributes = append(we.Attributes, string(attr))
+	}
+
 	if baseObject.Level() == 0 && r.Scope() != ldap.SearchRequestScopeBaseObject {
 		return nil, state, nil
 	}
-
-	server.logger.InfoContext(
-		ctx,
-		"searching for entries",
-		"base",
-		baseObject,
-		"filter",
-		r.FilterString(),
-		"attributes",
-		r.Attributes(),
-		"deadline",
-		r.TimeLimit(),
-	)
 
 	if !server.acl.Check(state.User(), "read", baseObject, []store.AttributeKey{}) {
 		return nil, state, fmt.Errorf(
@@ -134,8 +144,6 @@ func (server *Bottin) Search(ctx context.Context, state State, r ldap.SearchRequ
 			return nil, state, fmt.Errorf("(%w), error while listing objects: %w", ldapsrv.ErrOperationsError, err)
 		}
 	}
-
-	server.logger.DebugContext(ctx, "retrieved entries", "entries", entries, "base", baseObject)
 
 	var results []ldap.SearchResultEntry
 	for _, entry := range entries {
@@ -205,6 +213,8 @@ func (server *Bottin) Search(ctx context.Context, state State, r ldap.SearchRequ
 
 		results = append(results, e)
 	}
+
+	we.Results = len(results)
 
 	return results, state, nil
 }

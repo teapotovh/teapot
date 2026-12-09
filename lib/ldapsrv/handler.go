@@ -12,6 +12,9 @@ import (
 	"github.com/teapotovh/teapot/lib/observability"
 )
 
+// Middleware wraps the context of an LDAP operation before the handler runs.
+type Middleware func(ctx context.Context, operation string) context.Context
+
 type Handler[T any] interface {
 	Bind(ctx context.Context, state T, r ldap.BindRequest) (T, error)
 	Search(ctx context.Context, state T, r ldap.SearchRequest) ([]ldap.SearchResultEntry, T, error)
@@ -139,6 +142,10 @@ func (s *LDAPSrv[T]) runHandler(
 	r *Message[T],
 ) (state T, code ldap.ENUMERATED, err error) {
 	code = ldap.ResultCodeSuccess
+
+	for _, middleware := range s.middlewares {
+		ctx = middleware(ctx, r.ProtocolOpName())
+	}
 
 	ctx, span := observability.TracerFromContext(ctx).Start(ctx, r.ProtocolOpName())
 	defer func() {

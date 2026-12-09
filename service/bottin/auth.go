@@ -8,18 +8,23 @@ import (
 
 	"github.com/teapotovh/teapot/lib/ldapsrv"
 	ldap "github.com/teapotovh/teapot/lib/ldapsrv/goldap"
+	"github.com/teapotovh/teapot/lib/wideevent"
 	"github.com/teapotovh/teapot/service/bottin/store"
 )
 
 var ErrUnsupportedExtendedRequest = errors.New("unsupported extended request, we only support PasswordModify")
 
-func (server *Bottin) Bind(ctx context.Context, state State, r ldap.BindRequest) (State, error) {
+func (server *Bottin) Bind(ctx context.Context, state State, r ldap.BindRequest) (_ State, err error) {
+	ctx, we, handle := wideevent.Start[BindWideEvent](ctx, "Bind")
+	defer func() { handle.End(err) }()
+
 	dn, err := server.parseDN(string(r.Name()), false)
 	if err != nil {
 		return state, fmt.Errorf("(%w) %w", ldapsrv.ErrInvalidDNSyntax, err)
 	}
 
-	server.logger.InfoContext(ctx, "bind attempt", "dn", dn, "user", state.User())
+	we.DN = dn.String()
+	we.User = state.User().user
 
 	// Check permissions
 	if !server.acl.Check(state.User(), "bind", dn, []store.AttributeKey{}) {
@@ -47,14 +52,14 @@ func (server *Bottin) Bind(ctx context.Context, state State, r ldap.BindRequest)
 	var errs []error
 
 	for _, hash := range hashes {
-		server.logger.InfoContext(ctx, "matching against hash", "hash", hash)
-
 		valid, err := matchPassword(hash, passwd)
 		if err != nil {
 			errs = append(errs, fmt.Errorf("couldn't authenticate: %w", err))
 		}
 
 		if valid {
+			we.Matched = true
+
 			groups := entry.Get(AttrMemberOf)
 			state.user = &User{
 				user:   string(r.Name()),
@@ -69,6 +74,9 @@ func (server *Bottin) Bind(ctx context.Context, state State, r ldap.BindRequest)
 }
 
 func (server *Bottin) Extended(ctx context.Context, state State, r ldap.ExtendedRequest) (_ State, err error) {
+	ctx, we, handle := wideevent.Start[PasswordModifyWideEvent](ctx, "PasswordModify")
+	defer func() { handle.End(err) }()
+
 	if r.RequestName() != ldapsrv.NoticeOfPasswordModify {
 		return state, fmt.Errorf("(%w) %w", ldapsrv.ErrUnwillingToPerform, ErrUnsupportedExtendedRequest)
 	}
@@ -100,6 +108,8 @@ func (server *Bottin) Extended(ctx context.Context, state State, r ldap.Extended
 		return state, fmt.Errorf("(%w) %w", ldapsrv.ErrInvalidDNSyntax, err)
 	}
 
+	we.DN = dn.String()
+
 	// Check permissions
 	if !server.acl.Check(state.User(), "modify", dn, []store.AttributeKey{AttrUserPassword}) {
 		return state, fmt.Errorf(
@@ -122,8 +132,6 @@ func (server *Bottin) Extended(ctx context.Context, state State, r ldap.Extended
 	if err != nil {
 		return state, fmt.Errorf("(%w) error while hashing passwd: %w", ldapsrv.ErrOperationsError, err)
 	}
-
-	server.logger.InfoContext(ctx, "updating passwd", "dn", dn, "hash", hash)
 
 	attrs := maps.Clone(entry.Attributes)
 	attrs[AttrUserPassword] = store.AttributeValue{hash}

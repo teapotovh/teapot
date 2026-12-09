@@ -75,6 +75,7 @@ func main() {
 
 	observability.RegisterTracing(ldapsrv)
 	ldapsrv.Register(bottin)
+	ldapsrv.Use(bottin.Middleware)
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
