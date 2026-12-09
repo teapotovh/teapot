@@ -9,6 +9,23 @@ spec:
   template:
     spec:
       terminationGracePeriodSeconds: 30
+      topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: DoNotSchedule
+        nodeTaintsPolicy: Honor
+        labelSelector:
+          matchLabels: {}
+      affinity:
+        # TODO: remove when we actually go into prod
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: kubernetes.io/hostname
+                operator: NotIn
+                values:
+                - kube02.prod.infra.teapot.ovh
       initContainers:
       - name: configure-sora
         image: mirror.gcr.io/dibi/envsubst

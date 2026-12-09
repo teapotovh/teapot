@@ -16,7 +16,6 @@ resources:
 - dmarc
 - arc
 - postfix
-- stalwart
 - sora
 
 - dnsendpoint.yaml
