@@ -11,5 +11,4 @@ labels:
 
 resources:
 - spamassassin.yaml
-- stalwart.yaml
 - sora.yaml
