@@ -15,9 +15,12 @@ import (
 
 const (
 	// SiteRoot is the directory that holds a user static site.
-	SiteRoot = "/site"
+	SiteRoot = "/site.teapot.ovh"
 	// IndexFile is the file served for a directory.
 	IndexFile = "index.html"
+
+	userPrefix      = "~"
+	userPrefixAlias = "@"
 
 	headerContentSecurityPolicy = "Content-Security-Policy"
 	headerCrossOriginResource   = "Cross-Origin-Resource-Policy"
@@ -68,13 +71,19 @@ func (s *StaticSite) handle(w http.ResponseWriter, r *http.Request) {
 	}
 
 	username := r.PathValue("username")
-	if !strings.HasPrefix(username, "~") {
-		s.notFound(w, r)
+
+	username, ok := strings.CutPrefix(username, userPrefix)
+	if !ok {
+		username, ok = strings.CutPrefix(username, userPrefixAlias)
+	}
+
+	if !ok {
+		// The user patterns also match single-segment paths.
+		s.redirectDocs(w, r)
 
 		return
 	}
 
-	username = strings.TrimPrefix(username, "~")
 	if username == "" {
 		s.notFound(w, r)
 
@@ -202,6 +211,10 @@ func (s *StaticSite) serveFile(
 func (s *StaticSite) notFound(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", errorCache)
 	http.NotFound(w, r)
+}
+
+func (s *StaticSite) redirectDocs(w http.ResponseWriter, r *http.Request) {
+	http.Redirect(w, r, s.docsURL, http.StatusFound)
 }
 
 func sitePath(rest string) (string, error) {
