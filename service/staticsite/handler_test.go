@@ -23,10 +23,10 @@ func TestSitePath(t *testing.T) {
 		want string
 		ok   bool
 	}{
-		{name: "root", rest: "", want: "/site", ok: true},
-		{name: "slash", rest: "/", want: "/site", ok: true},
-		{name: "file", rest: "/index.html", want: "/site/index.html", ok: true},
-		{name: "nested", rest: "/a/b", want: "/site/a/b", ok: true},
+		{name: "root", rest: "", want: "/site.teapot.ovh", ok: true},
+		{name: "slash", rest: "/", want: "/site.teapot.ovh", ok: true},
+		{name: "file", rest: "/index.html", want: "/site.teapot.ovh/index.html", ok: true},
+		{name: "nested", rest: "/a/b", want: "/site.teapot.ovh/a/b", ok: true},
 		{name: "parent", rest: "/../secret"},
 	}
 
@@ -74,8 +74,8 @@ func TestHandleServesIndex(t *testing.T) {
 	t.Parallel()
 
 	site := newTestSite(t, map[string]testFile{
-		"/site":            {kind: remotefiles.KindDirectory},
-		"/site/index.html": {kind: remotefiles.KindFile, data: "hello", hash: "abc"},
+		"/site.teapot.ovh":            {kind: remotefiles.KindDirectory},
+		"/site.teapot.ovh/index.html": {kind: remotefiles.KindFile, data: "hello", hash: "abc"},
 	})
 
 	recorder := serve(t, site, http.MethodGet, "/~alice/", nil)
@@ -113,7 +113,7 @@ func TestHandleServesAsset(t *testing.T) {
 	t.Parallel()
 
 	site := newTestSite(t, map[string]testFile{
-		"/site/style.css": {kind: remotefiles.KindFile, data: "body{}"},
+		"/site.teapot.ovh/style.css": {kind: remotefiles.KindFile, data: "body{}"},
 	})
 
 	recorder := serve(t, site, http.MethodGet, "/~alice/style.css", nil)
@@ -131,12 +131,125 @@ func TestHandleServesAsset(t *testing.T) {
 	}
 }
 
+func TestHandleServesAlias(t *testing.T) {
+	t.Parallel()
+
+	site := newTestSite(t, map[string]testFile{
+		"/site.teapot.ovh":            {kind: remotefiles.KindDirectory},
+		"/site.teapot.ovh/index.html": {kind: remotefiles.KindFile, data: "hello"},
+	})
+
+	recorder := serve(t, site, http.MethodGet, "/@alice/", nil)
+
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusOK)
+	}
+
+	if recorder.Body.String() != "hello" {
+		t.Fatalf("body = %q, want %q", recorder.Body.String(), "hello")
+	}
+}
+
+func TestHandleRedirectsDocs(t *testing.T) {
+	t.Parallel()
+
+	site := newTestSite(t, map[string]testFile{})
+	config := testWellKnownConfig()
+
+	for _, target := range []string{"/", "/about", "/about/page"} {
+		t.Run(target, func(t *testing.T) {
+			t.Parallel()
+
+			recorder := serve(t, site, http.MethodGet, target, nil)
+
+			if recorder.Code != http.StatusFound {
+				t.Fatalf("status = %d, want %d", recorder.Code, http.StatusFound)
+			}
+
+			if got := recorder.Header().Get("Location"); got != config.DocsURL {
+				t.Fatalf("Location = %q, want %q", got, config.DocsURL)
+			}
+		})
+	}
+}
+
+func TestWellKnownMatrix(t *testing.T) {
+	t.Parallel()
+
+	site := newTestSite(t, map[string]testFile{})
+
+	tests := []struct {
+		name string
+		path string
+		body string
+	}{
+		{name: "server", path: "/.well-known/matrix/server", body: string(matrixServer)},
+		{name: "client", path: "/.well-known/matrix/client", body: string(matrixClient)},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			recorder := serve(t, site, http.MethodGet, test.path, nil)
+
+			if recorder.Code != http.StatusOK {
+				t.Fatalf("status = %d, want %d", recorder.Code, http.StatusOK)
+			}
+
+			if got := recorder.Header().Get("Content-Type"); got != "application/json" {
+				t.Fatalf("Content-Type = %q, want %q", got, "application/json")
+			}
+
+			if got := recorder.Header().Get("Access-Control-Allow-Origin"); got != "*" {
+				t.Fatalf("Access-Control-Allow-Origin = %q, want %q", got, "*")
+			}
+
+			if got := recorder.Body.String(); got != test.body {
+				t.Fatalf("body = %q, want %q", got, test.body)
+			}
+		})
+	}
+}
+
+func TestWellKnownRedirects(t *testing.T) {
+	t.Parallel()
+
+	site := newTestSite(t, map[string]testFile{})
+	config := testWellKnownConfig()
+
+	tests := []struct {
+		name     string
+		path     string
+		location string
+	}{
+		{name: "caldav", path: "/.well-known/caldav", location: config.CalendarURL},
+		{name: "webdav", path: "/.well-known/webdav", location: config.WebDavURL},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			recorder := serve(t, site, http.MethodGet, test.path, nil)
+
+			if recorder.Code != http.StatusPermanentRedirect {
+				t.Fatalf("status = %d, want %d", recorder.Code, http.StatusPermanentRedirect)
+			}
+
+			if got := recorder.Header().Get("Location"); got != test.location {
+				t.Fatalf("Location = %q, want %q", got, test.location)
+			}
+		})
+	}
+}
+
 func TestHandleRootWithoutSlashServesIndex(t *testing.T) {
 	t.Parallel()
 
 	site := newTestSite(t, map[string]testFile{
-		"/site":            {kind: remotefiles.KindDirectory},
-		"/site/index.html": {kind: remotefiles.KindFile, data: "hello"},
+		"/site.teapot.ovh":            {kind: remotefiles.KindDirectory},
+		"/site.teapot.ovh/index.html": {kind: remotefiles.KindFile, data: "hello"},
 	})
 
 	recorder := serve(t, site, http.MethodGet, "/~alice", nil)
@@ -154,8 +267,8 @@ func TestHandleRedirectsDirectory(t *testing.T) {
 	t.Parallel()
 
 	site := newTestSite(t, map[string]testFile{
-		"/site":     {kind: remotefiles.KindDirectory},
-		"/site/foo": {kind: remotefiles.KindDirectory},
+		"/site.teapot.ovh":     {kind: remotefiles.KindDirectory},
+		"/site.teapot.ovh/foo": {kind: remotefiles.KindDirectory},
 	})
 
 	recorder := serve(t, site, http.MethodGet, "/~alice/foo", nil)
@@ -173,7 +286,7 @@ func TestHandleConditionalRequest(t *testing.T) {
 	t.Parallel()
 
 	site := newTestSite(t, map[string]testFile{
-		"/site/style.css": {kind: remotefiles.KindFile, data: "body{}", hash: "abc"},
+		"/site.teapot.ovh/style.css": {kind: remotefiles.KindFile, data: "body{}", hash: "abc"},
 	})
 
 	recorder := serve(t, site, http.MethodGet, "/~alice/style.css", http.Header{
@@ -189,7 +302,7 @@ func TestHandleHeadHasNoBody(t *testing.T) {
 	t.Parallel()
 
 	site := newTestSite(t, map[string]testFile{
-		"/site/style.css": {kind: remotefiles.KindFile, data: "body{}"},
+		"/site.teapot.ovh/style.css": {kind: remotefiles.KindFile, data: "body{}"},
 	})
 
 	recorder := serve(t, site, http.MethodHead, "/~alice/style.css", nil)
@@ -207,7 +320,7 @@ func TestHandleUnknownUser(t *testing.T) {
 	t.Parallel()
 
 	site := newTestSite(t, map[string]testFile{
-		"/site/index.html": {kind: remotefiles.KindFile, data: "hello"},
+		"/site.teapot.ovh/index.html": {kind: remotefiles.KindFile, data: "hello"},
 	})
 	site.users = fakeUsers{}
 
@@ -234,7 +347,7 @@ func TestHandleSiteRootIsFile(t *testing.T) {
 	t.Parallel()
 
 	site := newTestSite(t, map[string]testFile{
-		"/site": {kind: remotefiles.KindFile, data: "not a site"},
+		"/site.teapot.ovh": {kind: remotefiles.KindFile, data: "not a site"},
 	})
 
 	recorder := serve(t, site, http.MethodGet, "/~alice/", nil)
@@ -347,10 +460,14 @@ func newTestSite(t *testing.T, files map[string]testFile) *StaticSite {
 		t.Fatalf("NewHTTPLog: %v", err)
 	}
 
+	config := testWellKnownConfig()
+
 	return &StaticSite{
-		logger:  logger,
-		httpLog: httpLog,
-		users:   fakeUsers{},
+		logger:    logger,
+		httpLog:   httpLog,
+		users:     fakeUsers{},
+		wellKnown: newWellKnown(config),
+		docsURL:   config.DocsURL,
 		files: fakeFiles{files: map[int64]*fakeFileSystem{
 			1: {files: files},
 		}},
