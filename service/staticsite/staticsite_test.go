@@ -58,6 +58,26 @@ func TestStaticSiteFlagSetDefaults(t *testing.T) {
 	if config.RemoteFiles.Address != "127.0.0.1:8147" {
 		t.Fatalf("Address = %q, want %q", config.RemoteFiles.Address, "127.0.0.1:8147")
 	}
+
+	if config.WellKnown.CalendarURL != "https://calendar.teapot.ovh" {
+		t.Fatalf("CalendarURL = %q, want %q", config.WellKnown.CalendarURL, "https://calendar.teapot.ovh")
+	}
+
+	if config.WellKnown.WebDavURL != "https://files.teapot.ovh/dav" {
+		t.Fatalf("WebDavURL = %q, want %q", config.WellKnown.WebDavURL, "https://files.teapot.ovh/dav")
+	}
+
+	if config.WellKnown.DocsURL != "https://docs.teapot.ovh/" {
+		t.Fatalf("DocsURL = %q, want %q", config.WellKnown.DocsURL, "https://docs.teapot.ovh/")
+	}
+}
+
+func testWellKnownConfig() WellKnownConfig {
+	return WellKnownConfig{
+		CalendarURL: "https://calendar.teapot.ovh",
+		WebDavURL:   "https://files.teapot.ovh/dav",
+		DocsURL:     "https://docs.teapot.ovh/",
+	}
 }
 
 func testConfig(t *testing.T) Config {
@@ -81,6 +101,7 @@ func testConfig(t *testing.T) Config {
 				Path:   dir,
 			},
 		},
+		WellKnown: testWellKnownConfig(),
 	}
 }
 

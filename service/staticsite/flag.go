@@ -34,6 +34,9 @@ func StaticSiteFlagSet() (*flag.FlagSet, func() Config) {
 		5*time.Minute,
 		"the time between two user list refreshes",
 	)
+	calendarURL := fs.String("staticsite-calendar-url", "https://calendar.teapot.ovh", "the CalDAV service URL")
+	webDavURL := fs.String("staticsite-webdav-url", "https://files.teapot.ovh/dav", "the WebDAV service URL")
+	docsURL := fs.String("staticsite-docs-url", "https://docs.teapot.ovh/", "the documentation site URL")
 
 	return fs, func() Config {
 		return Config{
@@ -47,6 +50,11 @@ func StaticSiteFlagSet() (*flag.FlagSet, func() Config) {
 				URL:    *s3URL,
 				Region: *s3Region,
 				Cache:  getS3CacheConfig(),
+			},
+			WellKnown: WellKnownConfig{
+				CalendarURL: *calendarURL,
+				WebDavURL:   *webDavURL,
+				DocsURL:     *docsURL,
 			},
 		}
 	}

@@ -1,6 +1,7 @@
 package staticsite
 
 import (
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -10,6 +11,14 @@ import (
 	"github.com/teapotovh/teapot/lib/remotefiles"
 	"github.com/teapotovh/teapot/lib/run"
 	"github.com/teapotovh/teapot/lib/s3cache"
+	"github.com/teapotovh/teapot/lib/wellknown"
+)
+
+var (
+	matrixServer = json.RawMessage(`{"m.server":"matrix.teapot.ovh:443"}`)
+	matrixClient = json.RawMessage(
+		`{"m.homeserver":{"base_url":"https://matrix.teapot.ovh"},"org.matrix.msc3575.proxy":{"url":"https://matrix.teapot.ovh"}}`,
+	)
 )
 
 // S3Config configures the S3 blob store.
@@ -22,6 +31,16 @@ type S3Config struct {
 	Cache s3cache.S3CacheConfig
 }
 
+// WellKnownConfig configures well-known discovery.
+type WellKnownConfig struct {
+	// CalendarURL is the CalDAV service URL.
+	CalendarURL string
+	// WebDavURL is the WebDAV service URL.
+	WebDavURL string
+	// DocsURL is the documentation site URL.
+	DocsURL string
+}
+
 // Config configures the static site service.
 type Config struct {
 	HTTPLog     httplog.HTTPLogConfig
@@ -29,6 +48,7 @@ type Config struct {
 	Users       UserCacheConfig
 	RemoteFiles remotefiles.Config
 	S3          S3Config
+	WellKnown   WellKnownConfig
 }
 
 // StaticSite serves static sites from the files store.
@@ -41,6 +61,8 @@ type StaticSite struct {
 	userCache   *UserCache
 	files       Files
 	remoteFiles *remotefiles.RemoteFiles
+	wellKnown   wellknown.WellKnown
+	docsURL     string
 }
 
 type remoteFilesAdapter struct {
@@ -97,14 +119,27 @@ func NewStaticSite(config Config, logger *slog.Logger) (*StaticSite, error) {
 		userCache:   users,
 		files:       remoteFilesAdapter{files: remoteFiles},
 		remoteFiles: remoteFiles,
+		wellKnown:   newWellKnown(config.WellKnown),
+		docsURL:     config.WellKnown.DocsURL,
 	}, nil
+}
+
+func newWellKnown(config WellKnownConfig) wellknown.WellKnown {
+	return wellknown.WellKnown{
+		wellknown.Caldav:       wellknown.ResolverEndpoint(config.CalendarURL),
+		wellknown.Webdav:       wellknown.ResolverEndpoint(config.WebDavURL),
+		wellknown.MatrixServer: wellknown.ResolverJSON(matrixServer),
+		wellknown.MatrixClient: wellknown.ResolverJSON(matrixClient),
+	}
 }
 
 // Handler implements httpsrv.HTTPService.
 func (s *StaticSite) Handler(_ string) http.Handler {
 	mux := http.NewServeMux()
+	mux.Handle(wellknown.Prefix, s.wellKnown)
 	mux.HandleFunc("/{username}", s.handle)
 	mux.HandleFunc("/{username}/{path...}", s.handle)
+	mux.HandleFunc("/{path...}", s.redirectDocs)
 
 	handler := http.Handler(mux)
 	handler = s.httpLog.LogMiddleware(handler)
