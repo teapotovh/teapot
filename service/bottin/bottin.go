@@ -11,6 +11,7 @@ import (
 
 	"github.com/teapotovh/teapot/lib/ldapsrv"
 	"github.com/teapotovh/teapot/lib/run"
+	"github.com/teapotovh/teapot/lib/wideevent"
 	"github.com/teapotovh/teapot/service/bottin/store"
 )
 
@@ -83,7 +84,6 @@ func NewBottin(config BottinConfig, logger *slog.Logger) (*Bottin, error) {
 		}
 
 		config.Passwd = base64.RawURLEncoding.EncodeToString(adminPassBytes)
-		logger.Info("using randomly generated root password", "passwd", config.Passwd)
 	}
 
 	hash, err := ssha512Encode(config.Passwd)
@@ -113,6 +113,11 @@ func (server *Bottin) Store() store.Store {
 	return server.store
 }
 
+// Middleware adds the Bottin logger to the operation context.
+func (server *Bottin) Middleware(ctx context.Context, _ string) context.Context {
+	return wideevent.WithLogger(ctx, server.logger)
+}
+
 func rollbackOnError(ctx context.Context, tx store.Transaction, err *error) {
 	if *err == nil {
 		return
@@ -140,9 +145,7 @@ func (s State) User() User {
 
 // Run implements run.Runnable.
 func (server *Bottin) Run(step run.Step) error {
-	ctx := step.Context()
-
-	if err := server.initialize(ctx); err != nil {
+	if err := server.initialize(step.Context()); err != nil {
 		return fmt.Errorf("error while initializing: %w", err)
 	}
 
@@ -152,6 +155,9 @@ func (server *Bottin) Run(step run.Step) error {
 }
 
 func (server *Bottin) initialize(ctx context.Context) (err error) {
+	ctx, we, handle := wideevent.Start[InitializeWideEvent](wideevent.WithLogger(ctx, server.logger), "Initialize")
+	defer func() { handle.End(err) }()
+
 	// Check that the root object and the root DSE exist.
 	// If they do, we're done. Otherwise, we have some initialization to do.
 	baseExists, err := server.existsEntry(ctx, server.baseDN)
@@ -167,6 +173,9 @@ func (server *Bottin) initialize(ctx context.Context) (err error) {
 	if baseExists && rootDSEExists {
 		return nil
 	}
+
+	we.BaseEntry = !baseExists
+	we.RootDSE = !rootDSEExists
 
 	tx, err := server.store.Begin(ctx)
 	if err != nil {
@@ -207,14 +216,6 @@ func (server *Bottin) initialize(ctx context.Context) (err error) {
 
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("could not commit store transaction: %w", err)
-	}
-
-	if !baseExists {
-		server.logger.InfoContext(ctx, "initialized base entry", "dn", server.baseDN)
-	}
-
-	if !rootDSEExists {
-		server.logger.InfoContext(ctx, "initialized root DSE")
 	}
 
 	return nil

@@ -41,6 +41,7 @@ type LDAPSrv[T any] struct {
 	initialState T
 	listener     net.Listener
 	handler      Handler[T]
+	middlewares  []Middleware
 	wg           sync.WaitGroup
 	metrics      metrics
 	tracer       trace.Tracer
@@ -82,6 +83,11 @@ func (s *LDAPSrv[T]) Register(h Handler[T]) {
 	}
 
 	s.handler = h
+}
+
+// Use adds middleware that runs on each LDAP operation before the handler.
+func (s *LDAPSrv[T]) Use(middlewares ...Middleware) {
+	s.middlewares = append(s.middlewares, middlewares...)
 }
 
 // Run implements run.Runnable.

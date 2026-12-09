@@ -11,6 +11,7 @@ import (
 
 	"github.com/teapotovh/teapot/lib/ldapsrv"
 	ldap "github.com/teapotovh/teapot/lib/ldapsrv/goldap"
+	"github.com/teapotovh/teapot/lib/wideevent"
 	"github.com/teapotovh/teapot/service/bottin/store"
 )
 
@@ -22,16 +23,23 @@ var (
 
 //nolint:gocyclo
 func (server *Bottin) Add(ctx context.Context, state State, r ldap.AddRequest) (_ State, err error) {
+	ctx, we, handle := wideevent.Start[AddWideEvent](ctx, "Add")
+	defer func() { handle.End(err) }()
+
 	dn, err := server.parseDN(string(r.Entry()), false)
 	if err != nil {
 		return state, fmt.Errorf("(%w) %w", ldapsrv.ErrInvalidDNSyntax, err)
 	}
+
+	we.DN = dn.String()
 
 	// Check permissions
 	attrList := []store.AttributeKey{}
 	for _, attribute := range r.Attributes() {
 		attrList = append(attrList, store.NewAttributeKey(string(attribute.Type_())))
 	}
+
+	we.Attributes = attrstostrs(attrList)
 
 	if !server.acl.Check(state.User(), "add", dn, attrList) {
 		return state, fmt.Errorf(
@@ -40,8 +48,6 @@ func (server *Bottin) Add(ctx context.Context, state State, r ldap.AddRequest) (
 			ldapsrv.ErrInsufficientAccessRights,
 		)
 	}
-
-	server.logger.InfoContext(ctx, "adding entry", "dn", dn, "attributes", attrList)
 
 	// Check that object does not already exist
 	exists, err := server.existsEntry(ctx, dn)
@@ -133,10 +139,15 @@ func (server *Bottin) Add(ctx context.Context, state State, r ldap.AddRequest) (
 }
 
 func (server *Bottin) Del(ctx context.Context, state State, r ldap.DelRequest) (_ State, err error) {
+	ctx, we, handle := wideevent.Start[DeleteWideEvent](ctx, "Delete")
+	defer func() { handle.End(err) }()
+
 	dn, err := server.parseDN(string(r), false)
 	if err != nil {
 		return state, fmt.Errorf("(%w) %w", ldapsrv.ErrInvalidDNSyntax, err)
 	}
+
+	we.DN = dn.String()
 
 	// Check for delete permission
 	if !server.acl.Check(state.User(), "delete", dn, []store.AttributeKey{}) {
@@ -146,8 +157,6 @@ func (server *Bottin) Del(ctx context.Context, state State, r ldap.DelRequest) (
 			ldapsrv.ErrInsufficientAccessRights,
 		)
 	}
-
-	server.logger.InfoContext(ctx, "deleting entry", "dn", dn)
 
 	// Check that this LDAP entry exists and has no children
 	entries, err := server.store.List(ctx, dn.Prefix())
@@ -199,10 +208,15 @@ func (server *Bottin) Del(ctx context.Context, state State, r ldap.DelRequest) (
 
 //nolint:gocyclo
 func (server *Bottin) Modify(ctx context.Context, state State, r ldap.ModifyRequest) (_ State, err error) {
+	ctx, we, handle := wideevent.Start[ModifyWideEvent](ctx, "Modify")
+	defer func() { handle.End(err) }()
+
 	dn, err := server.parseDN(string(r.Object()), false)
 	if err != nil {
 		return state, fmt.Errorf("(%w) %w", ldapsrv.ErrInvalidDNSyntax, err)
 	}
+
+	we.DN = dn.String()
 
 	// First permission check with no particular attributes
 	if !server.acl.Check(state.User(), "modify", dn, []store.AttributeKey{}) {
@@ -212,8 +226,6 @@ func (server *Bottin) Modify(ctx context.Context, state State, r ldap.ModifyRequ
 			ldapsrv.ErrInsufficientAccessRights,
 		)
 	}
-
-	server.logger.InfoContext(ctx, "modifying entry", "dn", dn)
 
 	prevEntry, err := server.getEntry(ctx, dn)
 	if err != nil {
@@ -363,10 +375,15 @@ func (server *Bottin) Modify(ctx context.Context, state State, r ldap.ModifyRequ
 
 //nolint:gocyclo
 func (server *Bottin) ModifyDN(ctx context.Context, state State, r ldap.ModifyDNRequest) (_ State, err error) {
+	ctx, we, handle := wideevent.Start[ModifyDNWideEvent](ctx, "ModifyDN")
+	defer func() { handle.End(err) }()
+
 	dn, err := server.parseDN(string(r.Entry()), false)
 	if err != nil {
 		return state, fmt.Errorf("(%w) %w", ldapsrv.ErrInvalidDNSyntax, err)
 	}
+
+	we.DN = dn.String()
 
 	if dn.Equal(server.baseDN) {
 		return state, fmt.Errorf("(%w) cannot rename the base entry", ldapsrv.ErrUnwillingToPerform)
@@ -398,6 +415,8 @@ func (server *Bottin) ModifyDN(ctx context.Context, state State, r ldap.ModifyDN
 
 	newDN := parent.Sub(newComponent)
 
+	we.NewDN = newDN.String()
+
 	if !server.acl.Check(state.User(), "modify", dn, []store.AttributeKey{}) {
 		return state, fmt.Errorf("cannot modify %q: %w", dn, ldapsrv.ErrInsufficientAccessRights)
 	}
@@ -409,8 +428,6 @@ func (server *Bottin) ModifyDN(ctx context.Context, state State, r ldap.ModifyDN
 	if !server.acl.Check(state.User(), "add", newDN, []store.AttributeKey{}) {
 		return state, fmt.Errorf("cannot add %q: %w", newDN, ldapsrv.ErrInsufficientAccessRights)
 	}
-
-	server.logger.InfoContext(ctx, "renaming entry", "dn", dn, "newdn", newDN)
 
 	prevEntry, err := server.getEntry(ctx, dn)
 	if err != nil {
