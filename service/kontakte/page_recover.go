@@ -145,7 +145,7 @@ func (k *Kontakte) RecoverPasswd(w http.ResponseWriter, r *http.Request) (ui.Com
 		if err := k.mailer.Send(r.Context(), usr.RecoveryMail, recoveryMailSubject, body); err != nil {
 			k.logger.ErrorContext(
 				r.Context(),
-				"error while sending password recovery email",
+				"error while adding password recovery email to the queue",
 				"username",
 				username,
 				"err",

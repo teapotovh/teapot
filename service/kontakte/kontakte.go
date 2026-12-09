@@ -25,7 +25,7 @@ type Kontakte struct {
 	webHandler       *webhandler.WebHandler
 	ldapFactory      *ldap.Factory
 	webAuth          *webauth.WebAuth
-	mailer           *sendmail.SendMail
+	mailer           *sendmail.Queue
 	recoveryMailTmpl *tmplstring.TMPL[recoveryMailData]
 }
 
@@ -80,6 +80,8 @@ func NewKontakte(config KontakteConfig, logger *slog.Logger) (*Kontakte, error) 
 		return nil, fmt.Errorf("error while constructing mailer: %w", err)
 	}
 
+	queue := sendmail.NewQueue(mailer, logger.With("component", "sendmail"))
+
 	kontakte := Kontakte{
 		logger: logger,
 
@@ -87,7 +89,7 @@ func NewKontakte(config KontakteConfig, logger *slog.Logger) (*Kontakte, error) 
 		webHandler:       webHandler,
 		ldapFactory:      ldapFactory,
 		webAuth:          webAuth,
-		mailer:           mailer,
+		mailer:           queue,
 		recoveryMailTmpl: recoveryMailTmpl,
 	}
 
@@ -101,6 +103,7 @@ func (k *Kontakte) LDAPFactory() *ldap.Factory {
 // Run implements run.Runnable.
 func (k *Kontakte) Run(step run.Step) error {
 	step.Add("ldap", k.ldapFactory)
+	step.Add("mail", k.mailer)
 	step.Wait()
 	step.Notify()
 
