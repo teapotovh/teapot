@@ -4,11 +4,14 @@ go_library(
     name = "sendmail",
     srcs = [
         "flag.go",
+        "queue.go",
         "sendmail.go",
     ],
     importpath = "github.com/teapotovh/teapot/lib/sendmail",
     visibility = ["//visibility:public"],
     deps = [
+        "//lib/run",
+        "@com_github_cenkalti_backoff_v5//:backoff",
         "@com_github_spf13_pflag//:pflag",
         "@com_github_wneessen_go_mail//:go-mail",
     ],
@@ -16,7 +19,13 @@ go_library(
 
 go_test(
     name = "sendmail_test",
-    srcs = ["sendmail_test.go"],
+    srcs = [
+        "queue_test.go",
+        "sendmail_test.go",
+    ],
     embed = [":sendmail"],
-    deps = ["@com_github_stretchr_testify//require"],
+    deps = [
+        "//lib/run",
+        "@com_github_stretchr_testify//require",
+    ],
 )
