@@ -35,7 +35,7 @@ spec:
                 operator: NotIn
                 values:
                 - kube03.prod.infra.teapot.ovh
-
+                - kube04.prod.infra.teapot.ovh
       containers:
       - name: postfix
         image: ghcr.io/teapotovh/postfix:v0.0.16
