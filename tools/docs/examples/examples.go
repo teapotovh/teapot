@@ -64,6 +64,40 @@ func All() []Example {
 				`button[type="submit"]`,
 			},
 		},
+		{
+			Name:      "files-browse",
+			Title:     "Files browse",
+			URL:       "files.teapot.ovh/browse/",
+			Height:    "var(--size-13)",
+			Component: filesBrowsePage(),
+		},
+		{
+			Name:      "files-upload",
+			Title:     "Files upload",
+			URL:       "files.teapot.ovh/browse/",
+			Height:    "var(--size-13)",
+			Component: filesBrowsePage(),
+			Highlight: []string{`[hx-get="/internal/browse/dialog/upload"]`},
+		},
+		{
+			Name:      "files-new-folder",
+			Title:     "Files new folder",
+			URL:       "files.teapot.ovh/browse/",
+			Height:    "var(--size-13)",
+			Component: filesBrowsePage(),
+			Highlight: []string{`[hx-get="/internal/browse/dialog/newfolder"]`},
+		},
+		{
+			Name:      "files-download",
+			Title:     "Files download",
+			URL:       "files.teapot.ovh/browse/",
+			Height:    "var(--size-13)",
+			Component: filesBrowsePage(),
+			Highlight: []string{
+				`input[value="notes.txt"]`,
+				`[data-selection-action="download"]`,
+			},
+		},
 	}
 }
 

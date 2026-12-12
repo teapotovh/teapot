@@ -4,6 +4,7 @@ go_library(
     name = "examples",
     srcs = [
         "examples.go",
+        "files.go",
         "kontakte.go",
     ],
     importpath = "github.com/teapotovh/teapot/tools/docs/examples",
@@ -12,6 +13,7 @@ go_library(
         "//lib/ldap",
         "//lib/ui",
         "//lib/webauth",
+        "//service/files/web",
         "//service/kontakte",
     ],
 )

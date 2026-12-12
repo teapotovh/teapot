@@ -8,7 +8,6 @@ import (
 	"os"
 	"path"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/dustin/go-humanize"
@@ -68,34 +67,10 @@ func (web *Web) Browse(w http.ResponseWriter, r *http.Request) (result ui.Compon
 			we.Next = string(*next)
 		}
 
-		var (
-			segments = []entry{
-				{
-					name: auth.Username,
-					path: "/",
-					mode: os.ModeDir,
-				},
-			}
-			segmentPath string
-		)
-
-		for segment := range strings.SplitSeq(dir, "/") {
-			if segment == here {
-				continue
-			}
-
-			segmentPath = path.Join(segmentPath, segment)
-			segments = append(segments, entry{
-				name: segment,
-				path: segmentPath,
-				mode: os.ModeDir,
-			})
-		}
-
 		component := browse{
 			path:     dir,
 			user:     auth.Username,
-			segments: segments,
+			segments: pathSegments(auth.Username, dir),
 			entries:  entries,
 			cursor:   next,
 		}

@@ -13,6 +13,7 @@ go_library(
         "page_index.go",
         "paths.go",
         "skeleton.go",
+        "view.go",
         "web.go",
         "wideevent.go",
     ],
