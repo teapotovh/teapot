@@ -72,6 +72,48 @@ func TestURL(t *testing.T) {
 	}
 }
 
+func TestLink(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		path     string
+		expected string
+	}{
+		{
+			name:     "root index",
+			path:     "index.md",
+			expected: "/",
+		},
+		{
+			name:     "root page",
+			path:     "about.md",
+			expected: "/about/",
+		},
+		{
+			name:     "nested index",
+			path:     "guide/index.md",
+			expected: "/guide/",
+		},
+		{
+			name:     "nested page",
+			path:     "guide/page.md",
+			expected: "/guide/page/",
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			actual := markdown.Link(test.path)
+			if actual != test.expected {
+				t.Fatalf("expected link %q, got %q", test.expected, actual)
+			}
+		})
+	}
+}
+
 func TestParse(t *testing.T) {
 	t.Parallel()
 
@@ -225,7 +267,7 @@ func TestParse(t *testing.T) {
 					Title:     testTitle,
 					CreatedAt: time.Date(2025, 5, 13, 0, 0, 0, 0, time.UTC),
 				},
-				HTML: `<p><a href="/guide/other/index.html">Other</a></p>` + "\n",
+				HTML: `<p><a href="/guide/other/">Other</a></p>` + "\n",
 			},
 		},
 		{
@@ -241,7 +283,7 @@ func TestParse(t *testing.T) {
 					Title:     testTitle,
 					CreatedAt: time.Date(2025, 5, 13, 0, 0, 0, 0, time.UTC),
 				},
-				HTML: `<p><a href="/index.html">Home</a></p>` + "\n",
+				HTML: `<p><a href="/">Home</a></p>` + "\n",
 			},
 		},
 		{
@@ -257,7 +299,7 @@ func TestParse(t *testing.T) {
 					Title:     testTitle,
 					CreatedAt: time.Date(2025, 5, 13, 0, 0, 0, 0, time.UTC),
 				},
-				HTML: `<p><a href="/guide/other/index.html#part">Part</a></p>` + "\n",
+				HTML: `<p><a href="/guide/other/#part">Part</a></p>` + "\n",
 			},
 		},
 		{
