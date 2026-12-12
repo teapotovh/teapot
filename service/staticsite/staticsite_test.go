@@ -81,6 +81,7 @@ func testConfig(t *testing.T) Config {
 				Path:   dir,
 			},
 		},
+		WellKnown: testWellKnownConfig(),
 	}
 }
 

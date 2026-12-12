@@ -1,7 +1,9 @@
 package wellknown
 
 import (
+	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -17,12 +19,14 @@ func TestResolverHostServerRequest(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodGet, Prefix+string(Caldav), nil)
 
-	path, err := ResolverHost(req)
+	target, err := ResolverHost(req)
 	require.NoError(t, err)
+	require.NotNil(t, target.Endpoint)
+	require.Nil(t, target.JSON)
 
 	// Server-side requests do not carry a scheme, so the resulting location is
 	// a scheme-relative URL pointing at the origin root.
-	assert.Equal(t, "//example.com", path)
+	assert.Equal(t, "//example.com", *target.Endpoint)
 }
 
 func TestResolverHostAbsoluteURL(t *testing.T) {
@@ -30,10 +34,12 @@ func TestResolverHostAbsoluteURL(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodGet, "https://calendar.example.com"+Prefix+string(Caldav), nil)
 
-	path, err := ResolverHost(req)
+	target, err := ResolverHost(req)
 	require.NoError(t, err)
+	require.NotNil(t, target.Endpoint)
+	require.Nil(t, target.JSON)
 
-	assert.Equal(t, "https://calendar.example.com", path)
+	assert.Equal(t, "https://calendar.example.com", *target.Endpoint)
 }
 
 func TestResolverHostPath(t *testing.T) {
@@ -41,10 +47,25 @@ func TestResolverHostPath(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodGet, "https://files.example.com"+Prefix+string(Webdav), nil)
 
-	path, err := ResolverHostPath("/dav")(req)
+	target, err := ResolverHostPath("/dav")(req)
 	require.NoError(t, err)
+	require.NotNil(t, target.Endpoint)
+	require.Nil(t, target.JSON)
 
-	assert.Equal(t, "https://files.example.com/dav", path)
+	assert.Equal(t, "https://files.example.com/dav", *target.Endpoint)
+}
+
+func TestResolverEndpoint(t *testing.T) {
+	t.Parallel()
+
+	req := httptest.NewRequest(http.MethodGet, "https://teapot.example.com"+Prefix+string(Webdav), nil)
+
+	target, err := ResolverEndpoint("https://files.example.com/dav")(req)
+	require.NoError(t, err)
+	require.NotNil(t, target.Endpoint)
+	require.Nil(t, target.JSON)
+
+	assert.Equal(t, "https://files.example.com/dav", *target.Endpoint)
 }
 
 func TestWellKnownServeHTTP(t *testing.T) {
@@ -97,17 +118,64 @@ func TestWellKnownServeHTTP(t *testing.T) {
 
 			require.Equal(t, tt.status, resp.StatusCode)
 			assert.Equal(t, tt.location, resp.Header.Get("Location"))
+			assert.Equal(t, "*", resp.Header.Get(headerAccessControlAllowOrigin))
 		})
 	}
+}
+
+func TestWellKnownContent(t *testing.T) {
+	t.Parallel()
+
+	body := json.RawMessage(`{"m.server":"matrix.example.com:443"}`)
+	wellKnown := WellKnown{
+		MatrixServer: ResolverJSON(body),
+	}
+
+	req := httptest.NewRequest(http.MethodGet, Prefix+string(MatrixServer), nil)
+	rec := httptest.NewRecorder()
+
+	wellKnown.ServeHTTP(rec, req)
+
+	resp := rec.Result()
+	defer func() { _ = resp.Body.Close() }()
+
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	assert.Equal(t, contentTypeJSON, resp.Header.Get(headerContentType))
+	assert.Equal(t, "*", resp.Header.Get(headerAccessControlAllowOrigin))
+
+	data, err := io.ReadAll(resp.Body)
+	require.NoError(t, err)
+
+	assert.Equal(t, string(body), string(data))
 }
 
 func TestWellKnownResolverError(t *testing.T) {
 	t.Parallel()
 
 	wellKnown := WellKnown{
-		Caldav: func(*http.Request) (string, error) {
-			return "", errResolverFailed
-		},
+		Caldav: Resolver(func(*http.Request) (Target, error) {
+			return Target{}, errResolverFailed
+		}),
+	}
+
+	req := httptest.NewRequest(http.MethodGet, Prefix+string(Caldav), nil)
+	rec := httptest.NewRecorder()
+
+	wellKnown.ServeHTTP(rec, req)
+
+	resp := rec.Result()
+	defer func() { _ = resp.Body.Close() }()
+
+	assert.Equal(t, http.StatusInternalServerError, resp.StatusCode)
+}
+
+func TestWellKnownInvalidTarget(t *testing.T) {
+	t.Parallel()
+
+	wellKnown := WellKnown{
+		Caldav: Resolver(func(*http.Request) (Target, error) {
+			return Target{}, nil
+		}),
 	}
 
 	req := httptest.NewRequest(http.MethodGet, Prefix+string(Caldav), nil)

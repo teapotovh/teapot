@@ -19,6 +19,7 @@ go_library(
         "//lib/remotefiles",
         "//lib/run",
         "//lib/s3cache",
+        "//lib/wellknown",
         "@com_github_spf13_pflag//:pflag",
     ],
 )
