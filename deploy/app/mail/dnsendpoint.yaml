@@ -9,6 +9,11 @@ spec:
   #   recordType: MX
   #   targets:
   #   - "10 smtp.teapot.ovh."
+  - dnsName: teapot.ovh
+    recordTTL: 300
+    recordType: MX
+    targets:
+    - "10 mail.teapot.ovh."
   - dnsName: smtp.teapot.ovh
     recordTTL: 300
     recordType: TXT
@@ -29,6 +34,16 @@ spec:
   #   recordType: TXT
   #   targets:
   #   - "v=DMARC1; p=reject; rua=mailto:root@teapot.ovh; ruf=mailto:root@teapot.ovh; fo=1:d:s; adkim=r; aspf=r"
+  - dnsName: teapot.ovh
+    recordTTL: 300
+    recordType: TXT
+    targets:
+    - "v=spf1 mx -all"
+  - dnsName: _dmarc.teapot.ovh
+    recordTTL: 300
+    recordType: TXT
+    targets:
+    - "v=DMARC1; p=reject; ruf=mailto:root@teapot.ovh; fo=1:d:s; adkim=r; aspf=r"
   - dnsName: 21012026._domainkey.teapot.ovh
     recordTTL: 300
     recordType: TXT
