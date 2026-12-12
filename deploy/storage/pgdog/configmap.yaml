@@ -76,6 +76,48 @@ data:
     port = 5432
     role = "replica"
     database_name = "sora"
+
+    [[databases]]
+    name = "files"
+    host = "postgresql01-cluster-rw.storage"
+    port = 5432
+    role = "primary"
+    database_name = "files"
+
+    [[databases]]
+    name = "files"
+    host = "postgresql01-local.storage"
+    port = 5432
+    role = "replica"
+    database_name = "files"
+
+    [[databases]]
+    name = "dex"
+    host = "postgresql01-cluster-rw.storage"
+    port = 5432
+    role = "primary"
+    database_name = "dex"
+
+    [[databases]]
+    name = "dex"
+    host = "postgresql01-local.storage"
+    port = 5432
+    role = "replica"
+    database_name = "dex"
+
+    [[databases]]
+    name = "spamassassin"
+    host = "postgresql01-cluster-rw.storage"
+    port = 5432
+    role = "primary"
+    database_name = "spamassassin"
+
+    [[databases]]
+    name = "spamassassin"
+    host = "postgresql01-local.storage"
+    port = 5432
+    role = "replica"
+    database_name = "spamassassin"
   users.toml: |-
     [[users]]
     name = "vaultwarden"
@@ -91,4 +133,12 @@ data:
 
     [[users]]
     name = "mail"
-    database = "sora"
+    databases = ["sora", "spamassassin"]
+
+    [[users]]
+    name = "files"
+    database = "files"
+
+    [[users]]
+    name = "dex"
+    database = "dex"

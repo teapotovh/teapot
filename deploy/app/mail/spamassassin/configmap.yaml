@@ -7,7 +7,7 @@ data:
     use_bayes 1
     bayes_auto_learn 1
     bayes_store_module Mail::SpamAssassin::BayesStore::PgSQL
-    bayes_sql_dsn DBI:Pg:dbname=spamassassin;host=postgresql01-pooler.storage;port=5432
+    bayes_sql_dsn DBI:Pg:dbname=spamassassin;host=postgresql01-pgdog.storage;port=5432
     bayes_sql_username ${DB_USERNAME}
     bayes_sql_password ${DB_PASSWORD}
 
@@ -16,7 +16,7 @@ data:
 
     use_auto_welcomelist 1
     auto_welcomelist_factory Mail::SpamAssassin::SQLBasedAddrList
-    user_awl_dsn DBI:Pg:dbname=spamassassin;host=postgresql01-pooler.storage;port=5432
+    user_awl_dsn DBI:Pg:dbname=spamassassin;host=postgresql01-pgdog.storage;port=5432
     user_awl_sql_username ${DB_USERNAME}
     user_awl_sql_password ${DB_PASSWORD}
 
