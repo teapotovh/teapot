@@ -23,6 +23,7 @@ spec:
   dependsOn:
   - name: app
   - name: calendar-storage
+  - name: external-dns-crd
   - name: bottin
   - name: garage01
   sourceRef:

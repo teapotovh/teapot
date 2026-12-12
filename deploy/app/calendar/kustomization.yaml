@@ -13,6 +13,7 @@ resources:
 - deployment.yaml
 - service.yaml
 - httproute.yaml
+- dnsendpoint.yaml
 
 components:
 - ../../versions

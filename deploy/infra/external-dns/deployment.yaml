@@ -55,6 +55,7 @@ spec:
         - --managed-record-types=A
         - --managed-record-types=CNAME
         - --managed-record-types=MX
+        - --managed-record-types=SRV
         - --managed-record-types=TXT
         env:
         - name: OVH_APPLICATION_KEY

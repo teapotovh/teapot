@@ -9,15 +9,16 @@ folder. Use these settings:
 
 | Setting | Value |
 | --- | --- |
-| Server | `files.teapot.ovh` |
+| Server | `teapot.ovh` |
 | Port | `443` |
-| Path | `/dav/` |
 | Security | HTTPS with Basic authentication |
 | Username | Your Teapot username |
 | Password | Your Teapot password |
 
-Use the full address [https://files.teapot.ovh/dav/](https://files.teapot.ovh/dav/)
-in your client. The web view uses the root path, not the `/dav/` path.
+Use [teapot.ovh](https://teapot.ovh/) in your client. Some clients do not
+support discovery. Use the direct address
+[https://files.teapot.ovh/dav/](https://files.teapot.ovh/dav/) with those
+clients.
 
 ## Linux Clients
 

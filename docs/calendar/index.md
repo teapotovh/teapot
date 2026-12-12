@@ -15,15 +15,14 @@ a calendar client.
 
 | Setting | Value |
 | --- | --- |
-| Server | `calendar.teapot.ovh` |
+| Server | `teapot.ovh` |
 | Port | `443` |
-| Path | `/` |
 | Security | HTTPS with Basic authentication |
 | Username | Your Teapot username |
 | Password | Your Teapot password |
 
-Use the full address [https://calendar.teapot.ovh/](https://calendar.teapot.ovh/)
-in your client. Select CalDAV as the account type.
+Use [teapot.ovh](https://teapot.ovh/) in your client. Select CalDAV as the
+account type.
 
 Some clients ask for the address of the server. Other clients ask for the
 address of one calendar. In both cases, use the account address above. The
