@@ -16,7 +16,7 @@ The site is public. It does not use a password.
 
 ## Publish a Site
 
-1. Open your Files space.
+1. [Open your Files space](../files/index.md).
 2. Create a folder named `site.teapot.ovh` in the root of your files.
 3. Add your site files to this folder. The home page must be `index.html`.
 4. Open your site address in a browser.
