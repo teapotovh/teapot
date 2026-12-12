@@ -406,19 +406,22 @@ func (c *S3Cache) store(ctx context.Context, key string, uid uuid.UUID, path str
 }
 
 type download struct {
-	ctx    context.Context
-	cache  *S3Cache
-	key    string
-	hash   Hash
-	size   int64
-	object io.ReadSeekCloser
-	file   *os.File
-	path   string
+	ctx     context.Context
+	cache   *S3Cache
+	key     string
+	hash    Hash
+	size    int64
+	object  io.ReadSeekCloser
+	file    *os.File
+	path    string
+	pos     int64
+	written int64
 
-	cacheable  bool
-	done       bool
-	closed     bool
-	background bool
+	cacheable    bool
+	done         bool
+	objectClosed bool
+	fileClosed   bool
+	background   bool
 }
 
 func (d *download) Read(p []byte) (int, error) {
@@ -427,10 +430,8 @@ func (d *download) Read(p []byte) (int, error) {
 	}
 
 	n, err := d.object.Read(p)
-	if n > 0 && d.cacheable {
-		if _, writeErr := d.file.Write(p[:n]); writeErr != nil {
-			d.disable()
-		}
+	if n > 0 {
+		d.write(p[:n])
 	}
 
 	if err != nil {
@@ -444,12 +445,17 @@ func (d *download) Read(p []byte) (int, error) {
 	return n, err
 }
 
-// Seek disables caching. A cached file is built from a sequential read only.
+// Seek moves the read position. Reads within the stored prefix keep caching on.
 func (d *download) Seek(offset int64, whence int) (int64, error) {
-	d.disable()
+	pos, err := d.object.Seek(offset, whence)
+	if err != nil {
+		return pos, err
+	}
+
+	d.pos = pos
 	d.done = false
 
-	return d.object.Seek(offset, whence)
+	return pos, nil
 }
 
 // Close keeps reading the object in the background when the caller stops early,
@@ -475,6 +481,32 @@ func (d *download) Close() error {
 	return d.closeObject()
 }
 
+// write stores bytes at the current position, or disables caching on a gap.
+func (d *download) write(p []byte) {
+	pos := d.pos
+	d.pos += int64(len(p))
+
+	if !d.cacheable {
+		return
+	}
+
+	if pos > d.written {
+		d.disable()
+
+		return
+	}
+
+	if _, err := d.file.WriteAt(p, pos); err != nil {
+		d.disable()
+
+		return
+	}
+
+	if end := pos + int64(len(p)); end > d.written {
+		d.written = end
+	}
+}
+
 func (d *download) complete() {
 	defer func() {
 		if err := d.closeObject(); err != nil {
@@ -486,12 +518,8 @@ func (d *download) complete() {
 
 	for {
 		n, err := d.object.Read(buffer)
-		if n > 0 && d.cacheable {
-			if _, writeErr := d.file.Write(buffer[:n]); writeErr != nil {
-				d.disable()
-
-				return
-			}
+		if n > 0 {
+			d.write(buffer[:n])
 		}
 
 		if err != nil {
@@ -506,12 +534,22 @@ func (d *download) complete() {
 	}
 }
 
-func (d *download) closeObject() error {
-	if d.closed {
+func (d *download) closeFile() error {
+	if d.fileClosed {
 		return nil
 	}
 
-	d.closed = true
+	d.fileClosed = true
+
+	return d.file.Close()
+}
+
+func (d *download) closeObject() error {
+	if d.objectClosed {
+		return nil
+	}
+
+	d.objectClosed = true
 
 	return d.object.Close()
 }
@@ -523,7 +561,7 @@ func (d *download) disable() {
 
 	d.cacheable = false
 
-	if err := d.file.Close(); err != nil {
+	if err := d.closeFile(); err != nil {
 		d.cache.logger.WarnContext(d.ctx, "could not close download file", "key", d.key, "err", err)
 	}
 
@@ -542,30 +580,25 @@ func (d *download) finish() {
 	cacheable := d.cacheable
 	d.cacheable = false
 
-	if cacheable {
-		info, statErr := d.file.Stat()
-		if statErr == nil && info.Size() == d.size {
-			if err := d.file.Close(); err == nil {
-				if err := d.cache.adopt(d.ctx, d.key, d.path, d.size, d.hash); err != nil {
-					removeErr := os.Remove(d.path)
-					d.cache.logger.WarnContext(
-						d.ctx,
-						"failed to persist S3 cache entry",
-						"key", d.key,
-						"err", errors.Join(err, removeErr),
-					)
-				}
-
-				return
-			} else {
-				d.cache.logger.WarnContext(d.ctx, "could not close download file", "key", d.key, "err", err)
+	if cacheable && d.written == d.size {
+		if err := d.closeFile(); err == nil {
+			if err := d.cache.adopt(d.ctx, d.key, d.path, d.size, d.hash); err != nil {
+				removeErr := os.Remove(d.path)
+				d.cache.logger.WarnContext(
+					d.ctx,
+					"failed to persist S3 cache entry",
+					"key", d.key,
+					"err", errors.Join(err, removeErr),
+				)
 			}
-		} else if statErr != nil {
-			d.cache.logger.WarnContext(d.ctx, "could not stat download file", "key", d.key, "err", statErr)
+
+			return
+		} else {
+			d.cache.logger.WarnContext(d.ctx, "could not close download file", "key", d.key, "err", err)
 		}
 	}
 
-	if err := d.file.Close(); err != nil {
+	if err := d.closeFile(); err != nil {
 		d.cache.logger.WarnContext(d.ctx, "could not close download file", "key", d.key, "err", err)
 	}
 
