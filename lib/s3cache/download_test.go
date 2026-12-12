@@ -5,6 +5,8 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"testing"
 	"time"
@@ -88,6 +90,80 @@ func TestDownloadSeekDoesNotCache(t *testing.T) {
 	require.NoError(t, download.Close())
 
 	require.Nil(t, cache.meta.get("key"))
+}
+
+func TestDownloadCachesThroughServeContent(t *testing.T) {
+	t.Parallel()
+
+	cache := newTestCache(t)
+	data := []byte("hello world")
+	download := newTestDownload(t, cache, "key", data, "etag")
+
+	recorder := httptest.NewRecorder()
+	request := httptest.NewRequest(http.MethodGet, "/", nil)
+	http.ServeContent(recorder, request, "file.txt", time.Time{}, download)
+
+	require.Equal(t, http.StatusOK, recorder.Code)
+	require.Equal(t, data, recorder.Body.Bytes())
+
+	_, err := download.Read(make([]byte, 1))
+	require.ErrorIs(t, err, io.EOF)
+	require.NoError(t, download.Close())
+
+	reader, hash, err := cache.Get(context.Background(), "key", "etag")
+	require.NoError(t, err)
+	require.Equal(t, Hash("etag"), hash)
+
+	defer func() {
+		require.NoError(t, reader.Close())
+	}()
+
+	cached, err := io.ReadAll(reader)
+	require.NoError(t, err)
+	require.Equal(t, data, cached)
+}
+
+func TestDownloadCachesAfterRewind(t *testing.T) {
+	t.Parallel()
+
+	cache := newTestCache(t)
+	data := []byte("hello world")
+	download := newTestDownload(t, cache, "key", data, "etag")
+
+	_, err := io.ReadFull(download, make([]byte, 5))
+	require.NoError(t, err)
+
+	_, err = download.Seek(0, io.SeekStart)
+	require.NoError(t, err)
+
+	got, err := io.ReadAll(download)
+	require.NoError(t, err)
+	require.Equal(t, data, got)
+	require.NoError(t, download.Close())
+
+	require.NotNil(t, cache.meta.get("key"))
+}
+
+func TestDownloadSeekClosesTempFileOnce(t *testing.T) {
+	t.Parallel()
+
+	var logs bytes.Buffer
+
+	cache := newTestCache(t)
+	cache.logger = slog.New(slog.NewTextHandler(&logs, nil))
+
+	data := []byte("hello world")
+	download := newTestDownload(t, cache, "key", data, "etag")
+
+	_, err := download.Seek(6, io.SeekStart)
+	require.NoError(t, err)
+
+	got, err := io.ReadAll(download)
+	require.NoError(t, err)
+	require.Equal(t, data[6:], got)
+	require.NoError(t, download.Close())
+
+	require.NotContains(t, logs.String(), "could not close download file")
 }
 
 func newTestCache(t *testing.T) *S3Cache {
