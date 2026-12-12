@@ -317,3 +317,22 @@ func TestParse(t *testing.T) {
 		})
 	}
 }
+
+func TestParseTable(t *testing.T) {
+	t.Parallel()
+
+	page, err := markdown.Parse(strings.NewReader(pageContent(
+		t,
+		validFrontMatter(),
+		"| Name | Value |\n| --- | --- |\n| One | Two |",
+	)), "index.md")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	for _, expected := range []string{"<table>", "<th>Name</th>", "<td>One</td>"} {
+		if !strings.Contains(page.HTML, expected) {
+			t.Fatalf("expected %q in page HTML, got %q", expected, page.HTML)
+		}
+	}
+}

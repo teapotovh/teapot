@@ -32,7 +32,7 @@ upload. The web limit does not apply to WebDAV or SFTP.
 
 | Problem | Fix |
 | --- | --- |
-| You cannot log in. | Check your Teapot username and password. |
-| SFTP rejects your key. | Add your SSH public key in Kontakte. |
+| You cannot log in. | Check your username and password in [Kontakte](../kontakte/index.md). |
+| SFTP rejects your key. | Add your SSH public key in [Kontakte](../kontakte/details.md). |
 | An upload is too large. | Use WebDAV or SFTP for larger files. |
 | You cannot save a file. | Check that you are below the 8 GiB quota. |

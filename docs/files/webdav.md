@@ -42,15 +42,3 @@ software examples, including Nautilus, Dolphin, Thunar, rclone, and Cadaver.
 To mount the files as a local folder, use `davfs2` with the full address. The
 [Arch Wiki Davfs2 page](https://wiki.archlinux.org/title/Davfs2) shows the
 mount command and the credential file format.
-
-## Limits
-
-Each account has 8 GiB of storage. The 64 MiB upload limit of the web view does
-not apply to WebDAV.
-
-## Common Problems
-
-- The client rejects your credentials: check your Teapot username and
-  password.
-- The client cannot find the folder: use the `/dav/` path.
-- A write fails: check that you are below the 8 GiB quota.

@@ -8,6 +8,7 @@ go_library(
     deps = [
         "@com_github_yuin_goldmark//:goldmark",
         "@com_github_yuin_goldmark//ast",
+        "@com_github_yuin_goldmark//extension",
         "@com_github_yuin_goldmark//parser",
         "@com_github_yuin_goldmark//text",
         "@com_github_yuin_goldmark//util",

@@ -74,16 +74,3 @@ sshfs -p 3022 user@sftp.files.teapot.ovh: ~/teapot
 To unmount the folder, run `fusermount -u ~/teapot`. The
 [Arch Wiki SSHFS page](https://wiki.archlinux.org/title/SSHFS) shows more mount
 options.
-
-## Limits
-
-Each account has 8 GiB of storage. The 64 MiB upload limit of the web view does
-not apply to SFTP.
-
-## Common Problems
-
-- The server rejects your key: add your SSH public key in Kontakte, and use the
-  matching private key.
-- The connection is refused: check the server name and port `3022`.
-- A file operation fails: check that you are below the 8 GiB quota.
-- The connection closes immediately: use an SFTP client, not a shell.

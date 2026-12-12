@@ -81,6 +81,63 @@ var contentStyle = ui.MustParseStyle(`
 		margin-block: var(--size-1);
 	}
 
+	& table {
+		width: 100%;
+		margin-block: 0 var(--size-4);
+		border: var(--theme-border-width) solid var(--theme-border-0);
+		border-collapse: collapse;
+		background: var(--theme-background-0);
+		font-size: var(--font-size-1);
+	}
+
+	& th,
+	& td {
+		padding: var(--size-2) var(--size-3);
+		border: var(--theme-border-width) solid var(--theme-border-0);
+		text-align: left;
+		vertical-align: top;
+	}
+
+	& th {
+		background: var(--theme-background-2);
+		font-weight: var(--font-weight-6);
+	}
+
+	& tbody tr:nth-child(even) {
+		background: var(--theme-background-1);
+	}
+
+	& pre {
+		margin-block: 0 var(--size-4);
+		padding: var(--size-3);
+		overflow-x: auto;
+		border: var(--theme-border-width) solid var(--theme-border-0);
+		background: var(--theme-surface-0);
+		font-family: var(--font-mono);
+		font-size: var(--font-size-0);
+		line-height: var(--font-lineheight-3);
+		max-inline-size: none;
+		tab-size: 2;
+		white-space: pre;
+	}
+
+	& pre code {
+		padding: 0;
+		border: 0;
+		background: transparent;
+		font-family: inherit;
+		font-size: inherit;
+		white-space: inherit;
+	}
+
+	& :not(pre) > code {
+		padding: 0 var(--size-1);
+		border: var(--theme-border-width) solid var(--theme-border-0);
+		background: var(--theme-surface-0);
+		font-family: var(--font-mono);
+		font-size: var(--font-size-0);
+	}
+
 	& a {
 		color: var(--theme-link-0);
 	}
