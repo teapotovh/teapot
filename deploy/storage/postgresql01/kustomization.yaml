@@ -10,5 +10,4 @@ labels:
 
 resources:
 - cluster.yaml
-- pooler.yaml
 - user.yaml

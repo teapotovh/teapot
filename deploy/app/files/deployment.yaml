@@ -45,7 +45,7 @@ spec:
         - --ldap-url=ldap://bottin-server.storage:389
         - --ldap-root-dn=$(LDAP_BIND_DN)
         - --ldap-root-passwd=$(LDAP_BIND_PASSWORD)
-        - --files-store-psql-url=postgresql://$(DB_USERNAME):$(DB_PASSWORD)@postgresql01-pooler.storage/files
+        - --files-store-psql-url=postgresql://$(DB_USERNAME):$(DB_PASSWORD)@postgresql01-pgdog.storage/files?sslmode=disable
         - --files-store-s3-url=http://$(S3_ID):$(S3_KEY)@garage01-garage.storage:3900
         - --files-store-s3-region=garage
         - --files-store-quota=8589934592

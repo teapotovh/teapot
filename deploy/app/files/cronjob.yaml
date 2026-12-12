@@ -17,7 +17,7 @@ spec:
             args:
             - --log-format=json
             - --observability-tracing-endpoint=opentelemetry-collector-server.storage:4317
-            - --files-garbagecollector-psql-url=postgresql://$(DB_USERNAME):$(DB_PASSWORD)@postgresql01-pooler.storage/files
+            - --files-garbagecollector-psql-url=postgresql://$(DB_USERNAME):$(DB_PASSWORD)@postgresql01-pgdog.storage/files?sslmode=disable
             - --files-garbagecollector-s3=http://$(S3_ID):$(S3_KEY)@garage01-garage.storage:3900
             - --files-garbagecollector-s3-region=garage
             - --files-garbagecollector-s3-bucket=files

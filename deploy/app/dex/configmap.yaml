@@ -35,7 +35,7 @@ data:
 
       type: postgres
       config:
-        host: postgresql01-pooler.storage
+        host: postgresql01-pgdog.storage
         port: 5432
         database: dex
         user: "{{ .Env.DB_USERNAME }}"
