@@ -8,4 +8,4 @@ labels:
     app.kubernetes.io/managed-by: kustomize
 
 resources:
-- https://github.com/kubernetes-sigs/external-dns/raw/refs/tags/v0.21.0/config/crd/standard/dnsendpoints.externaldns.k8s.io.yaml
+- https://github.com/teapotovh/external-dns/raw/refs/tags/v0.0.33/config/crd/standard/dnsendpoints.externaldns.k8s.io.yaml
