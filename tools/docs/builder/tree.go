@@ -10,6 +10,7 @@ import (
 	h "maragu.dev/gomponents/html"
 
 	"github.com/teapotovh/teapot/lib/ui"
+	"github.com/teapotovh/teapot/tools/docs/markdown"
 	"github.com/teapotovh/teapot/tools/docs/sections"
 )
 
@@ -78,12 +79,12 @@ func buildTree(content map[string]*sections.Section) tree {
 		if dir != "." {
 			title := path.Base(dir)
 			description := ""
-			url := "/" + path.Join(dir, "index.html")
+			url := "/" + dir + "/"
 
 			if index != nil {
 				title = index.Title
 				description = index.Description
-				url = "/" + index.URL
+				url = markdown.Link(index.Source)
 			}
 
 			rows = append(rows, treeRow{
@@ -101,7 +102,7 @@ func buildTree(content map[string]*sections.Section) tree {
 			rows = append(rows, treeRow{
 				Title:       page.Title,
 				Description: page.Description,
-				URL:         "/" + page.URL,
+				URL:         markdown.Link(page.Source),
 				Depth:       depth,
 			})
 		}

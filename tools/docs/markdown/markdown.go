@@ -58,6 +58,8 @@ func (fm *FrontMatter) validate() error {
 	return nil
 }
 
+const indexFile = "index.html"
+
 // URL returns the generated URL for a markdown source path.
 func URL(filePath string) string {
 	trimmed := strings.TrimSuffix(filePath, ".md")
@@ -65,7 +67,12 @@ func URL(filePath string) string {
 		return trimmed + ".html"
 	}
 
-	return path.Join(trimmed, "index.html")
+	return path.Join(trimmed, indexFile)
+}
+
+// Link returns the link target for a markdown source path.
+func Link(filePath string) string {
+	return "/" + strings.TrimSuffix(URL(filePath), indexFile)
 }
 
 type linkTransformer struct {
@@ -109,7 +116,7 @@ func rewriteRelativeLink(source, dest string) (string, bool) {
 
 	resolved := path.Clean(path.Join(path.Dir(source), target))
 
-	return "/" + URL(resolved) + suffix, true
+	return Link(resolved) + suffix, true
 }
 
 func splitLinkSuffix(dest string) (string, string) {

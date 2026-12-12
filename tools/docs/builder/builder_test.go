@@ -56,7 +56,7 @@ func TestBuild(t *testing.T) {
 	require.Contains(t, string(index), "<h1>Home</h1>")
 	require.Contains(t, string(index), "docs-tree")
 	require.Contains(t, string(index), "Kontakte/")
-	require.Contains(t, string(index), `href="/kontakte/recovery/index.html"`)
+	require.Contains(t, string(index), `href="/kontakte/recovery/"`)
 	require.Contains(t, string(index), "Test page.")
 
 	kontakte, err := fs.ReadFile(os.DirFS(dir), "kontakte/index.html")
