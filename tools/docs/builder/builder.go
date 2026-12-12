@@ -78,6 +78,7 @@ var contentStyle = ui.MustParseStyle(`
 	}
 
 	& li {
+		max-inline-size: none;
 		margin-block: var(--size-1);
 	}
 
@@ -86,7 +87,7 @@ var contentStyle = ui.MustParseStyle(`
 		margin-block: 0 var(--size-4);
 		border: var(--theme-border-width) solid var(--theme-border-0);
 		border-collapse: collapse;
-		background: var(--theme-background-0);
+		background: transparent;
 		font-size: var(--font-size-1);
 	}
 
@@ -94,17 +95,14 @@ var contentStyle = ui.MustParseStyle(`
 	& td {
 		padding: var(--size-2) var(--size-3);
 		border: var(--theme-border-width) solid var(--theme-border-0);
+		background: transparent;
 		text-align: left;
 		vertical-align: top;
 	}
 
 	& th {
-		background: var(--theme-background-2);
+		background: transparent;
 		font-weight: var(--font-weight-6);
-	}
-
-	& tbody tr:nth-child(even) {
-		background: var(--theme-background-1);
 	}
 
 	& pre {

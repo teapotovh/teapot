@@ -18,7 +18,7 @@ settings:
 SFTP accepts only SSH public keys. It does not accept passwords. Add your
 public key in [Edit Your Details](../kontakte/details.md) before you connect.
 
-The server does not provide a shell. Use SFTP or SSHFS.
+The server does not provide a shell. Use SFTP or `SSHFS`.
 
 ## Linux Clients
 
@@ -28,7 +28,7 @@ lists client examples. The
 [Arch Wiki OpenSSH page](https://wiki.archlinux.org/title/OpenSSH) explains SSH
 keys and client configuration.
 
-If OpenSSH is installed, use the `sftp` program:
+If `OpenSSH` is installed, use the `sftp` program:
 
 ```sh
 sftp -P 3022 user@sftp.files.teapot.ovh
@@ -62,9 +62,9 @@ exit
 
 A file manager that supports SFTP can use the same settings. Select SFTP as
 the protocol, enter the server, the port, and your Teapot username. Examples
-are GNOME Files, Dolphin, Thunar, and FileZilla.
+are `GNOME Files`, `Dolphin`, `Thunar`, and `FileZilla`.
 
-To mount the files as a local folder, use SSHFS:
+To mount the files as a local folder, use `SSHFS`:
 
 ```sh
 mkdir -p ~/teapot

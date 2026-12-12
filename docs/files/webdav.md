@@ -23,15 +23,16 @@ in your client. The web view uses the root path, not the `/dav/` path.
 
 Install a WebDAV client with the package manager of your distribution. The
 [Arch Wiki WebDAV page](https://wiki.archlinux.org/title/WebDAV) lists
-software examples, including Nautilus, Dolphin, Thunar, rclone, and Cadaver.
+software examples, including `Nautilus`, `Dolphin`, `Thunar`, `rclone`, and
+`Cadaver`.
 
 - File manager: connect to the full address. Some file managers use the
   `davs://` prefix for HTTPS.
 
-- rclone: select WebDAV as the storage type. Set the URL to the full address,
+- `rclone`: select WebDAV as the storage type. Set the URL to the full address,
   set the vendor to Other, and enter your Teapot username and password.
 
-- Cadaver: open a session from a terminal:
+- `Cadaver`: open a session from a terminal:
 
   ```sh
   cadaver https://files.teapot.ovh/dav/
