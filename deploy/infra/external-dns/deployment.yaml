@@ -51,6 +51,7 @@ spec:
         - --provider=ovh
         - --domain-filter=teapot.ovh
         - --txt-owner-id=prod
+        - --policy=sync
         - --managed-record-types=A
         - --managed-record-types=CNAME
         - --managed-record-types=MX
@@ -154,6 +155,7 @@ spec:
         - --provider=ovh
         - --domain-filter=cappuccino.ovh
         - --txt-owner-id=prod
+        - --policy=sync
         - --managed-record-types=A
         - --managed-record-types=CNAME
         - --managed-record-types=MX
