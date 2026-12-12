@@ -64,6 +64,21 @@ func All() []Example {
 				`button[type="submit"]`,
 			},
 		},
+		{
+			Name:      "files-login",
+			Title:     "Files login",
+			URL:       "files.teapot.ovh/login",
+			Height:    "var(--size-15)",
+			Component: filesLoginPage(),
+			Highlight: []string{`button[type="submit"]`},
+		},
+		{
+			Name:      "files-browse",
+			Title:     "Files browse",
+			URL:       "files.teapot.ovh/browse/",
+			Height:    "calc(var(--size-15) * 2)",
+			Component: filesBrowsePage(),
+		},
 	}
 }
 
