@@ -14,7 +14,7 @@ All Teapot users can use Files. Your files are private to your account.
 | Method | Address | Authentication |
 | --- | --- | --- |
 | Web view | [files.teapot.ovh](https://files.teapot.ovh) | Teapot username and password |
-| WebDAV | [https://files.teapot.ovh/dav/](https://files.teapot.ovh/dav/) | Teapot username and password |
+| WebDAV | [teapot.ovh](https://teapot.ovh/) | Teapot username and password |
 | SFTP | `sftp.files.teapot.ovh`, port `3022` | Teapot username and SSH public key |
 
 Use these pages for more details:
