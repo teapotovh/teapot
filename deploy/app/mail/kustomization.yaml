@@ -18,4 +18,5 @@ resources:
 - postfix
 - sora
 
-- dnsendpoint.yaml
+- dnsendpoint-teapot.yaml
+- dnsendpoint-cappuccino.yaml
