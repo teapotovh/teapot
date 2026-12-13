@@ -50,6 +50,7 @@ spec:
         - --source=gateway-httproute
         - --provider=ovh
         - --domain-filter=teapot.ovh
+        - "--annotation-filter=external-dns.teapot.ovh/instance notin (cappuccino.ovh)"
         - --txt-owner-id=prod
         - --policy=sync
         - --managed-record-types=A
@@ -155,6 +156,7 @@ spec:
         - --source=gateway-httproute
         - --provider=ovh
         - --domain-filter=cappuccino.ovh
+        - "--annotation-filter=external-dns.teapot.ovh/instance notin (teapot.ovh)"
         - --txt-owner-id=prod
         - --policy=sync
         - --managed-record-types=A
