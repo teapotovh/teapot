@@ -60,7 +60,6 @@ func (s *StaticSite) handle(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set(headerXContentTypeOptions, "nosniff")
 	w.Header().Set(headerReferrerPolicy, "no-referrer")
 	w.Header().Set(headerXFrameOptions, "DENY")
-	w.Header().Set(headerCrossOriginResource, "same-origin")
 
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		w.Header().Set("Allow", "GET, HEAD")
@@ -188,15 +187,24 @@ func (s *StaticSite) serveFile(
 		}
 	}()
 
-	cache := assetCache
-
 	extension := strings.ToLower(path.Ext(inode.Name))
-	if extension == ".html" || extension == ".htm" {
+	html := extension == ".html" || extension == ".htm"
+
+	cache := assetCache
+	if html {
 		cache = htmlCache
 	}
 
 	w.Header().Set("Content-Type", contentType(inode.Name))
 	w.Header().Set("Cache-Control", cache)
+
+	if html {
+		w.Header().Set(headerCrossOriginResource, "same-origin")
+	} else {
+		// A sandboxed page has an opaque origin, so it cannot load this file
+		// with the same-origin policy. Other sites can also embed the file.
+		w.Header().Set(headerCrossOriginResource, "cross-origin")
+	}
 
 	if inode.Hash != "" {
 		etag := strings.Trim(string(inode.Hash), `"`)
