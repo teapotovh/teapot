@@ -11,7 +11,7 @@ import (
 	"github.com/dustin/go-humanize"
 
 	"github.com/teapotovh/teapot/lib/run"
-	"github.com/teapotovh/teapot/lib/s3cache"
+	"github.com/teapotovh/teapot/lib/s3"
 	"github.com/teapotovh/teapot/service/files/store"
 )
 
@@ -96,7 +96,7 @@ func NewGarbageCollector(
 		return nil, err
 	}
 
-	client, err := s3cache.NewClient(config.S3.URL, config.S3.Region, nil)
+	client, err := s3.NewClient(config.S3.URL, config.S3.Region, nil)
 	if err != nil {
 		refs.Close()
 

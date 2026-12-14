@@ -13,7 +13,7 @@ go_library(
     deps = [
         "//lib/fs",
         "//lib/run",
-        "//lib/s3cache",
+        "//lib/s3",
         "//proto/files:files_go_proto",
         "@com_github_spf13_pflag//:pflag",
         "@org_golang_google_grpc//:grpc",
@@ -29,7 +29,7 @@ go_test(
     embed = [":remotefiles"],
     deps = [
         "//lib/run",
-        "//lib/s3cache",
+        "//lib/s3",
         "//proto/files:files_go_proto",
         "@org_golang_google_grpc//:grpc",
         "@org_golang_google_grpc//codes",

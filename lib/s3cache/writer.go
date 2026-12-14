@@ -12,6 +12,7 @@ import (
 
 	"github.com/minio/minio-go/v7"
 
+	"github.com/teapotovh/teapot/lib/s3"
 	"github.com/teapotovh/teapot/lib/wideevent"
 )
 
@@ -19,8 +20,6 @@ import (
 const uploadPartSize = 8 << 20
 
 var (
-	// ErrSparseUpload reports a gap in the written range.
-	ErrSparseUpload = errors.New("upload has gaps")
 	// ErrCacheSizeMismatch reports a cache file of the wrong size.
 	ErrCacheSizeMismatch = errors.New("cached size does not match uploaded size")
 	// ErrUploadAborted reports an upload cancelled by Abort.
@@ -79,7 +78,7 @@ type s3Writer struct {
 	state     writerState
 	err       error
 	uploadErr error
-	hash      Hash
+	hash      s3.Hash
 
 	event     *PutWideEvent
 	handle    wideevent.Handle[*PutWideEvent]
@@ -177,7 +176,7 @@ func (w *s3Writer) Close() (err error) {
 			return fmt.Errorf("error while putting empty object %q: %w", w.key, putErr)
 		}
 
-		w.hash = Hash(info.ETag)
+		w.hash = s3.Hash(info.ETag)
 		w.persistCache()
 		w.state = writerDone
 
@@ -198,7 +197,7 @@ func (w *s3Writer) Close() (err error) {
 		w.state = writerFailed
 
 		return errors.Join(
-			fmt.Errorf("error while uploading %q: %w", w.key, ErrSparseUpload),
+			fmt.Errorf("error while uploading %q: %w", w.key, s3.ErrSparseUpload),
 			abortErr,
 		)
 	}
@@ -211,14 +210,14 @@ func (w *s3Writer) Close() (err error) {
 		return fmt.Errorf("error while uploading %q: %w", w.key, stopErr)
 	}
 
-	w.hash = Hash(info.ETag)
+	w.hash = s3.Hash(info.ETag)
 	w.persistCache()
 	w.state = writerDone
 
 	return nil
 }
 
-// Abort implements Writer.
+// Abort implements s3.Upload.
 func (w *s3Writer) Abort() (err error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -258,8 +257,8 @@ func (w *s3Writer) Abort() (err error) {
 	return nil
 }
 
-// Hash implements Writer.
-func (w *s3Writer) Hash() (Hash, bool) { return w.hash, w.state == writerDone }
+// Hash implements s3.Upload.
+func (w *s3Writer) Hash() (s3.Hash, bool) { return w.hash, w.state == writerDone }
 
 func (w *s3Writer) endEvent(err error) {
 	if w.event == nil || w.eventDone {
@@ -383,5 +382,5 @@ func (w *s3Writer) stop(abort bool) (minio.UploadInfo, error) {
 	return w.info, w.uploadErr
 }
 
-// Ensure s3Writer implements Writer.
-var _ Writer = (*s3Writer)(nil)
+// Ensure s3Writer implements s3.Upload.
+var _ s3.Upload = (*s3Writer)(nil)

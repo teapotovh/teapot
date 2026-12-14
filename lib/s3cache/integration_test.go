@@ -14,6 +14,8 @@ import (
 	"github.com/minio/minio-go/v7/pkg/credentials"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/teapotovh/teapot/lib/s3"
 )
 
 const testS3Bucket = "bucket"
@@ -84,7 +86,7 @@ func TestS3CachePutIntegration(t *testing.T) {
 			_, ok := writer.Hash()
 			require.True(t, ok)
 
-			reader, _, err := cache.Get(ctx, key, ZeroHash)
+			reader, _, err := cache.Get(ctx, key, s3.ZeroHash)
 			require.NoError(t, err)
 
 			got, err := io.ReadAll(reader)
@@ -111,7 +113,7 @@ func TestS3CacheAbortIntegration(t *testing.T) {
 
 	require.NoError(t, writer.Abort())
 
-	_, _, err = cache.Get(ctx, key, ZeroHash)
+	_, _, err = cache.Get(ctx, key, s3.ZeroHash)
 	require.Error(t, err)
 
 	assert.Nil(t, cache.meta.get(key))

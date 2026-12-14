@@ -1,0 +1,33 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "s3",
+    srcs = [
+        "blob.go",
+        "client.go",
+        "direct.go",
+        "errors.go",
+        "hash.go",
+        "wideevent.go",
+    ],
+    importpath = "github.com/teapotovh/teapot/lib/s3",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//lib/wideevent",
+        "@com_github_minio_minio_go_v7//:minio-go",
+        "@com_github_minio_minio_go_v7//pkg/credentials",
+    ],
+)
+
+go_test(
+    name = "s3_test",
+    srcs = ["direct_test.go"],
+    embed = [":s3"],
+    deps = [
+        "@com_github_johannesboyne_gofakes3//:gofakes3",
+        "@com_github_johannesboyne_gofakes3//backend/s3mem",
+        "@com_github_minio_minio_go_v7//:minio-go",
+        "@com_github_minio_minio_go_v7//pkg/credentials",
+        "@com_github_stretchr_testify//require",
+    ],
+)

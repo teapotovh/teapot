@@ -18,7 +18,7 @@ var (
 )
 
 type embedServer struct {
-	embed.UnimplementedEmbedderServer
+	embed.UnimplementedEmbedServer
 
 	logger *slog.Logger
 
@@ -41,7 +41,7 @@ func toGRPCEmbedding(e *Embedding) *embed.Embedding {
 	}
 }
 
-// EmbedPassage implements embed.EmbedderServer.
+// EmbedPassage implements embed.EmbedServer.
 func (es *embedServer) EmbedPassage(
 	ctx context.Context,
 	req *embed.EmbedPassageRequest,
@@ -73,7 +73,7 @@ func (es *embedServer) EmbedPassage(
 	return &res, nil
 }
 
-// EmbedQuery implements embed.EmbedderServer.
+// EmbedQuery implements embed.EmbedServer.
 func (es *embedServer) EmbedQuery(
 	ctx context.Context,
 	req *embed.EmbedQueryRequest,

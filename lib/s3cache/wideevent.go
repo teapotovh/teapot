@@ -1,6 +1,9 @@
 package s3cache
 
-import "github.com/teapotovh/teapot/lib/wideevent"
+import (
+	"github.com/teapotovh/teapot/lib/s3"
+	"github.com/teapotovh/teapot/lib/wideevent"
+)
 
 type PutWideEvent struct {
 	wideevent.AlwaysEmit
@@ -8,7 +11,7 @@ type PutWideEvent struct {
 	Bucket  string
 	Key     string
 	Size    int64
-	Hash    Hash
+	Hash    s3.Hash
 	Aborted bool
 }
 
@@ -19,8 +22,8 @@ type GetWideEvent struct {
 
 	Bucket   string
 	Key      string
-	Expected Hash
-	Hash     Hash
+	Expected s3.Hash
+	Hash     s3.Hash
 	CacheHit bool
 }
 
@@ -32,7 +35,7 @@ type FetchWideEvent struct {
 	Bucket string
 	Key    string
 	Size   int64
-	Hash   Hash
+	Hash   s3.Hash
 	Cached bool
 }
 

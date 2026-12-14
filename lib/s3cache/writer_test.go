@@ -13,6 +13,8 @@ import (
 	"github.com/minio/minio-go/v7"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/teapotovh/teapot/lib/s3"
 )
 
 type fakeUploader func(
@@ -88,7 +90,7 @@ func TestS3WriterWriteAndClose(t *testing.T) {
 
 	hash, ok := writer.Hash()
 	assert.True(t, ok)
-	assert.Equal(t, Hash("etag"), hash)
+	assert.Equal(t, s3.Hash("etag"), hash)
 
 	require.NoError(t, writer.Close())
 }
@@ -120,7 +122,7 @@ func TestS3WriterEmpty(t *testing.T) {
 
 	hash, ok := writer.Hash()
 	assert.True(t, ok)
-	assert.Equal(t, Hash("empty"), hash)
+	assert.Equal(t, s3.Hash("empty"), hash)
 }
 
 func TestS3WriterAbort(t *testing.T) {
@@ -196,7 +198,7 @@ func TestS3WriterSparse(t *testing.T) {
 	_, err := writer.WriteAt([]byte("tail"), 8)
 	require.NoError(t, err)
 
-	assert.ErrorIs(t, writer.Close(), ErrSparseUpload)
+	assert.ErrorIs(t, writer.Close(), s3.ErrSparseUpload)
 
 	_, ok := writer.Hash()
 	assert.False(t, ok)
@@ -336,7 +338,7 @@ func TestS3WriterPersistsCache(t *testing.T) {
 
 	entry := cache.meta.get("key")
 	require.NotNil(t, entry)
-	assert.Equal(t, Hash("etag"), entry.Hash)
+	assert.Equal(t, s3.Hash("etag"), entry.Hash)
 	assert.EqualValues(t, 5, entry.Size)
 
 	content, err := os.ReadFile(cache.dataPath(entry.ID))

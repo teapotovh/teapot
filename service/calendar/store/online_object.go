@@ -12,7 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"golang.org/x/sync/errgroup"
 
-	"github.com/teapotovh/teapot/lib/s3cache"
+	"github.com/teapotovh/teapot/lib/s3"
 )
 
 const MaxRequestsInParallel = 32
@@ -23,7 +23,7 @@ type ObjectRef struct {
 	ModTime time.Time
 
 	Ref  uuid.UUID
-	ETag s3cache.Hash
+	ETag s3.Hash
 }
 
 func (ref ObjectRef) s3Key() string {

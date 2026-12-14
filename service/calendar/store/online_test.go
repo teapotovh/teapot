@@ -15,7 +15,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/teapotovh/teapot/lib/s3cache"
+	"github.com/teapotovh/teapot/lib/s3"
 )
 
 var (
@@ -35,8 +35,8 @@ type memBlob struct {
 	data map[string][]byte
 }
 
-// Ensure *memBlob implements s3cache.Blob.
-var _ s3cache.Blob = (*memBlob)(nil)
+// Ensure *memBlob implements Blob.
+var _ Blob = (*memBlob)(nil)
 
 func newMemBlob() *memBlob {
 	return &memBlob{data: map[string][]byte{}}
@@ -46,16 +46,16 @@ type memWriter struct {
 	blob   *memBlob
 	key    string
 	data   []byte
-	hash   s3cache.Hash
+	hash   s3.Hash
 	done   bool
 	closed bool
 }
 
-func (b *memBlob) Put(_ context.Context, key string) (s3cache.Writer, error) {
+func (b *memBlob) Put(_ context.Context, key string) (s3.Upload, error) {
 	return &memWriter{blob: b, key: key}, nil
 }
 
-// WriteAt implements s3cache.Writer.
+// WriteAt implements s3.Upload.
 func (w *memWriter) WriteAt(p []byte, off int64) (int, error) {
 	if end := off + int64(len(p)); end > int64(len(w.data)) {
 		data := make([]byte, end)
@@ -68,34 +68,34 @@ func (w *memWriter) WriteAt(p []byte, off int64) (int, error) {
 	return len(p), nil
 }
 
-// Close implements s3cache.Writer.
+// Close implements s3.Upload.
 func (w *memWriter) Close() error {
-	w.hash = s3cache.HashBytes(w.data)
+	w.hash = s3.HashBytes(w.data)
 	w.done = true
 	w.blob.data[w.key] = w.data
 
 	return nil
 }
 
-// Hash implements s3cache.Writer.
-func (w *memWriter) Hash() (s3cache.Hash, bool) {
+// Hash implements s3.Upload.
+func (w *memWriter) Hash() (s3.Hash, bool) {
 	return w.hash, w.done
 }
 
-// Abort implements s3cache.Writer.
+// Abort implements s3.Upload.
 func (w *memWriter) Abort() error {
 	w.closed = true
 
 	return nil
 }
 
-func (b *memBlob) Get(_ context.Context, key string, _ s3cache.Hash) (io.ReadSeekCloser, s3cache.Hash, error) {
+func (b *memBlob) Get(_ context.Context, key string, _ s3.Hash) (io.ReadSeekCloser, s3.Hash, error) {
 	data, ok := b.data[key]
 	if !ok {
-		return nil, s3cache.ZeroHash, errBlobNotFound
+		return nil, s3.ZeroHash, errBlobNotFound
 	}
 
-	return &seekCloser{Reader: bytes.NewReader(data)}, s3cache.HashBytes(data), nil
+	return &seekCloser{Reader: bytes.NewReader(data)}, s3.HashBytes(data), nil
 }
 
 func (b *memBlob) Remove(_ context.Context, key string) error {
@@ -139,7 +139,7 @@ func testCalendarRows(t *testing.T, path Path, metadata CalendarMetadata) *pgxmo
 	return pgxmock.NewRows([]string{testColumnPath, testColumnMetadata}).AddRow(path.String(), rawMetadata)
 }
 
-func testObjectRefRows(path Path, modTime time.Time, ref uuid.UUID, etag s3cache.Hash) *pgxmock.Rows {
+func testObjectRefRows(path Path, modTime time.Time, ref uuid.UUID, etag s3.Hash) *pgxmock.Rows {
 	return pgxmock.NewRows([]string{testColumnPath, testColumnModTime, testColumnRef, testColumnETag}).
 		AddRow(path.String(), modTime, pgtype.UUID{Bytes: ref, Valid: true}, etag.String())
 }
@@ -360,7 +360,7 @@ func TestOnlineGetObjectRef(t *testing.T) {
 	path := Path("/user/calendars/test/event.ics")
 	modTime := time.Date(2026, time.January, 15, 10, 30, 0, 0, time.UTC)
 	ref := uuid.MustParse("11111111-1111-1111-1111-111111111111")
-	etag := s3cache.Hash("etag")
+	etag := s3.Hash("etag")
 
 	pool.ExpectQuery(getObjectQuery).
 		WithArgs(path.String()).
@@ -429,7 +429,7 @@ func TestOnlinePutCalendarObject(t *testing.T) {
 		ModTime: time.Date(2026, time.January, 15, 10, 30, 0, 0, time.UTC),
 		Data:    []byte("calendar object"),
 	}
-	etag := s3cache.HashBytes(object.Data)
+	etag := s3.HashBytes(object.Data)
 
 	pool.ExpectQuery(getObjectQuery).
 		WithArgs(object.Path.String()).
@@ -457,7 +457,7 @@ func TestOnlineDeleteCalendarObject(t *testing.T) {
 	path := Path("/user/calendars/test/event.ics")
 	modTime := time.Date(2026, time.January, 15, 10, 30, 0, 0, time.UTC)
 	ref := uuid.MustParse("11111111-1111-1111-1111-111111111111")
-	etag := s3cache.Hash("etag")
+	etag := s3.Hash("etag")
 	blob.data[ref.String()] = []byte("calendar object")
 
 	pool.ExpectQuery(getObjectQuery).
@@ -484,7 +484,7 @@ func TestOnlineStoreObjectRef(t *testing.T) {
 		Path:    "/user/calendars/test/event.ics",
 		ModTime: time.Date(2026, time.January, 15, 10, 30, 0, 0, time.UTC),
 		Ref:     uuid.MustParse("11111111-1111-1111-1111-111111111111"),
-		ETag:    s3cache.Hash("etag"),
+		ETag:    s3.Hash("etag"),
 	}
 
 	pool.ExpectExec(storeObjectQuery).

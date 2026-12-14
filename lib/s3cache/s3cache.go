@@ -15,6 +15,7 @@ import (
 
 	"github.com/minio/minio-go/v7"
 
+	"github.com/teapotovh/teapot/lib/s3"
 	"github.com/teapotovh/teapot/lib/wideevent"
 )
 
@@ -25,30 +26,11 @@ var (
 	DirFileMode = os.FileMode(0o0750)
 )
 
-// Writer is a random-access upload to S3.
-type Writer interface {
-	io.WriterAt
-	io.Closer
-	// Abort cancels the upload without completing it.
-	Abort() error
-	// Hash returns the hash of the uploaded object. The second value is false
-	// until Close completes successfully.
-	Hash() (Hash, bool)
-}
-
-// Blob stores and reads S3 objects.
-type Blob interface {
-	// Put starts a random-access upload for key. Call Close on the writer to
-	// complete the upload.
-	Put(ctx context.Context, key string) (Writer, error)
-	// Get opens the object for key and returns its hash.
-	Get(ctx context.Context, key string, expected Hash) (io.ReadSeekCloser, Hash, error)
-	// Remove deletes key.
-	Remove(ctx context.Context, key string) error
-}
-
-// Ensure S3Cache implements Blob.
-var _ Blob = (*S3Cache)(nil)
+// Ensure S3Cache implements the shared reader and writer interfaces.
+var (
+	_ s3.Reader = (*S3Cache)(nil)
+	_ s3.Writer = (*S3Cache)(nil)
+)
 
 // S3CacheConfig is the config for a new S3Cache.
 type S3CacheConfig struct {
@@ -123,7 +105,7 @@ func NewS3Cache(config S3CacheConfig, client *minio.Client, logger *slog.Logger)
 // Put starts a random-access upload for key. It starts the multipart upload
 // on the first write. Call Close on the writer to complete the upload and
 // populate the local cache.
-func (c *S3Cache) Put(ctx context.Context, key string) (Writer, error) {
+func (c *S3Cache) Put(ctx context.Context, key string) (s3.Upload, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	ctx, event, handle := wideevent.Start[PutWideEvent](ctx, "Put")
 
@@ -165,8 +147,8 @@ func (c *S3Cache) Put(ctx context.Context, key string) (Writer, error) {
 func (c *S3Cache) Get(
 	ctx context.Context,
 	key string,
-	expected Hash,
-) (reader io.ReadSeekCloser, hash Hash, err error) {
+	expected s3.Hash,
+) (reader io.ReadSeekCloser, hash s3.Hash, err error) {
 	start := time.Now()
 
 	result := metricsResultMiss
@@ -187,7 +169,7 @@ func (c *S3Cache) Get(
 	if !expected.IsZero() {
 		file, ok, err := c.openCached(key, expected)
 		if err != nil {
-			return nil, ZeroHash, fmt.Errorf("error while reading (possibly) cached S3 key: %w", err)
+			return nil, s3.ZeroHash, fmt.Errorf("error while reading (possibly) cached S3 key: %w", err)
 		}
 
 		if ok {
@@ -235,7 +217,7 @@ func (c *S3Cache) Remove(ctx context.Context, key string) (err error) {
 	return nil
 }
 
-func (c *S3Cache) openCached(key string, expected Hash) (*os.File, bool, error) {
+func (c *S3Cache) openCached(key string, expected s3.Hash) (*os.File, bool, error) {
 	e := c.meta.get(key)
 	if e == nil || e.Hash != expected {
 		return nil, false, nil
@@ -251,7 +233,7 @@ func (c *S3Cache) openCached(key string, expected Hash) (*os.File, bool, error) 
 	return file, true, nil
 }
 
-func (c *S3Cache) fetch(ctx context.Context, key string) (reader io.ReadSeekCloser, hash Hash, err error) {
+func (c *S3Cache) fetch(ctx context.Context, key string) (reader io.ReadSeekCloser, hash s3.Hash, err error) {
 	ctx, we, handle := wideevent.Start[FetchWideEvent](ctx, "Fetch")
 	defer func() {
 		we.Hash = hash
@@ -266,19 +248,19 @@ func (c *S3Cache) fetch(ctx context.Context, key string) (reader io.ReadSeekClos
 
 	object, err := c.client.GetObject(ctx, c.bucket, key, minio.GetObjectOptions{})
 	if err != nil {
-		return nil, ZeroHash, fmt.Errorf("error while getting object %q: %w", key, err)
+		return nil, s3.ZeroHash, fmt.Errorf("error while getting object %q: %w", key, err)
 	}
 
 	info, err := object.Stat()
 	if err != nil {
-		return nil, ZeroHash, fmt.Errorf(
+		return nil, s3.ZeroHash, fmt.Errorf(
 			"error while reading object metadata for %q: %w",
 			key,
 			errors.Join(err, object.Close()),
 		)
 	}
 
-	hash = Hash(info.ETag)
+	hash = s3.Hash(info.ETag)
 	we.Size = info.Size
 
 	if info.Size >= c.capacity {
@@ -341,7 +323,7 @@ func (c *S3Cache) release(n int64) {
 	c.reserved.Add(-n)
 }
 
-func (c *S3Cache) adopt(ctx context.Context, key string, path string, size int64, hash Hash) error {
+func (c *S3Cache) adopt(ctx context.Context, key string, path string, size int64, hash s3.Hash) error {
 	c.reserveMu.Lock()
 	defer c.reserveMu.Unlock()
 
@@ -374,7 +356,7 @@ func (c *S3Cache) adopt(ctx context.Context, key string, path string, size int64
 
 // adoptReserved moves an upload into the cache. The caller must hold a
 // reservation for size bytes.
-func (c *S3Cache) adoptReserved(ctx context.Context, key string, path string, size int64, hash Hash) error {
+func (c *S3Cache) adoptReserved(ctx context.Context, key string, path string, size int64, hash s3.Hash) error {
 	c.reserveMu.Lock()
 	defer c.reserveMu.Unlock()
 
@@ -383,7 +365,7 @@ func (c *S3Cache) adoptReserved(ctx context.Context, key string, path string, si
 	return c.store(ctx, key, uid, path, size, hash)
 }
 
-func (c *S3Cache) store(ctx context.Context, key string, uid uuid.UUID, path string, size int64, hash Hash) error {
+func (c *S3Cache) store(ctx context.Context, key string, uid uuid.UUID, path string, size int64, hash s3.Hash) error {
 	dataPath := c.dataPath(uid)
 	if err := os.MkdirAll(filepath.Dir(dataPath), DirFileMode); err != nil {
 		return fmt.Errorf("error while creating base directory for S3 cache entry: %w", err)
@@ -409,7 +391,7 @@ type download struct {
 	ctx     context.Context
 	cache   *S3Cache
 	key     string
-	hash    Hash
+	hash    s3.Hash
 	size    int64
 	object  io.ReadSeekCloser
 	file    *os.File

@@ -10,6 +10,7 @@ import (
 	"git.sr.ht/~bitfehler/brant/database/dialect"
 
 	"github.com/teapotovh/teapot/lib/run"
+	"github.com/teapotovh/teapot/lib/s3"
 	"github.com/teapotovh/teapot/lib/s3cache"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
@@ -56,16 +57,22 @@ type DB interface {
 	Close()
 }
 
+// Blob stores and reads S3 objects.
+type Blob interface {
+	s3.Reader
+	s3.Writer
+}
+
 // Store is the authoritative file store.
 type Store struct {
 	db   DB
-	blob s3cache.Blob
+	blob Blob
 
 	metrics metrics
 }
 
 // NewStore creates a store from its dependencies.
-func NewStore(db DB, blob s3cache.Blob) (*Store, error) {
+func NewStore(db DB, blob Blob) (*Store, error) {
 	store := &Store{
 		db:   db,
 		blob: blob,
@@ -115,7 +122,7 @@ func NewPSQL(ctx context.Context, config Config, logger *slog.Logger) (*Store, e
 		return nil, err
 	}
 
-	client, err := s3cache.NewClient(config.S3.URL, config.S3.Region, nil)
+	client, err := s3.NewClient(config.S3.URL, config.S3.Region, nil)
 	if err != nil {
 		db.Close()
 

@@ -15,7 +15,7 @@ import (
 
 	"github.com/teapotovh/teapot/lib/observability"
 	"github.com/teapotovh/teapot/lib/run"
-	"github.com/teapotovh/teapot/lib/s3cache"
+	"github.com/teapotovh/teapot/lib/s3"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
@@ -100,16 +100,22 @@ type psqlTransaction struct {
 	metrics *metrics
 }
 
+// Blob stores and reads S3 objects.
+type Blob interface {
+	s3.Reader
+	s3.Writer
+}
+
 type Online struct {
 	logger *slog.Logger
 
 	pool        PSQLPool
-	objectCache s3cache.Blob
+	objectCache Blob
 
 	metrics metrics
 }
 
-func NewOnline(pool PSQLPool, blob s3cache.Blob, logger *slog.Logger) (*Online, error) {
+func NewOnline(pool PSQLPool, blob Blob, logger *slog.Logger) (*Online, error) {
 	p := Online{
 		logger: logger,
 

@@ -6,7 +6,7 @@ go_test(
     srcs = ["integration_test.go"],
     tags = ["integration"],
     deps = [
-        "//lib/s3cache",
+        "//lib/s3",
         "//service/calendar/store",
         "@com_github_fergusstrange_embedded_postgres_v2//:embedded-postgres",
         "@com_github_fergusstrange_embedded_postgres_v2//eptest",

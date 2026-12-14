@@ -12,7 +12,7 @@ import (
 	"uuid"
 
 	"github.com/teapotovh/teapot/lib/fs"
-	"github.com/teapotovh/teapot/lib/s3cache"
+	"github.com/teapotovh/teapot/lib/s3"
 )
 
 var (
@@ -167,7 +167,7 @@ type fileWriter struct {
 	fs   *FS
 	path string
 	key  string
-	blob s3cache.Writer
+	blob s3.Upload
 
 	start time.Time
 

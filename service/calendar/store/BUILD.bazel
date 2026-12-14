@@ -22,6 +22,7 @@ go_library(
     deps = [
         "//lib/observability",
         "//lib/run",
+        "//lib/s3",
         "//lib/s3cache",
         "//lib/webdav/caldav",
         "@com_github_arran4_golang_ical//:golang-ical",
@@ -46,7 +47,7 @@ go_test(
     ],
     embed = [":store"],
     deps = [
-        "//lib/s3cache",
+        "//lib/s3",
         "//lib/webdav/caldav",
         "@com_github_arran4_golang_ical//:golang-ical",
         "@com_github_jackc_pgx_v5//pgtype",

@@ -1,4 +1,4 @@
-package s3cache
+package s3
 
 import (
 	"fmt"

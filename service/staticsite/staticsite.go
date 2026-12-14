@@ -10,6 +10,7 @@ import (
 	"github.com/teapotovh/teapot/lib/ldap"
 	"github.com/teapotovh/teapot/lib/remotefiles"
 	"github.com/teapotovh/teapot/lib/run"
+	"github.com/teapotovh/teapot/lib/s3"
 	"github.com/teapotovh/teapot/lib/s3cache"
 	"github.com/teapotovh/teapot/lib/wellknown"
 )
@@ -110,7 +111,7 @@ func NewStaticSite(config Config, logger *slog.Logger) (*StaticSite, error) {
 		return nil, fmt.Errorf("error while constructing user cache: %w", err)
 	}
 
-	client, err := s3cache.NewClient(config.S3.URL, config.S3.Region, nil)
+	client, err := s3.NewClient(config.S3.URL, config.S3.Region, nil)
 	if err != nil {
 		return nil, fmt.Errorf("error while creating the S3 client: %w", err)
 	}

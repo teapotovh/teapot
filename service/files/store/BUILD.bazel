@@ -22,6 +22,7 @@ go_library(
         "//lib/fs",
         "//lib/observability",
         "//lib/run",
+        "//lib/s3",
         "//lib/s3cache",
         "//proto/files:files_go_proto",
         "@com_github_jackc_pgx_v5//:pgx",
