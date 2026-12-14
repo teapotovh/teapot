@@ -1,0 +1,13 @@
+namespace: storage
+namePrefix: search-
+
+labels:
+- includeSelectors: true
+  pairs:
+    app: search
+    app.kubernetes.io/name: search
+    app.kubernetes.io/part-of: search
+    app.kubernetes.io/managed-by: kustomize
+
+resources:
+- database.yaml
