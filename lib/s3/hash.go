@@ -1,11 +1,11 @@
-package s3cache
+package s3
 
 import (
 	"crypto/md5" //nolint:gosec
 	"encoding/hex"
 )
 
-// Hash is an opaque content-version identifier, match S3's ETag.
+// Hash is an opaque content-version identifier, matching S3's ETag.
 type Hash string
 
 const ZeroHash = Hash("")

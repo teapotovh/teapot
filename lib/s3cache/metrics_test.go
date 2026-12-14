@@ -14,6 +14,8 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"github.com/stretchr/testify/require"
+
+	"github.com/teapotovh/teapot/lib/s3"
 )
 
 var errTestS3 = errors.New("s3 test error")
@@ -48,11 +50,11 @@ func TestS3CacheMetricsCacheHit(t *testing.T) {
 	data := []byte("hello world")
 	path := filepath.Join(cache.path, "upload")
 	require.NoError(t, os.WriteFile(path, data, 0o600))
-	require.NoError(t, cache.adopt(context.Background(), "key", path, int64(len(data)), Hash("etag")))
+	require.NoError(t, cache.adopt(context.Background(), "key", path, int64(len(data)), s3.Hash("etag")))
 
-	reader, hash, err := cache.Get(context.Background(), "key", Hash("etag"))
+	reader, hash, err := cache.Get(context.Background(), "key", s3.Hash("etag"))
 	require.NoError(t, err)
-	require.Equal(t, Hash("etag"), hash)
+	require.Equal(t, s3.Hash("etag"), hash)
 
 	defer func() {
 		require.NoError(t, reader.Close())
@@ -81,7 +83,7 @@ func TestS3CacheMetricsCacheMiss(t *testing.T) {
 
 	cache.client = client
 
-	_, _, err = cache.Get(context.Background(), "key", Hash("etag"))
+	_, _, err = cache.Get(context.Background(), "key", s3.Hash("etag"))
 	require.Error(t, err)
 
 	metrics := collectMetrics(t, cache.Metrics())

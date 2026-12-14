@@ -12,7 +12,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	"github.com/teapotovh/teapot/lib/run"
-	"github.com/teapotovh/teapot/lib/s3cache"
+	"github.com/teapotovh/teapot/lib/s3"
 	filespb "github.com/teapotovh/teapot/proto/files"
 )
 
@@ -32,12 +32,12 @@ type RemoteFiles struct {
 	logger *slog.Logger
 
 	config Config
-	blobs  s3cache.Blob
+	blobs  s3.Reader
 	client filespb.FilesClient
 }
 
 // NewRemoteFiles creates a remote file system.
-func NewRemoteFiles(config Config, blobs s3cache.Blob, logger *slog.Logger) (*RemoteFiles, error) {
+func NewRemoteFiles(config Config, blobs s3.Reader, logger *slog.Logger) (*RemoteFiles, error) {
 	if config.Address == "" || blobs == nil {
 		return nil, ErrInvalidConfig
 	}
@@ -50,7 +50,7 @@ func NewRemoteFiles(config Config, blobs s3cache.Blob, logger *slog.Logger) (*Re
 	}, nil
 }
 
-func newRemoteFiles(client filespb.FilesClient, blobs s3cache.Blob, logger *slog.Logger) (*RemoteFiles, error) {
+func newRemoteFiles(client filespb.FilesClient, blobs s3.Reader, logger *slog.Logger) (*RemoteFiles, error) {
 	if client == nil || blobs == nil {
 		return nil, ErrInvalidConfig
 	}
@@ -145,7 +145,7 @@ func (fs *RemoteFS) Open(ctx context.Context, path string) (File, error) {
 		return nil, ErrNotFound
 	}
 
-	reader, _, err := fs.files.blobs.Get(ctx, file.GetRef(), s3cache.Hash(string(file.GetHash())))
+	reader, _, err := fs.files.blobs.Get(ctx, file.GetRef(), s3.Hash(file.GetHash()))
 	if err != nil {
 		return nil, fmt.Errorf("could not read blob for %q: %w", path, err)
 	}

@@ -270,8 +270,8 @@ const file_proto_embed_embed_proto_rawDesc = "" +
 	"\x11EmbedQueryRequest\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\"D\n" +
 	"\x12EmbedQueryResponse\x12.\n" +
-	"\tembedding\x18\x01 \x01(\v2\x10.embed.EmbeddingR\tembedding2\x9a\x01\n" +
-	"\bEmbedder\x12I\n" +
+	"\tembedding\x18\x01 \x01(\v2\x10.embed.EmbeddingR\tembedding2\x97\x01\n" +
+	"\x05Embed\x12I\n" +
 	"\fEmbedPassage\x12\x1a.embed.EmbedPassageRequest\x1a\x1b.embed.EmbedPassageResponse\"\x00\x12C\n" +
 	"\n" +
 	"EmbedQuery\x12\x18.embed.EmbedQueryRequest\x1a\x19.embed.EmbedQueryResponse\"\x00B/Z-github.com/teapotovh/teapot/proto/embed;embedb\x06proto3"
@@ -299,10 +299,10 @@ var file_proto_embed_embed_proto_goTypes = []any{
 var file_proto_embed_embed_proto_depIdxs = []int32{
 	0, // 0: embed.EmbedPassageResponse.embeddings:type_name -> embed.Embedding
 	0, // 1: embed.EmbedQueryResponse.embedding:type_name -> embed.Embedding
-	1, // 2: embed.Embedder.EmbedPassage:input_type -> embed.EmbedPassageRequest
-	3, // 3: embed.Embedder.EmbedQuery:input_type -> embed.EmbedQueryRequest
-	2, // 4: embed.Embedder.EmbedPassage:output_type -> embed.EmbedPassageResponse
-	4, // 5: embed.Embedder.EmbedQuery:output_type -> embed.EmbedQueryResponse
+	1, // 2: embed.Embed.EmbedPassage:input_type -> embed.EmbedPassageRequest
+	3, // 3: embed.Embed.EmbedQuery:input_type -> embed.EmbedQueryRequest
+	2, // 4: embed.Embed.EmbedPassage:output_type -> embed.EmbedPassageResponse
+	4, // 5: embed.Embed.EmbedQuery:output_type -> embed.EmbedQueryResponse
 	4, // [4:6] is the sub-list for method output_type
 	2, // [2:4] is the sub-list for method input_type
 	2, // [2:2] is the sub-list for extension type_name
@@ -342,108 +342,108 @@ var _ grpc.ClientConnInterface
 // is compatible with the grpc package it is being compiled against.
 const _ = grpc.SupportPackageIsVersion6
 
-// EmbedderClient is the client API for Embedder service.
+// EmbedClient is the client API for Embed service.
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://godoc.org/google.golang.org/grpc#ClientConn.NewStream.
-type EmbedderClient interface {
+type EmbedClient interface {
 	EmbedPassage(ctx context.Context, in *EmbedPassageRequest, opts ...grpc.CallOption) (*EmbedPassageResponse, error)
 	EmbedQuery(ctx context.Context, in *EmbedQueryRequest, opts ...grpc.CallOption) (*EmbedQueryResponse, error)
 }
 
-type embedderClient struct {
+type embedClient struct {
 	cc grpc.ClientConnInterface
 }
 
-func NewEmbedderClient(cc grpc.ClientConnInterface) EmbedderClient {
-	return &embedderClient{cc}
+func NewEmbedClient(cc grpc.ClientConnInterface) EmbedClient {
+	return &embedClient{cc}
 }
 
-func (c *embedderClient) EmbedPassage(ctx context.Context, in *EmbedPassageRequest, opts ...grpc.CallOption) (*EmbedPassageResponse, error) {
+func (c *embedClient) EmbedPassage(ctx context.Context, in *EmbedPassageRequest, opts ...grpc.CallOption) (*EmbedPassageResponse, error) {
 	out := new(EmbedPassageResponse)
-	err := c.cc.Invoke(ctx, "/embed.Embedder/EmbedPassage", in, out, opts...)
+	err := c.cc.Invoke(ctx, "/embed.Embed/EmbedPassage", in, out, opts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (c *embedderClient) EmbedQuery(ctx context.Context, in *EmbedQueryRequest, opts ...grpc.CallOption) (*EmbedQueryResponse, error) {
+func (c *embedClient) EmbedQuery(ctx context.Context, in *EmbedQueryRequest, opts ...grpc.CallOption) (*EmbedQueryResponse, error) {
 	out := new(EmbedQueryResponse)
-	err := c.cc.Invoke(ctx, "/embed.Embedder/EmbedQuery", in, out, opts...)
+	err := c.cc.Invoke(ctx, "/embed.Embed/EmbedQuery", in, out, opts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-// EmbedderServer is the server API for Embedder service.
-type EmbedderServer interface {
+// EmbedServer is the server API for Embed service.
+type EmbedServer interface {
 	EmbedPassage(context.Context, *EmbedPassageRequest) (*EmbedPassageResponse, error)
 	EmbedQuery(context.Context, *EmbedQueryRequest) (*EmbedQueryResponse, error)
 }
 
-// UnimplementedEmbedderServer can be embedded to have forward compatible implementations.
-type UnimplementedEmbedderServer struct {
+// UnimplementedEmbedServer can be embedded to have forward compatible implementations.
+type UnimplementedEmbedServer struct {
 }
 
-func (*UnimplementedEmbedderServer) EmbedPassage(context.Context, *EmbedPassageRequest) (*EmbedPassageResponse, error) {
+func (*UnimplementedEmbedServer) EmbedPassage(context.Context, *EmbedPassageRequest) (*EmbedPassageResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method EmbedPassage not implemented")
 }
-func (*UnimplementedEmbedderServer) EmbedQuery(context.Context, *EmbedQueryRequest) (*EmbedQueryResponse, error) {
+func (*UnimplementedEmbedServer) EmbedQuery(context.Context, *EmbedQueryRequest) (*EmbedQueryResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method EmbedQuery not implemented")
 }
 
-func RegisterEmbedderServer(s *grpc.Server, srv EmbedderServer) {
-	s.RegisterService(&_Embedder_serviceDesc, srv)
+func RegisterEmbedServer(s *grpc.Server, srv EmbedServer) {
+	s.RegisterService(&_Embed_serviceDesc, srv)
 }
 
-func _Embedder_EmbedPassage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _Embed_EmbedPassage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(EmbedPassageRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(EmbedderServer).EmbedPassage(ctx, in)
+		return srv.(EmbedServer).EmbedPassage(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: "/embed.Embedder/EmbedPassage",
+		FullMethod: "/embed.Embed/EmbedPassage",
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(EmbedderServer).EmbedPassage(ctx, req.(*EmbedPassageRequest))
+		return srv.(EmbedServer).EmbedPassage(ctx, req.(*EmbedPassageRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _Embedder_EmbedQuery_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _Embed_EmbedQuery_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(EmbedQueryRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(EmbedderServer).EmbedQuery(ctx, in)
+		return srv.(EmbedServer).EmbedQuery(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: "/embed.Embedder/EmbedQuery",
+		FullMethod: "/embed.Embed/EmbedQuery",
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(EmbedderServer).EmbedQuery(ctx, req.(*EmbedQueryRequest))
+		return srv.(EmbedServer).EmbedQuery(ctx, req.(*EmbedQueryRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-var _Embedder_serviceDesc = grpc.ServiceDesc{
-	ServiceName: "embed.Embedder",
-	HandlerType: (*EmbedderServer)(nil),
+var _Embed_serviceDesc = grpc.ServiceDesc{
+	ServiceName: "embed.Embed",
+	HandlerType: (*EmbedServer)(nil),
 	Methods: []grpc.MethodDesc{
 		{
 			MethodName: "EmbedPassage",
-			Handler:    _Embedder_EmbedPassage_Handler,
+			Handler:    _Embed_EmbedPassage_Handler,
 		},
 		{
 			MethodName: "EmbedQuery",
-			Handler:    _Embedder_EmbedQuery_Handler,
+			Handler:    _Embed_EmbedQuery_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/teapotovh/teapot/lib/s3"
 )
 
 func TestDownloadCachesFullRead(t *testing.T) {
@@ -28,12 +30,12 @@ func TestDownloadCachesFullRead(t *testing.T) {
 
 	entry := cache.meta.get("key")
 	require.NotNil(t, entry)
-	require.Equal(t, Hash("etag"), entry.Hash)
+	require.Equal(t, s3.Hash("etag"), entry.Hash)
 	require.EqualValues(t, len(data), entry.Size)
 
 	reader, hash, err := cache.Get(context.Background(), "key", "etag")
 	require.NoError(t, err)
-	require.Equal(t, Hash("etag"), hash)
+	require.Equal(t, s3.Hash("etag"), hash)
 
 	defer func() {
 		require.NoError(t, reader.Close())
@@ -112,7 +114,7 @@ func TestDownloadCachesThroughServeContent(t *testing.T) {
 
 	reader, hash, err := cache.Get(context.Background(), "key", "etag")
 	require.NoError(t, err)
-	require.Equal(t, Hash("etag"), hash)
+	require.Equal(t, s3.Hash("etag"), hash)
 
 	defer func() {
 		require.NoError(t, reader.Close())
@@ -185,7 +187,7 @@ func newTestCache(t *testing.T) *S3Cache {
 	return cache
 }
 
-func newTestDownload(t *testing.T, cache *S3Cache, key string, data []byte, hash Hash) *download {
+func newTestDownload(t *testing.T, cache *S3Cache, key string, data []byte, hash s3.Hash) *download {
 	t.Helper()
 
 	file, err := os.CreateTemp(cache.path, "test-*")

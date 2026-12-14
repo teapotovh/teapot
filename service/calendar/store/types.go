@@ -13,7 +13,7 @@ import (
 
 	ics "github.com/arran4/golang-ical"
 
-	"github.com/teapotovh/teapot/lib/s3cache"
+	"github.com/teapotovh/teapot/lib/s3"
 	"github.com/teapotovh/teapot/lib/webdav/caldav"
 )
 
@@ -131,7 +131,7 @@ func SerializeObject(obj caldav.CalendarObject) (*Object, error) {
 	}
 
 	data := buf.Bytes()
-	etag := s3cache.HashBytes(data)
+	etag := s3.HashBytes(data)
 	object := Object{
 		Path:    Path(obj.Path),
 		ModTime: obj.ModTime,

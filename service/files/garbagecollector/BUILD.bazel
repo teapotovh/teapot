@@ -14,7 +14,7 @@ go_library(
     deps = [
         "//lib/observability",
         "//lib/run",
-        "//lib/s3cache",
+        "//lib/s3",
         "//service/files/store",
         "@com_github_dustin_go_humanize//:go-humanize",
         "@com_github_minio_minio_go_v7//:minio-go",

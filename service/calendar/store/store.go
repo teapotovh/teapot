@@ -9,6 +9,7 @@ import (
 
 	"github.com/teapotovh/teapot/lib/observability"
 	"github.com/teapotovh/teapot/lib/run"
+	"github.com/teapotovh/teapot/lib/s3"
 	"github.com/teapotovh/teapot/lib/s3cache"
 )
 
@@ -83,7 +84,7 @@ func NewStore(config StoreConfig, logger *slog.Logger) (Store, error) {
 			return nil, err
 		}
 
-		client, err := s3cache.NewClient(config.S3.URL, config.S3.Region, nil)
+		client, err := s3.NewClient(config.S3.URL, config.S3.Region, nil)
 		if err != nil {
 			pool.Close()
 

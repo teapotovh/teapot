@@ -14,7 +14,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	"github.com/teapotovh/teapot/lib/run"
-	"github.com/teapotovh/teapot/lib/s3cache"
+	"github.com/teapotovh/teapot/lib/s3"
 	filespb "github.com/teapotovh/teapot/proto/files"
 )
 
@@ -180,7 +180,7 @@ func TestOpenErrors(t *testing.T) {
 	}
 }
 
-func newFiles(t *testing.T, client filespb.FilesClient, blobs s3cache.Blob) *RemoteFiles {
+func newFiles(t *testing.T, client filespb.FilesClient, blobs s3.Reader) *RemoteFiles {
 	t.Helper()
 
 	files, err := newRemoteFiles(client, blobs, slog.New(slog.DiscardHandler))
@@ -279,73 +279,18 @@ func (c *fakeClient) List(
 
 type fakeBlobs map[string][]byte
 
-// Get implements s3cache.Blob.
+// Get implements s3.Reader.
 func (b fakeBlobs) Get(
 	_ context.Context,
 	key string,
-	expected s3cache.Hash,
-) (io.ReadSeekCloser, s3cache.Hash, error) {
+	expected s3.Hash,
+) (io.ReadSeekCloser, s3.Hash, error) {
 	data, ok := b[key]
 	if !ok {
-		return nil, s3cache.ZeroHash, os.ErrNotExist
+		return nil, s3.ZeroHash, os.ErrNotExist
 	}
 
 	return &testReadSeekCloser{Reader: bytes.NewReader(data)}, expected, nil
-}
-
-// Put implements s3cache.Blob.
-func (b fakeBlobs) Put(_ context.Context, key string) (s3cache.Writer, error) {
-	return &fakeBlobWriter{blobs: b, key: key}, nil
-}
-
-type fakeBlobWriter struct {
-	blobs  fakeBlobs
-	key    string
-	data   []byte
-	hash   s3cache.Hash
-	done   bool
-	closed bool
-}
-
-// WriteAt implements s3cache.Writer.
-func (w *fakeBlobWriter) WriteAt(p []byte, off int64) (int, error) {
-	if end := off + int64(len(p)); end > int64(len(w.data)) {
-		data := make([]byte, end)
-		copy(data, w.data)
-		w.data = data
-	}
-
-	copy(w.data[off:], p)
-
-	return len(p), nil
-}
-
-// Close implements s3cache.Writer.
-func (w *fakeBlobWriter) Close() error {
-	w.hash = s3cache.HashBytes(w.data)
-	w.done = true
-	w.blobs[w.key] = w.data
-
-	return nil
-}
-
-// Hash implements s3cache.Writer.
-func (w *fakeBlobWriter) Hash() (s3cache.Hash, bool) {
-	return w.hash, w.done
-}
-
-// Abort implements s3cache.Writer.
-func (w *fakeBlobWriter) Abort() error {
-	w.closed = true
-
-	return nil
-}
-
-// Remove implements s3cache.Blob.
-func (b fakeBlobs) Remove(_ context.Context, key string) error {
-	delete(b, key)
-
-	return nil
 }
 
 type testReadSeekCloser struct {

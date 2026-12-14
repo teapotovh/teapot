@@ -6,7 +6,7 @@ import (
 	"io"
 
 	"github.com/teapotovh/teapot/lib/fs"
-	"github.com/teapotovh/teapot/lib/s3cache"
+	"github.com/teapotovh/teapot/lib/s3"
 )
 
 var (
@@ -71,7 +71,7 @@ type FileWriter interface {
 }
 
 // Hash is the S3 entity tag of a blob.
-type Hash = s3cache.Hash
+type Hash = s3.Hash
 
 // Kind is the type of an inode.
 type Kind uint8

@@ -7,7 +7,7 @@ go_test(
     tags = ["integration"],
     deps = [
         "//lib/run",
-        "//lib/s3cache",
+        "//lib/s3",
         "//service/files/store",
         "@com_github_fergusstrange_embedded_postgres_v2//:embedded-postgres",
         "@com_github_fergusstrange_embedded_postgres_v2//eptest",

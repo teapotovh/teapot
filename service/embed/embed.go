@@ -259,7 +259,7 @@ func (e *Embed) Embed(ctx context.Context, kind EmbeddingKind, text string) ([]E
 // Register implements grpcsrv.GRPCService.
 func (e *Embed) Register(server *grpc.Server) {
 	svc := newEmbedServer(e, e.logger)
-	embed.RegisterEmbedderServer(server, svc)
+	embed.RegisterEmbedServer(server, svc)
 }
 
 // Run implements run.Runnable.

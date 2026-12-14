@@ -18,6 +18,7 @@ go_library(
         "//lib/observability",
         "//lib/remotefiles",
         "//lib/run",
+        "//lib/s3",
         "//lib/s3cache",
         "//lib/wellknown",
         "@com_github_spf13_pflag//:pflag",

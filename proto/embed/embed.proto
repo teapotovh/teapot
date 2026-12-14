@@ -3,8 +3,8 @@ syntax = "proto3";
 package embed;
 option go_package = "github.com/teapotovh/teapot/proto/embed;embed";
 
-// Embedder provides RPC calls to generate embeddings from text input.
-service Embedder {
+// Embed provides RPC calls to generate embeddings from text input.
+service Embed {
   // Embed takes a long set of sentences and returns its embedding computed 
   // according to the model.
   // The input shall be passages from the corpus where search is meant to be performed.

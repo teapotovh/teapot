@@ -11,6 +11,8 @@ import (
 	"sync/atomic"
 	"time"
 	"uuid"
+
+	"github.com/teapotovh/teapot/lib/s3"
 )
 
 const v1MetadataFileName = "v1.metadata.json"
@@ -19,7 +21,7 @@ const v1MetadataFileName = "v1.metadata.json"
 type entry struct {
 	ID       uuid.UUID `json:"id"`
 	Key      string    `json:"key"`
-	Hash     Hash      `json:"hash"`
+	Hash     s3.Hash   `json:"hash"`
 	Size     int64     `json:"size"`
 	StoredAt time.Time `json:"storedAt"`
 
@@ -37,7 +39,7 @@ func (e *entry) touch() {
 type snapshot struct {
 	ID         uuid.UUID
 	Key        string
-	Hash       Hash
+	Hash       s3.Hash
 	Size       int64
 	StoredAt   time.Time
 	LastAccess time.Time
@@ -155,7 +157,7 @@ func (ms *metadataStore) resolveUID(key string) (uid uuid.UUID, oldSize int64) {
 // put records that key now lives at uid with the given hash/size, and
 // persists the metadata file. uid should come from resolveUID, called
 // before the data file itself was written.
-func (ms *metadataStore) put(key string, id uuid.UUID, hash Hash, size int64) {
+func (ms *metadataStore) put(key string, id uuid.UUID, hash s3.Hash, size int64) {
 	ms.mu.Lock()
 	defer ms.mu.Unlock()
 
