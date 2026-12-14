@@ -105,3 +105,22 @@ spec:
         reflector.v1.k8s.emberstack.com/reflection-auto-namespaces: "app"
     data:
       username: files
+---
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  name: user-search
+  annotations:
+    sealedsecrets.bitnami.com/namespace-wide: "true"
+spec:
+  encryptedData:
+    password: AgBMYwZNVy673yVuMkME/rwulD4orZkzm1laGy2hC/bG+oV5O8R9cfxtUZVdwc49EerAX8LRWbG1JimR02bnF7k6rXNutZw230S+D9Kv0J9e5FjLCG/S9SUHW4Gh9ZftCCTKNwCyFT9CtgFEUKo8wpL++pIOPmtjJTcF7N2BJ/FnnzjemVajS7+Ji0NUr9T8bR/wQePpjr52fftwBS6uakMoOk8OhH7d32VywjcrXLbekBxZwQ6FlbL1Pgjtu+5ydlacsaZzv4mfzlDkiAdqDhDBpYgz/y08++wQNiN1F2Oun1rUORcEQga8dwFwzsIXDqsfb5Jt59UO2AqxhnQjV4bbADmF0OnSTVCpAmM5xBCivOCFLyG2Gnt14JOD29qLNX5EBPEnbM58dWtXNy5YHk+aGY+P3L81zrcs509Z2iLm/UHMztQhMHtm+pMPwMYbTupe3n8jdhcVDwpzm4lEncNCEWHKf/A45F/eCJSDMccZKOfIxJq2ZZD3tztCmEBWtpmiRaXBBeyslujFnps9vtCzSAhKeRyJaDRpw39OETIoMimdjZocVEZEFIOqGrNe0Nzn3yZrHnJ2Uy5i89peSFDGa4o/KtUIq9dr3o4kH3pZZprSGmKZo95MEzNk8tdr+zbEMAaxNGUm9C/cuuzqMZkbOqpFQR9Zv6TZ/gPX7tZtYhe64I8WAeT8ZWZJJ75RlvopEJpCAFhtliZ1Sm6JuTePY6BhXPKRwxFYS5aIwZnfYA==
+  template:
+    metadata:
+      annotations:
+        reflector.v1.k8s.emberstack.com/reflection-allowed: "true"
+        reflector.v1.k8s.emberstack.com/reflection-allowed-namespaces: "app"
+        reflector.v1.k8s.emberstack.com/reflection-auto-enabled: "true"
+        reflector.v1.k8s.emberstack.com/reflection-auto-namespaces: "app"
+    data:
+      username: search
