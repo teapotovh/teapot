@@ -5,9 +5,9 @@ load("@rules_img//img:load.bzl", "image_load")
 load("@rules_img//img:push.bzl", "image_push")
 
 go_library(
-    name = "embedd_lib",
-    srcs = ["embedd.go"],
-    importpath = "github.com/teapotovh/teapot/cmd/embedd",
+    name = "searchd_lib",
+    srcs = ["searchd.go"],
+    importpath = "github.com/teapotovh/teapot/cmd/searchd",
     visibility = ["//visibility:private"],
     deps = [
         "//lib/grpcsrv",
@@ -15,13 +15,14 @@ go_library(
         "//lib/observability",
         "//lib/run",
         "//service/embed",
+        "//service/search",
         "@com_github_spf13_pflag//:pflag",
     ],
 )
 
 go_binary(
-    name = "embedd",
-    embed = [":embedd_lib"],
+    name = "searchd",
+    embed = [":searchd_lib"],
     visibility = ["//visibility:public"],
 )
 
@@ -29,7 +30,7 @@ go_binary(
 image_layer(
     name = "binary_layer",
     srcs = {
-        "/embedd": ":embedd",
+        "/searchd": ":searchd",
     },
     compress = "zstd",
 )
@@ -44,7 +45,7 @@ image_layer(
 image_manifest(
     name = "image",
     base = "@distroless_cc_debian13",
-    entrypoint = ["/embedd"],
+    entrypoint = ["/searchd"],
     env = {
         "LD_LIBRARY_PATH": "/lib",
     },
@@ -58,14 +59,14 @@ image_manifest(
 image_load(
     name = "load",
     image = ":image",
-    tag = "ghcr.io/teapotovh/embedd:latest",
+    tag = "ghcr.io/teapotovh/searchd:latest",
 )
 
 image_push(
     name = "push",
     image = ":image",
     registry = "ghcr.io",
-    repository = "teapotovh/embedd",
+    repository = "teapotovh/searchd",
     stamp = "disabled",
     tag_file = "//bazel:version_file_latest",
 )
@@ -74,6 +75,6 @@ image_push(
     name = "push_ttl",
     image = ":image",
     registry = "ocihub.com",
-    repository = "teapotovh_embedd",
+    repository = "teapotovh_searchd",
     tag = "1h",
 )

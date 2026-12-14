@@ -11,7 +11,7 @@ images:
   newTag: latest
 - name: ghcr.io/teapotovh/desecd
   newTag: latest
-- name: ghcr.io/teapotovh/embedd
+- name: ghcr.io/teapotovh/searchd
   newTag: latest
 - name: ghcr.io/teapotovh/files-garbagecollectord
   newTag: latest
