@@ -134,12 +134,30 @@ func TestHandleServesAsset(t *testing.T) {
 		t.Fatalf("Cache-Control = %q, want %q", got, assetCache)
 	}
 
-	if got := recorder.Header().Get(headerContentSecurityPolicy); got != "" {
-		t.Fatalf("Content-Security-Policy = %q, want none", got)
+	if got := recorder.Header().Get(headerContentSecurityPolicy); !strings.Contains(got, "sandbox") {
+		t.Fatalf("Content-Security-Policy = %q, want sandbox", got)
 	}
 
 	if got := recorder.Header().Get(headerCrossOriginResource); got != "cross-origin" {
 		t.Fatalf("Cross-Origin-Resource-Policy = %q, want %q", got, "cross-origin")
+	}
+}
+
+func TestHandleServesSVG(t *testing.T) {
+	t.Parallel()
+
+	site := newTestSite(t, map[string]testFile{
+		"/site.teapot.ovh/logo.svg": {kind: remotefiles.KindFile, data: "<svg></svg>"},
+	})
+
+	recorder := serve(t, site, http.MethodGet, "/~alice/logo.svg", nil)
+
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusOK)
+	}
+
+	if got := recorder.Header().Get(headerContentSecurityPolicy); !strings.Contains(got, "sandbox") {
+		t.Fatalf("Content-Security-Policy = %q, want sandbox", got)
 	}
 }
 

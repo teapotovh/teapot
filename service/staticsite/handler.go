@@ -56,6 +56,7 @@ type Users interface {
 }
 
 func (s *StaticSite) handle(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set(headerContentSecurityPolicy, sandboxPolicy)
 	w.Header().Set(headerXContentTypeOptions, "nosniff")
 	w.Header().Set(headerReferrerPolicy, "no-referrer")
 	w.Header().Set(headerXFrameOptions, "DENY")
@@ -198,7 +199,6 @@ func (s *StaticSite) serveFile(
 	w.Header().Set("Cache-Control", cache)
 
 	if html {
-		w.Header().Set(headerContentSecurityPolicy, sandboxPolicy)
 		w.Header().Set(headerCrossOriginResource, "same-origin")
 	} else {
 		// A sandboxed page has an opaque origin, so it cannot load this file
