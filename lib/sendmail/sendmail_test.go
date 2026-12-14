@@ -12,6 +12,7 @@ import (
 )
 
 type smtpMessage struct {
+	helo string
 	from string
 	to   string
 	body string
@@ -65,6 +66,10 @@ func startTestSMTPServer(t *testing.T) (string, <-chan smtpMessage) {
 
 			switch {
 			case strings.HasPrefix(command, "EHLO"), strings.HasPrefix(command, "HELO"):
+				if fields := strings.Fields(command); len(fields) > 1 {
+					message.helo = fields[1]
+				}
+
 				if !write("250-localhost\r\n250-8BITMIME\r\n250 OK\r\n") {
 					return
 				}
@@ -129,7 +134,7 @@ func TestSend(t *testing.T) {
 
 	mailer, err := NewSendMail(SendMailConfig{
 		Address: address,
-		From:    "kontakte@example.com",
+		From:    "Sendmail <kontakte@example.com>",
 		Timeout: 5 * time.Second,
 	})
 	require.NoError(t, err)
@@ -140,9 +145,15 @@ func TestSend(t *testing.T) {
 
 	select {
 	case message := <-messages:
+		require.Equal(t, "example.com", message.helo)
 		require.Contains(t, message.from, "kontakte@example.com")
 		require.Contains(t, message.to, "alice@example.com")
-		require.Contains(t, message.body, "kontakte@example.com")
+		require.Regexp(t, `(?m)^From: "?Sendmail"? <kontakte@example\.com>\r?$`, message.body)
+		require.Regexp(
+			t,
+			`(?m)^Message-ID: <[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}@example\.com>\r?$`,
+			message.body,
+		)
 		require.Contains(t, message.body, "alice@example.com")
 		require.Contains(t, message.body, "Subject: Password recovery")
 		require.Contains(t, message.body, "Hello Alice,")
