@@ -1,0 +1,85 @@
+syntax = "proto3";
+
+package search;
+option go_package = "github.com/teapotovh/teapot/proto/search;search";
+
+import "google/protobuf/struct.proto";
+
+// Service identifies a service whose documents are indexed.
+enum Service {
+  // SERVICE_UNSPECIFIED is not a valid service.
+  SERVICE_UNSPECIFIED = 0;
+
+  // SERVICE_FILES is the files service.
+  SERVICE_FILES = 1;
+}
+
+// Search is the search service API.
+service Search {
+  // Search returns the hits for a query.
+  rpc Search (SearchRequest) returns (SearchResponse) {}
+}
+
+// Pagination asks for one page of hits.
+// Set limit on the first search. Set cursor on later searches with the cursor from the previous response.
+message Pagination {
+  // Mode selects how the page is chosen.
+  oneof mode {
+    // Cursor continues a previous search. It carries the page limit, and the limit cannot change.
+    Cursor cursor = 1;
+
+    // Limit starts a search and caps the number of hits in the first page.
+    uint32 limit = 2;
+  }
+}
+
+// Cursor is an opaque position in the search results. It also carries the page limit.
+message Cursor {
+  // Token is the encoded cursor value.
+  string token = 1;
+}
+
+// SearchRequest asks for the hits of a query.
+message SearchRequest {
+  // Service is the service to search.
+  Service service = 1;
+
+  // Query is the search text.
+  string query = 2;
+
+  // Properties is a hard filter on the document properties.
+  google.protobuf.Struct properties = 3;
+
+  // Pagination controls the returned page. A missing value uses the default page limit.
+  Pagination pagination = 4;
+}
+
+// SearchResponse is the result of a search.
+message SearchResponse {
+  // Hits are the matches of the query.
+  repeated Hit hits = 1;
+
+  // NextCursor continues the search. It is missing on the last page. Pass it in Pagination.cursor on the next request.
+  Cursor next_cursor = 2;
+}
+
+// Hit is one match of a search.
+message Hit {
+  // Id is the service-defined document identifier.
+  string id = 1;
+
+  // Text is the matched text, at most 255 bytes.
+  string text = 2;
+
+  // Properties are the document properties.
+  google.protobuf.Struct properties = 3;
+
+  // Ref is the opaque service reference of the document.
+  google.protobuf.Struct ref = 4;
+
+  // Score is the relevance of the hit. A higher score is a better match.
+  float score = 5;
+
+  // Position is the service-defined position of the text in the source document.
+  google.protobuf.Struct position = 6;
+}
