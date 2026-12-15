@@ -150,17 +150,17 @@ func (p *PSQL) Put(
 	pth, s3Key string,
 	hash Hash,
 	size int64,
-) (err error) {
+) (inode *Inode, err error) {
 	parentPath, name, err := splitPath(pth)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	clean := path.Join(parentPath, name)
 
 	tx, err := p.pool.Begin(ctx)
 	if err != nil {
-		return fmt.Errorf("error while starting transaction: %w", err)
+		return nil, fmt.Errorf("error while starting transaction: %w", err)
 	}
 
 	defer func() {
@@ -171,24 +171,24 @@ func (p *PSQL) Put(
 
 	revision, err := allocateRevision(ctx, tx, uid)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	parent, err := resolveParent(ctx, tx, uid, parentPath)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	existing, err := resolve(ctx, tx, uid, clean)
 	switch {
 	case err == nil:
 		if existing.Kind == KindDirectory {
-			return ErrIsDirectory
+			return nil, ErrIsDirectory
 		}
 	case errors.Is(err, ErrNotFound):
 		existing = Inode{}
 	default:
-		return err
+		return nil, err
 	}
 
 	if p.quota > 0 {
@@ -196,11 +196,11 @@ func (p *PSQL) Put(
 
 		err := tx.QueryRow(ctx, usageQuery, uid, storedFile, int64(existing.NodeID)).Scan(&usage) //nolint:gosec
 		if err != nil {
-			return fmt.Errorf("error while reading the usage: %w", err)
+			return nil, fmt.Errorf("error while reading the usage: %w", err)
 		}
 
 		if usage+size > p.quota {
-			return ErrQuotaExceeded
+			return nil, ErrQuotaExceeded
 		}
 	}
 
@@ -209,7 +209,7 @@ func (p *PSQL) Put(
 		nodeID = revision
 	}
 
-	if err := storeInode(ctx, tx, Inode{
+	stored := Inode{
 		UID:      uid,
 		NodeID:   nodeID,
 		ParentID: parent.NodeID,
@@ -220,11 +220,17 @@ func (p *PSQL) Put(
 		Hash:     hash,
 		S3Key:    s3Key,
 		Revision: revision,
-	}); err != nil {
-		return err
 	}
 
-	return tx.Commit(ctx)
+	if err := storeInode(ctx, tx, stored); err != nil {
+		return nil, err
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return nil, err
+	}
+
+	return &stored, nil
 }
 
 // Mkdir implements DB.

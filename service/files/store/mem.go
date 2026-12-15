@@ -84,10 +84,10 @@ func (d *memDB) List(_ context.Context, uid int64, parentID uint64, after string
 }
 
 // Put implements DB.
-func (d *memDB) Put(_ context.Context, uid int64, pth, s3Key string, hash Hash, size int64) error {
+func (d *memDB) Put(_ context.Context, uid int64, pth, s3Key string, hash Hash, size int64) (*Inode, error) {
 	parentPath, name, err := splitPath(pth)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	clean := path.Join(parentPath, name)
@@ -99,24 +99,24 @@ func (d *memDB) Put(_ context.Context, uid int64, pth, s3Key string, hash Hash, 
 	if parentPath != fs.PathSeparator {
 		parent, err = d.resolveLocked(uid, parentPath)
 		if err != nil {
-			return err
+			return nil, err
 		}
 	}
 
 	if parent.Kind != KindDirectory {
-		return ErrNotDirectory
+		return nil, ErrNotDirectory
 	}
 
 	existing, err := d.resolveLocked(uid, clean)
 	switch {
 	case err == nil:
 		if existing.Kind == KindDirectory {
-			return ErrIsDirectory
+			return nil, ErrIsDirectory
 		}
 	case errors.Is(err, ErrNotFound):
 		existing = Inode{}
 	default:
-		return err
+		return nil, err
 	}
 
 	if d.quota > 0 {
@@ -131,7 +131,7 @@ func (d *memDB) Put(_ context.Context, uid int64, pth, s3Key string, hash Hash, 
 		}
 
 		if usage+size > d.quota {
-			return ErrQuotaExceeded
+			return nil, ErrQuotaExceeded
 		}
 	}
 
@@ -142,9 +142,7 @@ func (d *memDB) Put(_ context.Context, uid int64, pth, s3Key string, hash Hash, 
 		nodeID = revision
 	}
 
-	nodes := d.nodesLocked(uid)
-
-	nodes[nodeID] = Inode{
+	inode := Inode{
 		UID:      uid,
 		NodeID:   nodeID,
 		ParentID: parent.NodeID,
@@ -157,7 +155,11 @@ func (d *memDB) Put(_ context.Context, uid int64, pth, s3Key string, hash Hash, 
 		Revision: revision,
 	}
 
-	return nil
+	nodes := d.nodesLocked(uid)
+
+	nodes[nodeID] = inode
+
+	return &inode, nil
 }
 
 // Mkdir implements DB.

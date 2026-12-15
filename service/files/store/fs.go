@@ -174,6 +174,7 @@ type fileWriter struct {
 	mu     sync.Mutex
 	size   int64
 	closed bool
+	inode  *Inode
 }
 
 // WriteAt implements FileWriter.
@@ -214,6 +215,14 @@ func (w *fileWriter) Hash() (Hash, bool) {
 	return w.blob.Hash()
 }
 
+// Inode implements FileWriter.
+func (w *fileWriter) Inode() *Inode {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	return w.inode
+}
+
 // Abort implements FileWriter.
 func (w *fileWriter) Abort() error {
 	w.mu.Lock()
@@ -250,9 +259,12 @@ func (w *fileWriter) Close() (err error) {
 		return fmt.Errorf("error while retrieving hash for %q: %w", w.path, ErrNoHash)
 	}
 
-	if err := w.fs.store.db.Put(w.ctx, w.fs.uid, w.path, w.key, hash, w.size); err != nil {
+	inode, err := w.fs.store.db.Put(w.ctx, w.fs.uid, w.path, w.key, hash, w.size)
+	if err != nil {
 		return fmt.Errorf("error while storing %q: %w", w.path, err)
 	}
+
+	w.inode = inode
 
 	return nil
 }

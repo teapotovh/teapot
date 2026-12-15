@@ -251,7 +251,8 @@ func TestPSQLIntegrationResolve(t *testing.T) {
 	require.ErrorIs(t, err, store.ErrInvalidPath)
 
 	require.NoError(t, db.Mkdir(t.Context(), uid, "/a/b"))
-	require.NoError(t, db.Put(t.Context(), uid, "/a/b/c", "", "", 0))
+	_, err = db.Put(t.Context(), uid, "/a/b/c", "", "", 0)
+	require.NoError(t, err)
 
 	a, err := db.Resolve(t.Context(), uid, "/a")
 	require.NoError(t, err)
@@ -277,7 +278,8 @@ func TestPSQLIntegrationList(t *testing.T) {
 	uid := int64(1001)
 
 	for _, name := range []string{"c", "a", "b"} {
-		require.NoError(t, db.Put(t.Context(), uid, "/"+name, "", "", 0))
+		_, err := db.Put(t.Context(), uid, "/"+name, "", "", 0)
+		require.NoError(t, err)
 	}
 
 	root, err := db.Resolve(t.Context(), uid, "/")
@@ -305,21 +307,24 @@ func TestPSQLIntegrationQuota(t *testing.T) {
 	ctx := t.Context()
 
 	require.NoError(t, db.Mkdir(ctx, uid, "/a"))
-	require.NoError(t, db.Put(ctx, uid, "/a/f", "", "", 6))
+	_, err := db.Put(ctx, uid, "/a/f", "", "", 6)
+	require.NoError(t, err)
 
-	err := db.Put(ctx, uid, "/a/g", "", "", 5)
+	_, err = db.Put(ctx, uid, "/a/g", "", "", 5)
 	require.ErrorIs(t, err, store.ErrQuotaExceeded)
 
 	_, err = db.Resolve(ctx, uid, "/a/g")
 	require.ErrorIs(t, err, store.ErrNotFound)
 
-	require.NoError(t, db.Put(ctx, uid, "/a/f", "", "", 10))
+	_, err = db.Put(ctx, uid, "/a/f", "", "", 10)
+	require.NoError(t, err)
 
-	err = db.Put(ctx, uid, "/a/g", "", "", 1)
+	_, err = db.Put(ctx, uid, "/a/g", "", "", 1)
 	require.ErrorIs(t, err, store.ErrQuotaExceeded)
 
 	require.NoError(t, db.Delete(ctx, uid, "/a/f"))
-	require.NoError(t, db.Put(ctx, uid, "/a/g", "", "", 10))
+	_, err = db.Put(ctx, uid, "/a/g", "", "", 10)
+	require.NoError(t, err)
 }
 
 func TestPSQLIntegrationUniqueChild(t *testing.T) {
@@ -330,11 +335,13 @@ func TestPSQLIntegrationUniqueChild(t *testing.T) {
 	require.NoError(t, db.Mkdir(ctx, uid, "/a"))
 	require.ErrorIs(t, db.Mkdir(ctx, uid, "/a"), store.ErrAlreadyExists)
 
-	require.NoError(t, db.Put(ctx, uid, "/a/f", "", "", 1))
+	_, err := db.Put(ctx, uid, "/a/f", "", "", 1)
+	require.NoError(t, err)
 	first, err := db.Resolve(ctx, uid, "/a/f")
 	require.NoError(t, err)
 
-	require.NoError(t, db.Put(ctx, uid, "/a/f", "", "", 2))
+	_, err = db.Put(ctx, uid, "/a/f", "", "", 2)
+	require.NoError(t, err)
 	second, err := db.Resolve(ctx, uid, "/a/f")
 	require.NoError(t, err)
 
@@ -342,7 +349,8 @@ func TestPSQLIntegrationUniqueChild(t *testing.T) {
 	assert.EqualValues(t, 2, second.Size)
 
 	require.NoError(t, db.Mkdir(ctx, uid, "/a/b"))
-	require.ErrorIs(t, db.Put(ctx, uid, "/a/b", "", "", 1), store.ErrIsDirectory)
+	_, err = db.Put(ctx, uid, "/a/b", "", "", 1)
+	require.ErrorIs(t, err, store.ErrIsDirectory)
 }
 
 func TestPSQLIntegrationConcurrentWrites(t *testing.T) {
@@ -360,7 +368,8 @@ func TestPSQLIntegrationConcurrentWrites(t *testing.T) {
 		wg.Go(func() {
 			errs <- db.Mkdir(ctx, uid, fmt.Sprintf("/dir%d", i))
 
-			errs <- db.Put(ctx, uid, fmt.Sprintf("/dir%d/file", i), "", "", 1)
+			_, err := db.Put(ctx, uid, fmt.Sprintf("/dir%d/file", i), "", "", 1)
+			errs <- err
 		})
 	}
 

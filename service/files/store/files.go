@@ -24,6 +24,8 @@ var (
 	ErrReadOnly = errors.New("file system is read-only")
 	// ErrNoHash reports that an upload completed without a hash.
 	ErrNoHash = errors.New("upload completed without a hash")
+	// ErrNoStoredInode reports that a writer has no stored inode.
+	ErrNoStoredInode = errors.New("no stored inode")
 )
 
 // FileSystem is the read-only file interface for one user.
@@ -68,6 +70,9 @@ type FileWriter interface {
 	// Hash returns the hash of the stored file. The second value is false
 	// until Close completes successfully.
 	Hash() (Hash, bool)
+	// Inode returns the stored inode. Call it only after Close completes
+	// successfully.
+	Inode() *Inode
 }
 
 // Hash is the S3 entity tag of a blob.

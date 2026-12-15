@@ -138,6 +138,11 @@ func TestFSRandomAccessWrite(t *testing.T) {
 	if inode.Size != int64(len("hello world")) {
 		t.Errorf("size = %d, want %d", inode.Size, len("hello world"))
 	}
+
+	written := writer.Inode()
+	if written.NodeID != inode.NodeID || written.Size != inode.Size || written.Hash != inode.Hash {
+		t.Errorf("writer inode = %+v, want %+v", written, inode)
+	}
 }
 
 func TestFSQuota(t *testing.T) {
