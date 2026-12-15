@@ -76,7 +76,7 @@ func main() {
 	observability.RegisterMetrics(collector)
 	observability.RegisterReadyz(collector)
 
-	runner := run.NewRun(run.RunConfig{Timeout: 5 * time.Second}, logger.With("sub", "run"))
+	run := run.NewRun(run.RunConfig{Timeout: 5 * time.Second}, logger.With("sub", "run"))
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
@@ -84,10 +84,10 @@ func main() {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
-	runner.Add("observability", observability, nil)
-	runner.Add("garbagecollector", exitAfter{runnable: collector, cancel: cancel}, nil)
+	run.Add("observability", observability, nil)
+	run.Add("garbagecollector", exitAfter{runnable: collector, cancel: cancel}, nil)
 
-	if err := runner.Run(ctx); err != nil {
+	if err := run.Run(ctx); err != nil {
 		logger.Error("error while running the garbage collector", "err", err)
 		os.Exit(CodeRun)
 	}
