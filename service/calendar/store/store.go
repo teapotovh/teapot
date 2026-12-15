@@ -9,7 +9,6 @@ import (
 
 	"github.com/teapotovh/teapot/lib/observability"
 	"github.com/teapotovh/teapot/lib/run"
-	"github.com/teapotovh/teapot/lib/s3"
 	"github.com/teapotovh/teapot/lib/s3cache"
 )
 
@@ -62,13 +61,7 @@ type StoreConfig struct {
 	Type    string
 
 	URL string
-	S3  StoreS3Config
-}
-
-type StoreS3Config struct {
-	URL    string
-	Region string
-	Cache  s3cache.S3CacheConfig
+	S3  s3cache.Config
 }
 
 func NewStore(config StoreConfig, logger *slog.Logger) (Store, error) {
@@ -84,14 +77,7 @@ func NewStore(config StoreConfig, logger *slog.Logger) (Store, error) {
 			return nil, err
 		}
 
-		client, err := s3.NewClient(config.S3.URL, config.S3.Region, nil)
-		if err != nil {
-			pool.Close()
-
-			return nil, fmt.Errorf("error while creating the S3 client: %w", err)
-		}
-
-		blob, err := s3cache.NewS3Cache(config.S3.Cache, client, logger.With("component", "s3cache"))
+		blob, err := s3cache.NewS3Cache(config.S3, logger.With("component", "s3cache"))
 		if err != nil {
 			pool.Close()
 

@@ -1,4 +1,4 @@
-package staticsite
+package users
 
 import (
 	"context"
@@ -13,17 +13,17 @@ import (
 
 var errLDAPDown = errors.New("LDAP is down")
 
-func TestUserCacheRefresh(t *testing.T) {
+func TestCacheRefresh(t *testing.T) {
 	t.Parallel()
 
-	lister := &fakeUserLister{users: []ldap.User{
+	lister := &fakeLister{users: []ldap.User{
 		{Username: "alice", UID: 1000},
 		{Username: "bob", UID: 1001},
 	}}
 
-	cache, err := newUserCache(UserCacheConfig{Interval: time.Minute}, nil, lister, nil)
+	cache, err := newCache(CacheConfig{Interval: time.Minute}, nil, lister, nil)
 	if err != nil {
-		t.Fatalf("newUserCache: %v", err)
+		t.Fatalf("newCache: %v", err)
 	}
 
 	if err := cache.refresh(context.Background()); err != nil {
@@ -43,16 +43,25 @@ func TestUserCacheRefresh(t *testing.T) {
 	if _, ok := cache.UID("carol"); ok {
 		t.Fatal("UID(carol) is cached, want no entry")
 	}
+
+	list, err := cache.List(context.Background())
+	if err != nil {
+		t.Fatalf("List: %v", err)
+	}
+
+	if len(list) != 2 {
+		t.Fatalf("List length = %d, want 2", len(list))
+	}
 }
 
-func TestUserCacheRefreshKeepsOldUsersOnError(t *testing.T) {
+func TestCacheRefreshKeepsOldUsersOnError(t *testing.T) {
 	t.Parallel()
 
-	lister := &fakeUserLister{users: []ldap.User{{Username: "alice", UID: 1000}}}
+	lister := &fakeLister{users: []ldap.User{{Username: "alice", UID: 1000}}}
 
-	cache, err := newUserCache(UserCacheConfig{Interval: time.Minute}, nil, lister, nil)
+	cache, err := newCache(CacheConfig{Interval: time.Minute}, nil, lister, nil)
 	if err != nil {
-		t.Fatalf("newUserCache: %v", err)
+		t.Fatalf("newCache: %v", err)
 	}
 
 	if err := cache.refresh(context.Background()); err != nil {
@@ -71,14 +80,14 @@ func TestUserCacheRefreshKeepsOldUsersOnError(t *testing.T) {
 	}
 }
 
-func TestUserCacheRunRefreshesPeriodically(t *testing.T) {
+func TestCacheRunRefreshesPeriodically(t *testing.T) {
 	t.Parallel()
 
-	lister := &fakeUserLister{users: []ldap.User{{Username: "alice", UID: 1000}}}
+	lister := &fakeLister{users: []ldap.User{{Username: "alice", UID: 1000}}}
 
-	cache, err := newUserCache(UserCacheConfig{Interval: 10 * time.Millisecond}, nil, lister, nil)
+	cache, err := newCache(CacheConfig{Interval: 10 * time.Millisecond}, nil, lister, nil)
 	if err != nil {
-		t.Fatalf("newUserCache: %v", err)
+		t.Fatalf("newCache: %v", err)
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -97,7 +106,7 @@ func TestUserCacheRunRefreshesPeriodically(t *testing.T) {
 	deadline := time.Now().Add(time.Second)
 	for lister.calls.Load() < 2 {
 		if time.Now().After(deadline) {
-			t.Fatalf("ListUsers calls = %d, want at least 2", lister.calls.Load())
+			t.Fatalf("List calls = %d, want at least 2", lister.calls.Load())
 		}
 
 		time.Sleep(time.Millisecond)
@@ -115,23 +124,23 @@ func TestUserCacheRunRefreshesPeriodically(t *testing.T) {
 	}
 }
 
-func TestNewUserCacheInvalidInterval(t *testing.T) {
+func TestNewCacheInvalidInterval(t *testing.T) {
 	t.Parallel()
 
-	_, err := NewUserCache(UserCacheConfig{}, nil, nil)
+	_, err := NewCache(CacheConfig{}, nil, nil)
 	if !errors.Is(err, ErrInvalidInterval) {
-		t.Fatalf("NewUserCache error = %v, want %v", err, ErrInvalidInterval)
+		t.Fatalf("NewCache error = %v, want %v", err, ErrInvalidInterval)
 	}
 }
 
-type fakeUserLister struct {
+type fakeLister struct {
 	users []ldap.User
 	err   error
 	calls atomic.Int32
 }
 
-// ListUsers implements UserLister.
-func (l *fakeUserLister) ListUsers(context.Context) ([]ldap.User, error) {
+// List implements List.
+func (l *fakeLister) List(context.Context) ([]ldap.User, error) {
 	l.calls.Add(1)
 
 	if l.err != nil {

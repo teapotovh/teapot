@@ -19,22 +19,12 @@ import (
 //go:embed migrations/*.sql
 var migrations embed.FS
 
-// S3Config is the configuration for the S3 blob store.
-type S3Config struct {
-	// URL is the S3 endpoint with optional credentials.
-	URL string
-	// Region is the S3 region.
-	Region string
-	// Cache is the S3 cache configuration.
-	Cache s3cache.S3CacheConfig
-}
-
 // Config is the configuration for the store.
 type Config struct {
 	// URL is the PostgreSQL connection string.
 	URL string
 	// S3 is the blob store configuration.
-	S3 S3Config
+	S3 s3cache.Config
 	// Quota is the maximum number of bytes each user can store. Zero means no limit.
 	Quota int64
 }
@@ -123,14 +113,7 @@ func NewPSQL(ctx context.Context, config Config, logger *slog.Logger) (*Store, e
 		return nil, err
 	}
 
-	client, err := s3.NewClient(config.S3.URL, config.S3.Region, nil)
-	if err != nil {
-		db.Close()
-
-		return nil, fmt.Errorf("could not create S3 client: %w", err)
-	}
-
-	blob, err := s3cache.NewS3Cache(config.S3.Cache, client, logger.With("component", "s3cache"))
+	blob, err := s3cache.NewS3Cache(config.S3, logger.With("component", "s3cache"))
 	if err != nil {
 		db.Close()
 

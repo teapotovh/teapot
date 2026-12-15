@@ -8,7 +8,9 @@ import (
 
 	"github.com/teapotovh/teapot/lib/httplog"
 	"github.com/teapotovh/teapot/lib/ldap"
+	"github.com/teapotovh/teapot/lib/ldap/users"
 	"github.com/teapotovh/teapot/lib/remotefiles"
+	"github.com/teapotovh/teapot/lib/s3"
 	"github.com/teapotovh/teapot/lib/s3cache"
 )
 
@@ -68,18 +70,18 @@ func testConfig(t *testing.T) Config {
 	return Config{
 		HTTPLog: httplog.HTTPLogConfig{Level: "info"},
 		LDAP:    ldap.LDAPConfig{},
-		Users: UserCacheConfig{
+		Users: users.CacheConfig{
 			Interval: time.Minute,
 		},
 		RemoteFiles: remotefiles.Config{
 			Address: "localhost:8147",
 		},
-		S3: S3Config{
-			URL: "http://localhost:9000",
-			Cache: s3cache.S3CacheConfig{
+		S3: s3cache.Config{
+			S3: s3.Config{
+				URL:    "http://localhost:9000",
 				Bucket: "test",
-				Path:   dir,
 			},
+			Path: dir,
 		},
 		WellKnown: testWellKnownConfig(),
 	}

@@ -7,6 +7,7 @@ import (
 
 	"github.com/teapotovh/teapot/lib/httplog"
 	"github.com/teapotovh/teapot/lib/ldap"
+	"github.com/teapotovh/teapot/lib/ldap/users"
 	"github.com/teapotovh/teapot/lib/remotefiles"
 	"github.com/teapotovh/teapot/lib/s3cache"
 )
@@ -24,11 +25,9 @@ func StaticSiteFlagSet() (*flag.FlagSet, func() Config) {
 	remoteFilesFS, getRemoteFilesConfig := remotefiles.RemoteFilesFlagSet()
 	fs.AddFlagSet(remoteFilesFS)
 
-	s3CacheFS, getS3CacheConfig := s3cache.S3CacheFlagSet()
-	fs.AddFlagSet(s3CacheFS)
+	s3FS, getS3Config := s3cache.ConfigFlagSet()
+	fs.AddFlagSet(s3FS)
 
-	s3URL := fs.String("staticsite-s3-url", "", "S3 endpoint with optional credentials")
-	s3Region := fs.String("staticsite-s3-region", "", "S3 region")
 	usersInterval := fs.Duration(
 		"staticsite-users-interval",
 		5*time.Minute,
@@ -44,15 +43,11 @@ func StaticSiteFlagSet() (*flag.FlagSet, func() Config) {
 		return Config{
 			HTTPLog: getHTTPLogConfig(),
 			LDAP:    getLDAPConfig(),
-			Users: UserCacheConfig{
+			Users: users.CacheConfig{
 				Interval: *usersInterval,
 			},
 			RemoteFiles: getRemoteFilesConfig(),
-			S3: S3Config{
-				URL:    *s3URL,
-				Region: *s3Region,
-				Cache:  getS3CacheConfig(),
-			},
+			S3:          getS3Config(),
 			WellKnown: WellKnownConfig{
 				CalendarURL:  *calendarURL,
 				WebDavURL:    *webDavURL,

@@ -2,18 +2,23 @@ package s3cache
 
 import (
 	flag "github.com/spf13/pflag"
+
+	"github.com/teapotovh/teapot/lib/s3"
 )
 
-func S3CacheFlagSet() (*flag.FlagSet, func() S3CacheConfig) {
+// ConfigFlagSet returns the flags for an S3 cache config.
+func ConfigFlagSet() (*flag.FlagSet, func() Config) {
 	fs := flag.NewFlagSet("s3cache", flag.ExitOnError)
 
-	bucket := fs.String("s3cache-bucket", "", "the S3 bucket to read data from")
+	s3FS, getS3Config := s3.ConfigFlagSet()
+	fs.AddFlagSet(s3FS)
+
 	path := fs.String("s3cache-path", "/s3cache", "the path where the S3 data is cached")
 
-	return fs, func() S3CacheConfig {
-		return S3CacheConfig{
-			Path:   *path,
-			Bucket: *bucket,
+	return fs, func() Config {
+		return Config{
+			S3:   getS3Config(),
+			Path: *path,
 		}
 	}
 }

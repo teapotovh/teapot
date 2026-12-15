@@ -492,6 +492,31 @@ func TestNestedGracefulShutdown(t *testing.T) {
 	}
 }
 
+type oneShotService struct{}
+
+func (oneShotService) Run(step Step) error {
+	step.Notify()
+
+	return nil
+}
+
+func TestComponentStopCancelsOthers(t *testing.T) {
+	t.Parallel()
+
+	other := newFakeService(0, 0, nil)
+	r := newTestRun()
+	r.Add("other", other, nil)
+	r.Add("oneshot", oneShotService{}, nil)
+
+	require.NoError(t, r.Run(context.Background()))
+
+	select {
+	case <-other.done:
+	default:
+		t.Fatal("Run returned before the other component stopped")
+	}
+}
+
 // TestNotifyErrorIsFinal ensures that no notification is sent after an error.
 func TestNotifyErrorIsFinal(t *testing.T) {
 	t.Parallel()
