@@ -48,75 +48,6 @@ func NewPSQLDB(ctx context.Context, url string, quota int64) (*PSQL, error) {
 	return &PSQL{pool: pool, quota: quota}, nil
 }
 
-const (
-	inodeColumns = `inodes.uid, inodes.node_id, inodes.revision, inodes.parent_id, inodes.name,
-		inodes.kind, inodes.ref, inodes.hash, inodes.size, inodes.mtime`
-
-	revisionQuery = `
-		INSERT INTO revisions (uid, value) VALUES ($1, 1)
-		ON CONFLICT (uid) DO UPDATE SET value = revisions.value + 1
-		RETURNING value;
-	`
-
-	resolveQuery = `
-		WITH RECURSIVE resolve(node_id, depth) AS (
-			SELECT $2::BIGINT, 0
-			UNION ALL
-			SELECT inodes.node_id, resolve.depth + 1
-			FROM resolve
-			JOIN inodes ON inodes.uid = $1
-				AND inodes.parent_id = resolve.node_id
-				AND inodes.name = ($3::TEXT[])[resolve.depth + 1]
-			WHERE resolve.depth < CARDINALITY($3::TEXT[])
-		)
-		SELECT ` + inodeColumns + `
-		FROM resolve
-		JOIN inodes ON inodes.uid = $1
-			AND inodes.node_id = resolve.node_id
-		WHERE resolve.depth = CARDINALITY($3::TEXT[])
-		LIMIT 1;
-	`
-
-	listQuery = `
-		SELECT ` + inodeColumns + `
-		FROM inodes
-		WHERE uid = $1
-			AND parent_id = $2
-			AND name > $3
-		ORDER BY name
-		LIMIT $4;
-	`
-
-	usageQuery = `
-		SELECT COALESCE(SUM(size), 0)
-		FROM inodes
-		WHERE uid = $1
-			AND kind = $2
-			AND node_id <> $3;
-	`
-
-	upsertQuery = `
-		INSERT INTO inodes (uid, node_id, revision, parent_id, name, kind, ref, hash, size, mtime)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-		ON CONFLICT (uid, node_id) DO UPDATE SET
-			parent_id = EXCLUDED.parent_id,
-			name = EXCLUDED.name,
-			kind = EXCLUDED.kind,
-			size = EXCLUDED.size,
-			mtime = EXCLUDED.mtime,
-			hash = EXCLUDED.hash,
-			ref = EXCLUDED.ref,
-			revision = EXCLUDED.revision;
-	`
-
-	deleteInodeQuery = `DELETE FROM inodes WHERE uid = $1 AND node_id = $2;`
-
-	renameQuery = `
-		UPDATE inodes SET parent_id = $1, name = $2, revision = $3, mtime = $4
-		WHERE uid = $5 AND node_id = $6;
-	`
-)
-
 type querier interface {
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
 	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
@@ -126,6 +57,19 @@ type querier interface {
 func (p *PSQL) Resolve(ctx context.Context, uid int64, pth string) (Inode, error) {
 	return resolve(ctx, p.pool, uid, pth)
 }
+
+const inodeColumns = `inodes.uid, inodes.node_id, inodes.revision, inodes.parent_id, inodes.name,
+		inodes.kind, inodes.ref, inodes.hash, inodes.size, inodes.mtime`
+
+const listQuery = `
+		SELECT ` + inodeColumns + `
+		FROM inodes
+		WHERE uid = $1
+			AND parent_id = $2
+			AND name > $3
+		ORDER BY name
+		LIMIT $4;
+	`
 
 // List implements DB.
 func (p *PSQL) List(
@@ -142,6 +86,14 @@ func (p *PSQL) List(
 
 	return scanInodes(rows)
 }
+
+const usageQuery = `
+		SELECT COALESCE(SUM(size), 0)
+		FROM inodes
+		WHERE uid = $1
+			AND kind = $2
+			AND node_id <> $3;
+	`
 
 // Put implements DB.
 func (p *PSQL) Put(
@@ -321,6 +273,8 @@ func (p *PSQL) Mkdir(ctx context.Context, uid int64, pth string) (err error) {
 	return tx.Commit(ctx)
 }
 
+const deleteInodeQuery = `DELETE FROM inodes WHERE uid = $1 AND node_id = $2;`
+
 // Delete implements DB.
 func (p *PSQL) Delete(ctx context.Context, uid int64, pth string) (err error) {
 	parentPath, name, err := splitPath(pth)
@@ -372,6 +326,11 @@ func (p *PSQL) Delete(ctx context.Context, uid int64, pth string) (err error) {
 
 	return tx.Commit(ctx)
 }
+
+const renameQuery = `
+		UPDATE inodes SET parent_id = $1, name = $2, revision = $3, mtime = $4
+		WHERE uid = $5 AND node_id = $6;
+	`
 
 // Rename implements DB.
 func (p *PSQL) Rename(ctx context.Context, uid int64, oldPath, newPath string) (err error) {
@@ -453,6 +412,20 @@ func (p *PSQL) Close() {
 	p.pool.Close()
 }
 
+const upsertQuery = `
+		INSERT INTO inodes (uid, node_id, revision, parent_id, name, kind, ref, hash, size, mtime)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+		ON CONFLICT (uid, node_id) DO UPDATE SET
+			parent_id = EXCLUDED.parent_id,
+			name = EXCLUDED.name,
+			kind = EXCLUDED.kind,
+			size = EXCLUDED.size,
+			mtime = EXCLUDED.mtime,
+			hash = EXCLUDED.hash,
+			ref = EXCLUDED.ref,
+			revision = EXCLUDED.revision;
+	`
+
 func storeInode(ctx context.Context, tx pgx.Tx, inode Inode) error {
 	kind, err := storedKindOf(inode.Kind)
 	if err != nil {
@@ -506,6 +479,25 @@ func resolveParent(ctx context.Context, q querier, uid int64, pth string) (Inode
 
 	return inode, nil
 }
+
+const resolveQuery = `
+		WITH RECURSIVE resolve(node_id, depth) AS (
+			SELECT $2::BIGINT, 0
+			UNION ALL
+			SELECT inodes.node_id, resolve.depth + 1
+			FROM resolve
+			JOIN inodes ON inodes.uid = $1
+				AND inodes.parent_id = resolve.node_id
+				AND inodes.name = ($3::TEXT[])[resolve.depth + 1]
+			WHERE resolve.depth < CARDINALITY($3::TEXT[])
+		)
+		SELECT ` + inodeColumns + `
+		FROM resolve
+		JOIN inodes ON inodes.uid = $1
+			AND inodes.node_id = resolve.node_id
+		WHERE resolve.depth = CARDINALITY($3::TEXT[])
+		LIMIT 1;
+	`
 
 func resolve(ctx context.Context, q querier, uid int64, pth string) (Inode, error) {
 	clean, err := fs.CleanPath(pth)
@@ -616,6 +608,12 @@ func (p *PSQL) ping(ctx context.Context) error {
 
 	return nil
 }
+
+const revisionQuery = `
+		INSERT INTO revisions (uid, value) VALUES ($1, 1)
+		ON CONFLICT (uid) DO UPDATE SET value = revisions.value + 1
+		RETURNING value;
+	`
 
 func allocateRevision(ctx context.Context, tx pgx.Tx, uid int64) (uint64, error) {
 	var revision uint64
