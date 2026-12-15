@@ -18,8 +18,6 @@ var (
 )
 
 type embedServer struct {
-	embed.UnimplementedEmbedServer
-
 	logger *slog.Logger
 
 	embed *Embed
