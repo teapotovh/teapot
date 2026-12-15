@@ -305,8 +305,14 @@ func TestS3WriterPersistsCache(t *testing.T) {
 	t.Parallel()
 
 	cache, err := NewS3Cache(
-		S3CacheConfig{Bucket: "bucket", Path: t.TempDir()},
-		nil,
+		Config{
+			S3: s3.Config{
+				URL:    "http://127.0.0.1:9000",
+				Region: "us-east-1",
+				Bucket: "bucket",
+			},
+			Path: t.TempDir(),
+		},
 		slog.New(slog.DiscardHandler),
 	)
 	require.NoError(t, err)
@@ -351,8 +357,14 @@ func TestS3WriterAbortDiscardsCache(t *testing.T) {
 	t.Parallel()
 
 	cache, err := NewS3Cache(
-		S3CacheConfig{Bucket: "bucket", Path: t.TempDir()},
-		nil,
+		Config{
+			S3: s3.Config{
+				URL:    "http://127.0.0.1:9000",
+				Region: "us-east-1",
+				Bucket: "bucket",
+			},
+			Path: t.TempDir(),
+		},
 		slog.New(slog.DiscardHandler),
 	)
 	require.NoError(t, err)
@@ -389,8 +401,14 @@ func TestS3CacheReserve(t *testing.T) {
 	t.Parallel()
 
 	cache, err := NewS3Cache(
-		S3CacheConfig{Bucket: "bucket", Path: t.TempDir()},
-		nil,
+		Config{
+			S3: s3.Config{
+				URL:    "http://127.0.0.1:9000",
+				Region: "us-east-1",
+				Bucket: "bucket",
+			},
+			Path: t.TempDir(),
+		},
 		slog.New(slog.DiscardHandler),
 	)
 	require.NoError(t, err)
@@ -411,8 +429,14 @@ func TestS3WriterCacheFull(t *testing.T) {
 	t.Parallel()
 
 	cache, err := NewS3Cache(
-		S3CacheConfig{Bucket: "bucket", Path: t.TempDir()},
-		nil,
+		Config{
+			S3: s3.Config{
+				URL:    "http://127.0.0.1:9000",
+				Region: "us-east-1",
+				Bucket: "bucket",
+			},
+			Path: t.TempDir(),
+		},
 		slog.New(slog.DiscardHandler),
 	)
 	require.NoError(t, err)

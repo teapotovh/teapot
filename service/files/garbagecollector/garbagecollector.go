@@ -48,22 +48,12 @@ type Objects interface {
 	Delete(ctx context.Context, key string) error
 }
 
-// S3Config is the configuration for the S3 object store.
-type S3Config struct {
-	// URL is the S3 endpoint with optional credentials.
-	URL string
-	// Region is the S3 region.
-	Region string
-	// Bucket is the bucket that holds the blobs.
-	Bucket string
-}
-
 // Config is the configuration for the garbage collector.
 type Config struct {
 	// URL is the PostgreSQL connection string.
 	URL string
 	// S3 is the S3 blob store configuration.
-	S3 S3Config
+	S3 s3.Config
 	// GracePeriod is the minimum object age before deletion.
 	GracePeriod time.Duration
 }
@@ -96,7 +86,7 @@ func NewGarbageCollector(
 		return nil, err
 	}
 
-	client, err := s3.NewClient(config.S3.URL, config.S3.Region, nil)
+	client, err := s3.NewClient(config.S3, nil)
 	if err != nil {
 		refs.Close()
 

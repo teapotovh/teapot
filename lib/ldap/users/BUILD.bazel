@@ -1,0 +1,22 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "users",
+    srcs = ["users.go"],
+    importpath = "github.com/teapotovh/teapot/lib/ldap/users",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//lib/ldap",
+        "//lib/run",
+    ],
+)
+
+go_test(
+    name = "users_test",
+    srcs = ["users_test.go"],
+    embed = [":users"],
+    deps = [
+        "//lib/ldap",
+        "//lib/run",
+    ],
+)

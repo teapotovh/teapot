@@ -23,17 +23,6 @@ const (
 	CodeRun              = -4
 )
 
-type exitAfter struct {
-	runnable run.Runnable
-	cancel   context.CancelFunc
-}
-
-func (e exitAfter) Run(step run.Step) error {
-	defer e.cancel()
-
-	return e.runnable.Run(step)
-}
-
 func main() {
 	fs, getLogConfig := liblog.LogFlagSet()
 	flag.CommandLine.AddFlagSet(fs)
@@ -81,11 +70,8 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-
 	run.Add("observability", observability, nil)
-	run.Add("garbagecollector", exitAfter{runnable: collector, cancel: cancel}, nil)
+	run.Add("garbagecollector", collector, nil)
 
 	if err := run.Run(ctx); err != nil {
 		logger.Error("error while running the garbage collector", "err", err)

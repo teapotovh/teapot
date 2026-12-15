@@ -10,8 +10,6 @@ import (
 
 	"github.com/johannesboyne/gofakes3"
 	"github.com/johannesboyne/gofakes3/backend/s3mem"
-	"github.com/minio/minio-go/v7"
-	"github.com/minio/minio-go/v7/pkg/credentials"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -32,17 +30,15 @@ func newIntegrationCache(t *testing.T) *S3Cache {
 	).Server())
 	t.Cleanup(server.Close)
 
-	client, err := minio.New(server.Listener.Addr().String(), &minio.Options{
-		Creds:        credentials.NewStaticV4("key", "secret", ""),
-		Secure:       false,
-		Region:       "us-east-1",
-		BucketLookup: minio.BucketLookupPath,
-	})
-	require.NoError(t, err)
-
 	cache, err := NewS3Cache(
-		S3CacheConfig{Bucket: testS3Bucket, Path: t.TempDir()},
-		client,
+		Config{
+			S3: s3.Config{
+				URL:    "http://key:secret@" + server.Listener.Addr().String(),
+				Region: "us-east-1",
+				Bucket: testS3Bucket,
+			},
+			Path: t.TempDir(),
+		},
 		slog.New(slog.DiscardHandler),
 	)
 	require.NoError(t, err)

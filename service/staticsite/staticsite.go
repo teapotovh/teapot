@@ -8,22 +8,12 @@ import (
 
 	"github.com/teapotovh/teapot/lib/httplog"
 	"github.com/teapotovh/teapot/lib/ldap"
+	"github.com/teapotovh/teapot/lib/ldap/users"
 	"github.com/teapotovh/teapot/lib/remotefiles"
 	"github.com/teapotovh/teapot/lib/run"
-	"github.com/teapotovh/teapot/lib/s3"
 	"github.com/teapotovh/teapot/lib/s3cache"
 	"github.com/teapotovh/teapot/lib/wellknown"
 )
-
-// S3Config configures the S3 blob store.
-type S3Config struct {
-	// URL is the S3 endpoint with optional credentials.
-	URL string
-	// Region is the S3 region.
-	Region string
-	// Cache is the S3 cache configuration.
-	Cache s3cache.S3CacheConfig
-}
 
 // WellKnownConfig configures well-known discovery.
 type WellKnownConfig struct {
@@ -60,9 +50,9 @@ type matrixClientTarget struct {
 type Config struct {
 	HTTPLog     httplog.HTTPLogConfig
 	LDAP        ldap.LDAPConfig
-	Users       UserCacheConfig
+	Users       users.CacheConfig
 	RemoteFiles remotefiles.Config
-	S3          S3Config
+	S3          s3cache.Config
 	WellKnown   WellKnownConfig
 }
 
@@ -73,7 +63,7 @@ type StaticSite struct {
 	httpLog     *httplog.HTTPLog
 	ldapFactory *ldap.Factory
 	users       Users
-	userCache   *UserCache
+	userCache   *users.Cache
 	files       Files
 	remoteFiles *remotefiles.RemoteFiles
 	wellKnown   wellknown.WellKnown
@@ -106,17 +96,12 @@ func NewStaticSite(config Config, logger *slog.Logger) (*StaticSite, error) {
 		return nil, fmt.Errorf("error while building LDAP factory: %w", err)
 	}
 
-	users, err := NewUserCache(config.Users, ldapFactory, logger.With("component", "users"))
+	userCache, err := users.NewCache(config.Users, ldapFactory, logger.With("component", "users"))
 	if err != nil {
 		return nil, fmt.Errorf("error while constructing user cache: %w", err)
 	}
 
-	client, err := s3.NewClient(config.S3.URL, config.S3.Region, nil)
-	if err != nil {
-		return nil, fmt.Errorf("error while creating the S3 client: %w", err)
-	}
-
-	blobs, err := s3cache.NewS3Cache(config.S3.Cache, client, logger.With("component", "s3cache"))
+	blobs, err := s3cache.NewS3Cache(config.S3, logger.With("component", "s3cache"))
 	if err != nil {
 		return nil, fmt.Errorf("error while building s3 cache: %w", err)
 	}
@@ -135,8 +120,8 @@ func NewStaticSite(config Config, logger *slog.Logger) (*StaticSite, error) {
 
 		httpLog:     httpLog,
 		ldapFactory: ldapFactory,
-		users:       users,
-		userCache:   users,
+		users:       userCache,
+		userCache:   userCache,
 		files:       remoteFilesAdapter{files: remoteFiles},
 		remoteFiles: remoteFiles,
 		wellKnown:   wellKnown,

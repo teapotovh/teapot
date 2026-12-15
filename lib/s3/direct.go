@@ -18,16 +18,17 @@ type Direct struct {
 }
 
 // NewDirect creates a direct S3 reader.
-func NewDirect(client *minio.Client, bucket string) (*Direct, error) {
-	if client == nil {
-		return nil, ErrClientRequired
-	}
-
-	if bucket == "" {
+func NewDirect(config Config) (*Direct, error) {
+	if config.Bucket == "" {
 		return nil, ErrBucketRequired
 	}
 
-	return &Direct{client: client, bucket: bucket}, nil
+	client, err := NewClient(config, nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return &Direct{client: client, bucket: config.Bucket}, nil
 }
 
 // Get implements Reader. It always reads from S3 and ignores the expected hash.

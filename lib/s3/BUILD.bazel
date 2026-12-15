@@ -7,6 +7,7 @@ go_library(
         "client.go",
         "direct.go",
         "errors.go",
+        "flag.go",
         "hash.go",
         "wideevent.go",
     ],
@@ -16,6 +17,7 @@ go_library(
         "//lib/wideevent",
         "@com_github_minio_minio_go_v7//:minio-go",
         "@com_github_minio_minio_go_v7//pkg/credentials",
+        "@com_github_spf13_pflag//:pflag",
     ],
 )
 
@@ -27,7 +29,6 @@ go_test(
         "@com_github_johannesboyne_gofakes3//:gofakes3",
         "@com_github_johannesboyne_gofakes3//backend/s3mem",
         "@com_github_minio_minio_go_v7//:minio-go",
-        "@com_github_minio_minio_go_v7//pkg/credentials",
         "@com_github_stretchr_testify//require",
     ],
 )

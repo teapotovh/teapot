@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/teapotovh/teapot/lib/s3"
 )
 
 func TestNewS3CacheCreatesPath(t *testing.T) {
@@ -15,8 +17,14 @@ func TestNewS3CacheCreatesPath(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "cache", "s3")
 
 	cache, err := NewS3Cache(
-		S3CacheConfig{Bucket: "bucket", Path: path},
-		nil,
+		Config{
+			S3: s3.Config{
+				URL:    "http://127.0.0.1:9000",
+				Region: "us-east-1",
+				Bucket: "bucket",
+			},
+			Path: path,
+		},
 		slog.New(slog.DiscardHandler),
 	)
 	require.NoError(t, err)

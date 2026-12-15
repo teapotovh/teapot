@@ -77,6 +77,7 @@ type step struct {
 	notified atomic.Bool
 	name     string
 	group    *errgroup.Group
+	stop     func()
 }
 
 // Context implements Step.
@@ -116,7 +117,7 @@ func (s *step) Wait() {
 	children := s.children
 	s.children = nil
 
-	if err := start(s.ctx, s.group, children); err != nil {
+	if err := start(s.ctx, s.group, children, s.stop); err != nil {
 		s.notifyError(err)
 	}
 }
@@ -138,7 +139,7 @@ type runnable struct {
 	timeout  time.Duration
 }
 
-func (r runnable) startup(ctx context.Context, group *errgroup.Group) error {
+func (r runnable) startup(ctx context.Context, group *errgroup.Group, stop func()) error {
 	r.logger.Debug("starting component", "name", r.name, "timeout", r.timeout)
 
 	stepper := &step{
@@ -148,6 +149,7 @@ func (r runnable) startup(ctx context.Context, group *errgroup.Group) error {
 		name:    r.name,
 		timeout: r.timeout,
 		group:   group,
+		stop:    stop,
 	}
 
 	group.Go(func() error {
@@ -176,6 +178,10 @@ func (r runnable) startup(ctx context.Context, group *errgroup.Group) error {
 
 func (r runnable) watch(stepper *step) error {
 	err := r.wrap(stepper)
+	if err == nil && stepper.Context().Err() == nil {
+		stepper.stop()
+	}
+
 	if err != nil {
 		// The outer component may still be waiting for this component to notify.
 		// Send the error to stop the startup wait early.
@@ -234,9 +240,9 @@ func (r *Run) Add(name string, run Runnable, timeout *time.Duration) {
 // start starts the components in order and stops at the first startup error.
 // Every component uses the same group, so a runtime failure anywhere cancels the
 // context of the whole tree and is returned by the group in Run.Run.
-func start(ctx context.Context, group *errgroup.Group, components []runnable) error {
+func start(ctx context.Context, group *errgroup.Group, components []runnable, stop func()) error {
 	for _, component := range components {
-		if err := component.startup(ctx, group); err != nil {
+		if err := component.startup(ctx, group, stop); err != nil {
 			return err
 		}
 	}
@@ -246,15 +252,18 @@ func start(ctx context.Context, group *errgroup.Group, components []runnable) er
 
 func (r *Run) Run(ctx context.Context) error {
 	ctx, cancel := context.WithCancelCause(ctx)
-	defer cancel(ErrOtherService)
+
+	stop := func() { cancel(ErrOtherService) }
+	defer stop()
 
 	group, ctx := errgroup.WithContext(ctx)
 
 	// This starts each service in the background, unless there is a failure at
 	// startup, in which case it returns immediately (or after the specified
 	// timeout) with an error. If a service startup succeeds, runtime errors
-	// cancel the context and are returned by the group.
-	if err := start(ctx, group, r.services); err != nil {
+	// cancel the context and are returned by the group. A service that returns
+	// without an error also stops the other services.
+	if err := start(ctx, group, r.services, stop); err != nil {
 		return fmt.Errorf("error while starting service: %w", err)
 	}
 

@@ -32,9 +32,9 @@ spec:
         - --ldap-root-dn=$(LDAP_BIND_DN)
         - --ldap-root-passwd=$(LDAP_BIND_PASSWORD)
         - --remotefiles-files-url=files-server:8147
-        - --staticsite-s3-url=http://$(S3_ID):$(S3_KEY)@garage01-garage.storage:3900
-        - --staticsite-s3-region=garage
-        - --s3cache-bucket=files
+        - --s3-url=http://$(S3_ID):$(S3_KEY)@garage01-garage.storage:3900
+        - --s3-region=garage
+        - --s3-bucket=files
         - --s3cache-path=/s3cache
         env:
         - name: LDAP_BIND_DN

@@ -32,11 +32,10 @@ var (
 	_ s3.Writer = (*S3Cache)(nil)
 )
 
-// S3CacheConfig is the config for a new S3Cache.
-type S3CacheConfig struct {
-	// Bucket is the S3 bucket objects are read from.
-	Bucket string
-
+// Config is the configuration for an S3Cache.
+type Config struct {
+	// S3 is the shared S3 configuration.
+	S3 s3.Config
 	// Path is the local directory used for cache storage. It should live on a
 	// volume dedicated to this cache.
 	Path string
@@ -62,13 +61,18 @@ type S3Cache struct {
 }
 
 // NewS3Cache creates an S3Cache.
-func NewS3Cache(config S3CacheConfig, client *minio.Client, logger *slog.Logger) (*S3Cache, error) {
+func NewS3Cache(config Config, logger *slog.Logger) (*S3Cache, error) {
 	if len(config.Path) <= 0 {
 		return nil, ErrS3CachePathRequired
 	}
 
-	if len(config.Bucket) <= 0 {
+	if len(config.S3.Bucket) <= 0 {
 		return nil, ErrS3CacheBucketRequired
+	}
+
+	client, err := s3.NewClient(config.S3, nil)
+	if err != nil {
+		return nil, fmt.Errorf("error while creating the S3 client: %w", err)
 	}
 
 	if err := os.MkdirAll(config.Path, DirFileMode); err != nil {
@@ -89,7 +93,7 @@ func NewS3Cache(config S3CacheConfig, client *minio.Client, logger *slog.Logger)
 		logger: logger,
 
 		path:   config.Path,
-		bucket: config.Bucket,
+		bucket: config.S3.Bucket,
 
 		client: client,
 		meta:   meta,
