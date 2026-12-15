@@ -45,8 +45,9 @@ type DB interface {
 	Resolve(ctx context.Context, uid int64, path string) (Inode, error)
 	// List returns up to limit children of parentID ordered by name, with names greater than after.
 	List(ctx context.Context, uid int64, parentID uint64, after string, limit int) ([]Inode, error)
-	// Put stores a file at path. It updates the inode if path exists.
-	Put(ctx context.Context, uid int64, path, s3Key string, hash Hash, size int64) error
+	// Put stores a file at path. It updates the inode if path exists and
+	// returns the stored inode.
+	Put(ctx context.Context, uid int64, path, s3Key string, hash Hash, size int64) (*Inode, error)
 	// Mkdir creates path, including any missing parents.
 	Mkdir(ctx context.Context, uid int64, path string) error
 	// Delete removes path.

@@ -134,10 +134,12 @@ func (f *fileSystem) Create(
 		return nil, false, storeError(err)
 	}
 
-	info, err = f.Stat(ctx, name)
-	if err != nil {
-		return nil, false, err
+	stored := writer.Inode()
+	if stored == nil {
+		return nil, false, fmt.Errorf("error while reading stored inode for %q: %w", name, store.ErrNoStoredInode)
 	}
+
+	info = fileInfo(*stored, name)
 
 	we.Created = !exists
 	we.Size = info.Size
