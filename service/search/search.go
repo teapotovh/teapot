@@ -62,7 +62,9 @@ func NewSearch(config Config, embedder Embedder, logger *slog.Logger) (*Search, 
 
 // Register implements grpcsrv.GRPCService.
 func (s *Search) Register(server *grpc.Server) {
-	searchpb.RegisterSearchServer(server, &Server{service: s})
+	srv := &Server{service: s}
+	searchpb.RegisterSearchServer(server, srv)
+	searchpb.RegisterIndexerServer(server, srv)
 }
 
 // Run implements run.Runnable.
