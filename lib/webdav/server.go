@@ -3,6 +3,7 @@ package webdav
 import (
 	"context"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -13,6 +14,10 @@ import (
 	daverr "github.com/teapotovh/teapot/lib/webdav/error"
 	"github.com/teapotovh/teapot/lib/webdav/internal"
 )
+
+// ErrDestinationOutsidePrefix is returned when a COPY or MOVE destination is
+// not under the prefix.
+var ErrDestinationOutsidePrefix = errors.New("webdav: destination is not under the prefix")
 
 // FileSystem is a WebDAV server backend.
 type FileSystem interface {
@@ -35,6 +40,7 @@ type FileSystem interface {
 // server.
 type Handler struct {
 	FileSystem FileSystem
+	Prefix     string
 }
 
 // ServeHTTP implements http.Handler.
@@ -44,7 +50,10 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	b := backend{h.FileSystem}
+	b := backend{
+		FileSystem: h.FileSystem,
+		Prefix:     strings.TrimSuffix(h.Prefix, "/"),
+	}
 	hh := internal.Handler{Backend: &b}
 	hh.ServeHTTP(w, r)
 }
@@ -60,6 +69,7 @@ func NewHTTPError(statusCode int, cause error) error {
 
 type backend struct {
 	FileSystem FileSystem
+	Prefix     string
 }
 
 func (b *backend) Options(r *http.Request) (caps []string, allow []string, err error) {
@@ -179,7 +189,7 @@ func (b *backend) PropPatch(r *http.Request, update *internal.PropertyUpdate) (*
 		return nil, err
 	}
 
-	resp := &internal.Response{Hrefs: []internal.Href{{Path: fi.Path}}}
+	resp := &internal.Response{Hrefs: []internal.Href{{Path: b.Prefix + fi.Path}}}
 
 	for _, set := range update.Set {
 		for _, raw := range set.Prop.Raw {
@@ -288,7 +298,12 @@ func (b *backend) Copy(r *http.Request, dest *internal.Href, recursive, overwrit
 		NoOverwrite: !overwrite,
 	}
 
-	created, err = b.FileSystem.Copy(r.Context(), r.URL.Path, dest.Path, &options)
+	dst, err := b.destination(dest)
+	if err != nil {
+		return false, err
+	}
+
+	created, err = b.FileSystem.Copy(r.Context(), r.URL.Path, dst, &options)
 	if os.IsExist(err) {
 		return false, &daverr.HTTPError{Code: http.StatusPreconditionFailed, Err: err}
 	}
@@ -301,12 +316,30 @@ func (b *backend) Move(r *http.Request, dest *internal.Href, overwrite bool) (cr
 		NoOverwrite: !overwrite,
 	}
 
-	created, err = b.FileSystem.Move(r.Context(), r.URL.Path, dest.Path, &options)
+	dst, err := b.destination(dest)
+	if err != nil {
+		return false, err
+	}
+
+	created, err = b.FileSystem.Move(r.Context(), r.URL.Path, dst, &options)
 	if os.IsExist(err) {
 		return false, &daverr.HTTPError{Code: http.StatusPreconditionFailed, Err: err}
 	}
 
 	return created, err
+}
+
+func (b *backend) destination(dest *internal.Href) (string, error) {
+	p, ok := strings.CutPrefix(dest.Path, b.Prefix)
+	if !ok || (p != "" && !strings.HasPrefix(p, "/")) {
+		return "", NewHTTPError(http.StatusBadGateway, ErrDestinationOutsidePrefix)
+	}
+
+	if p == "" {
+		return "/", nil
+	}
+
+	return p, nil
 }
 
 func (b *backend) propFindFile(propfind *internal.PropFind, fi *FileInfo) (*internal.Response, error) {
@@ -345,7 +378,7 @@ func (b *backend) propFindFile(propfind *internal.PropFind, fi *FileInfo) (*inte
 		}
 	}
 
-	return internal.NewPropFindResponse(fi.Path, propfind, props)
+	return internal.NewPropFindResponse(b.Prefix+fi.Path, propfind, props)
 }
 
 // BackendSuppliedHomeSet represents either a CalDAV calendar-home-set or a
