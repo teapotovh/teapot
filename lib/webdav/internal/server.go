@@ -46,13 +46,27 @@ func ServeError(w http.ResponseWriter, err error) {
 	http.Error(w, err.Error(), code)
 }
 
-func isContentXML(h http.Header) bool {
-	t, _, _ := mime.ParseMediaType(h.Get("Content-Type"))
-	return t == "application/xml" || t == "text/xml"
+func isContentXML(h http.Header) (bool, error) {
+	ct := h.Get("Content-Type")
+	if ct == "" {
+		return true, nil
+	}
+
+	t, _, err := mime.ParseMediaType(ct)
+	if err != nil {
+		return false, daverr.HTTPErrorf(http.StatusBadRequest, "webdav: malformed Content-Type: %w", err)
+	}
+
+	return t == "application/xml" || t == "text/xml", nil
 }
 
 func DecodeXMLRequest(r *http.Request, v any) error {
-	if !isContentXML(r.Header) {
+	ok, err := isContentXML(r.Header)
+	if err != nil {
+		return err
+	}
+
+	if !ok {
 		return daverr.HTTPErrorf(http.StatusBadRequest, "webdav: expected application/xml request")
 	}
 
@@ -214,7 +228,7 @@ func (h *Handler) handlePropfind(w http.ResponseWriter, r *http.Request) error {
 		// NOTE: properly handle PROPFIND requests without a body,
 		// regardless of the "Content-Type" header of the request.
 		propfind.AllProp = &struct{}{}
-	} else if isContentXML(r.Header) {
+	} else {
 		if err := DecodeXMLRequest(r, &propfind); err != nil {
 			return err
 		}
@@ -222,8 +236,6 @@ func (h *Handler) handlePropfind(w http.ResponseWriter, r *http.Request) error {
 		if err := validatePropFind(&propfind); err != nil {
 			return err
 		}
-	} else {
-		return daverr.HTTPErrorf(http.StatusBadRequest, "webdav: unsupported request body")
 	}
 
 	depth := DepthInfinity

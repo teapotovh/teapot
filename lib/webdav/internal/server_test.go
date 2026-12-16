@@ -187,8 +187,10 @@ func TestDecodeXMLRequest(t *testing.T) {
 		wantErr     bool
 		wantAllProp bool
 	}{
-		{name: "missing content type", contentType: "", body: body, wantErr: true},
+		{name: "missing content type", contentType: "", body: body, wantAllProp: true},
 		{name: "wrong content type", contentType: "application/json", body: body, wantErr: true},
+		{name: "malformed content type", contentType: "application/", body: body, wantErr: true},
+		{name: "malformed parameter", contentType: "application/xml; charset", body: body, wantErr: true},
 		{name: "application xml", contentType: "application/xml", body: body, wantAllProp: true},
 		{name: "text xml", contentType: "text/xml", body: body, wantAllProp: true},
 		{
@@ -426,6 +428,49 @@ func TestHandlePropfindValidation(t *testing.T) {
 
 			req := httptest.NewRequest(MethodPropFind, "/calendars/user", strings.NewReader(tt.body))
 			req.Header.Set("Content-Type", "application/xml")
+
+			w := httptest.NewRecorder()
+
+			h.ServeHTTP(w, req)
+
+			assert.Equal(t, tt.wantCode, w.Code)
+			assert.Equal(t, tt.wantCalls, backend.called)
+		})
+	}
+}
+
+func TestHandlePropfindContentType(t *testing.T) {
+	t.Parallel()
+
+	// Request body that rclone sends without a "Content-Type" header.
+	const body = `<?xml version="1.0"?>
+<d:propfind xmlns:d="DAV:"><d:prop><d:displayname/><d:getlastmodified/><d:getcontentlength/><d:resourcetype/></d:prop></d:propfind>`
+
+	tests := []struct {
+		name        string
+		contentType string
+		wantCode    int
+		wantCalls   bool
+	}{
+		{name: "missing content type", wantCode: http.StatusMultiStatus, wantCalls: true},
+		{name: "text xml", contentType: "text/xml", wantCode: http.StatusMultiStatus, wantCalls: true},
+		{name: "wrong content type", contentType: "application/json", wantCode: http.StatusBadRequest},
+		{name: "malformed content type", contentType: "application/", wantCode: http.StatusBadRequest},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			backend := &recordingPropFindBackend{}
+			h := &Handler{Backend: backend}
+
+			req := httptest.NewRequest(MethodPropFind, "/dav/", strings.NewReader(body))
+			req.Header.Set("Depth", "1")
+
+			if tt.contentType != "" {
+				req.Header.Set("Content-Type", tt.contentType)
+			}
 
 			w := httptest.NewRecorder()
 
