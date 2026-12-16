@@ -22,11 +22,13 @@ go_test(
     srcs = [
         "etag_test.go",
         "preconditions_test.go",
+        "server_test.go",
         "webdav_test.go",
     ],
     embed = [":webdav"],
     deps = [
         "//lib/webdav/error",
+        "//lib/webdav/internal",
         "@com_github_stretchr_testify//assert",
         "@com_github_stretchr_testify//require",
     ],

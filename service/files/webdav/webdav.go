@@ -66,6 +66,7 @@ func (wd *WebDav) Handler(prefix string) http.Handler {
 
 		handler := &libwebdav.Handler{
 			FileSystem: newFileSystem(session.FS()),
+			Prefix:     prefix,
 		}
 
 		handler.ServeHTTP(w, r)
