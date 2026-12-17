@@ -35,7 +35,7 @@ var ErrDestinationOtherHost = errors.New("webdav: destination is on another host
 type FileSystem interface {
 	Open(ctx context.Context, name string) (io.ReadCloser, error)
 	Stat(ctx context.Context, name string) (*FileInfo, error)
-	ReadDir(ctx context.Context, name string, recursive bool) ([]FileInfo, error)
+	ReadDir(ctx context.Context, name string) ([]FileInfo, error)
 	Create(
 		ctx context.Context,
 		name string,
@@ -166,10 +166,19 @@ func (b *backend) PropFind(
 		return nil, err
 	}
 
+	if depth == internal.DepthInfinity && fi.IsDir {
+		return nil, &daverr.HTTPError{
+			Code: http.StatusForbidden,
+			Err: &internal.Error{Raw: []internal.RawXMLValue{
+				*internal.NewRawXMLElement(internal.PropFindFiniteDepthName, nil, nil),
+			}},
+		}
+	}
+
 	var resps []internal.Response
 
 	if depth != internal.DepthZero && fi.IsDir {
-		children, err := b.FileSystem.ReadDir(r.Context(), r.URL.Path, depth == internal.DepthInfinity)
+		children, err := b.FileSystem.ReadDir(r.Context(), r.URL.Path)
 		if err != nil {
 			return nil, err
 		}
@@ -293,7 +302,7 @@ func (b *backend) Delete(r *http.Request) error {
 }
 
 func (b *backend) Mkcol(r *http.Request) error {
-	if r.Header.Get("Content-Type") != "" {
+	if !internal.IsRequestBodyEmpty(r) {
 		return daverr.HTTPErrorf(
 			http.StatusUnsupportedMediaType,
 			"webdav: request body not supported in MKCOL request",
