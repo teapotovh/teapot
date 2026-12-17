@@ -139,9 +139,9 @@ func (s *StaticSite) serveTarget(
 	}
 
 	if inode.Kind == remotefiles.KindDirectory {
-		if target != SiteRoot && !strings.HasSuffix(r.URL.Path, "/") {
+		if !strings.HasSuffix(r.URL.Path, "/") {
 			// The path is relative and always stays on the same host.
-			http.Redirect(w, r, r.URL.Path+"/", http.StatusFound) //nolint:gosec
+			http.Redirect(w, r, r.URL.EscapedPath()+"/", http.StatusFound) //nolint:gosec
 
 			return nil
 		}
