@@ -121,7 +121,10 @@ func main() {
 	}
 
 	if slices.Contains(*components, "webdav") {
-		webdav, err := webdav.NewWebDav(files, webdav.WebDavConfig{}, logger.With("sub", "webdav"))
+		// The web and webdav components share the httplog flags.
+		config := webdav.WebDavConfig{HTTPLog: getWebConfig().HTTPLog}
+
+		webdav, err := webdav.NewWebDav(files, config, logger.With("sub", "webdav"))
 		if err != nil {
 			logger.Error("error while initiating the webdav subsystem", "err", err)
 			os.Exit(CodeWebDav)
