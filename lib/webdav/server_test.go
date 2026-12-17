@@ -91,7 +91,7 @@ func TestHandlerPrefixPropFind(t *testing.T) {
 		}
 	}
 
-	assert.Equal(t, []string{"/dav/", "/dav/site.teapot.ovh", "/dav/test.txt"}, hrefs)
+	assert.Equal(t, []string{"/dav/", "/dav/site.teapot.ovh/", "/dav/test.txt"}, hrefs)
 }
 
 func TestHandlerPrefixCopyMove(t *testing.T) {
@@ -107,34 +107,47 @@ func TestHandlerPrefixCopyMove(t *testing.T) {
 		{
 			name:        "copy",
 			method:      MethodCopy,
-			destination: "http://www.example.com/dav/copy.txt",
+			destination: "http://example.com/dav/copy.txt",
 			code:        http.StatusCreated,
 			dest:        "/copy.txt",
 		},
 		{
 			name:        "move",
 			method:      MethodMove,
-			destination: "http://www.example.com/dav/moved.txt",
+			destination: "http://example.com/dav/moved.txt",
 			code:        http.StatusCreated,
 			dest:        "/moved.txt",
 		},
 		{
 			name:        "sibling with same name start",
 			method:      MethodCopy,
-			destination: "http://www.example.com/dav/src.txt.bak",
+			destination: "http://example.com/dav/src.txt.bak",
 			code:        http.StatusCreated,
 			dest:        "/src.txt.bak",
 		},
 		{
+			name:        "path only",
+			method:      MethodCopy,
+			destination: "/dav/copy.txt",
+			code:        http.StatusCreated,
+			dest:        "/copy.txt",
+		},
+		{
+			name:        "other host",
+			method:      MethodCopy,
+			destination: "http://www.example.com/dav/copy.txt",
+			code:        http.StatusBadGateway,
+		},
+		{
 			name:        "outside prefix",
 			method:      MethodMove,
-			destination: "http://www.example.com/other/moved.txt",
+			destination: "http://example.com/other/moved.txt",
 			code:        http.StatusBadGateway,
 		},
 		{
 			name:        "prefix as name start",
 			method:      MethodCopy,
-			destination: "http://www.example.com/davx/copy.txt",
+			destination: "http://example.com/davx/copy.txt",
 			code:        http.StatusBadGateway,
 		},
 	}
@@ -170,8 +183,8 @@ func TestHandlerForbiddenPaths(t *testing.T) {
 		{name: "move to self", method: MethodMove, path: "/a", destination: "/dav/a/"},
 		{name: "copy into source", method: MethodCopy, path: "/a", destination: "/dav/a/b"},
 		{name: "move to parent", method: MethodMove, path: "/a/b", destination: "/dav/a"},
-		{name: "copy to root", method: MethodCopy, path: "/x", destination: "http://www.example.com/dav/"},
-		{name: "move to root", method: MethodMove, path: "/x", destination: "http://www.example.com/dav"},
+		{name: "copy to root", method: MethodCopy, path: "/x", destination: "http://example.com/dav/"},
+		{name: "move to root", method: MethodMove, path: "/x", destination: "http://example.com/dav"},
 		{name: "move root", method: MethodMove, path: "/", destination: "/dav/x"},
 		{name: "delete root", method: http.MethodDelete, path: "/"},
 		{name: "delete root without slash", method: http.MethodDelete, path: ""},

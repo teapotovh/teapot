@@ -27,6 +27,10 @@ var ErrRootPath = errors.New("webdav: cannot change the root")
 // MOVE are the same, or when one contains the other.
 var ErrPathOverlap = errors.New("webdav: source and destination overlap")
 
+// ErrDestinationOtherHost is returned when the destination of a COPY or MOVE is
+// on another host.
+var ErrDestinationOtherHost = errors.New("webdav: destination is on another host")
+
 // FileSystem is a WebDAV server backend.
 type FileSystem interface {
 	Open(ctx context.Context, name string) (io.ReadCloser, error)
@@ -310,7 +314,7 @@ func (b *backend) Copy(r *http.Request, dest *internal.Href, recursive, overwrit
 		NoOverwrite: !overwrite,
 	}
 
-	dst, err := b.destination(dest)
+	dst, err := b.destination(r, dest)
 	if err != nil {
 		return false, err
 	}
@@ -332,7 +336,7 @@ func (b *backend) Move(r *http.Request, dest *internal.Href, overwrite bool) (cr
 		NoOverwrite: !overwrite,
 	}
 
-	dst, err := b.destination(dest)
+	dst, err := b.destination(r, dest)
 	if err != nil {
 		return false, err
 	}
@@ -349,7 +353,11 @@ func (b *backend) Move(r *http.Request, dest *internal.Href, overwrite bool) (cr
 	return created, err
 }
 
-func (b *backend) destination(dest *internal.Href) (string, error) {
+func (b *backend) destination(r *http.Request, dest *internal.Href) (string, error) {
+	if dest.Host != "" && dest.Host != r.Host {
+		return "", NewHTTPError(http.StatusBadGateway, ErrDestinationOtherHost)
+	}
+
 	p, ok := strings.CutPrefix(dest.Path, b.Prefix)
 	if !ok || (p != "" && !strings.HasPrefix(p, "/")) {
 		return "", NewHTTPError(http.StatusBadGateway, ErrDestinationOutsidePrefix)
@@ -411,7 +419,12 @@ func (b *backend) propFindFile(propfind *internal.PropFind, fi *FileInfo) (*inte
 		}
 	}
 
-	return internal.NewPropFindResponse(b.Prefix+fi.Path, propfind, props)
+	href := b.Prefix + fi.Path
+	if fi.IsDir && !strings.HasSuffix(href, "/") {
+		href += "/"
+	}
+
+	return internal.NewPropFindResponse(href, propfind, props)
 }
 
 // BackendSuppliedHomeSet represents either a CalDAV calendar-home-set or a
