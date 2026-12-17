@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"path"
 	"slices"
@@ -119,20 +120,8 @@ func (d *memDB) Put(_ context.Context, uid int64, pth, s3Key string, hash Hash, 
 		return nil, err
 	}
 
-	if d.quota > 0 {
-		var usage int64
-
-		for _, inode := range d.state.inodes[uid] {
-			if inode.Deleted || inode.Kind != KindFile || inode.NodeID == existing.NodeID {
-				continue
-			}
-
-			usage += inode.Size
-		}
-
-		if usage+size > d.quota {
-			return nil, ErrQuotaExceeded
-		}
+	if d.quota > 0 && d.usageLocked(uid, existing.NodeID)+size > d.quota {
+		return nil, ErrQuotaExceeded
 	}
 
 	revision := d.allocateRevisionLocked(uid)
@@ -160,6 +149,28 @@ func (d *memDB) Put(_ context.Context, uid int64, pth, s3Key string, hash Hash, 
 	nodes[nodeID] = inode
 
 	return &inode, nil
+}
+
+// Available implements DB.
+func (d *memDB) Available(_ context.Context, uid int64, pth string) (int64, error) {
+	if d.quota <= 0 {
+		return math.MaxInt64, nil
+	}
+
+	clean, err := fs.CleanPath(pth)
+	if err != nil {
+		return 0, err
+	}
+
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	existing, err := d.resolveLocked(uid, clean)
+	if err != nil && !errors.Is(err, ErrNotFound) {
+		return 0, err
+	}
+
+	return max(d.quota-d.usageLocked(uid, existing.NodeID), 0), nil
 }
 
 // Mkdir implements DB.
@@ -351,6 +362,20 @@ func (d *memDB) resolveLocked(uid int64, clean string) (Inode, error) {
 	}
 
 	return current, nil
+}
+
+func (d *memDB) usageLocked(uid int64, exclude uint64) int64 {
+	var used int64
+
+	for _, inode := range d.state.inodes[uid] {
+		if inode.Deleted || inode.Kind != KindFile || inode.NodeID == exclude {
+			continue
+		}
+
+		used += inode.Size
+	}
+
+	return used
 }
 
 func (d *memDB) allocateRevisionLocked(uid int64) uint64 {

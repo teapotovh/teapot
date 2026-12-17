@@ -184,6 +184,49 @@ func TestFSQuota(t *testing.T) {
 	}
 }
 
+func TestFSQuotaWrite(t *testing.T) {
+	t.Parallel()
+
+	store, ctx := newTestStoreWith(t, newMemDB(10), newMemBlob())
+	fs := store.For(1010)
+
+	if err := put(ctx, fs, "/f", bytes.NewBufferString("123456")); err != nil {
+		t.Fatalf("Put: %v", err)
+	}
+
+	for path, want := range map[string]int64{"/f": 10, "/g": 4} {
+		available, err := fs.Available(ctx, path)
+		if err != nil {
+			t.Fatalf("Available(%q): %v", path, err)
+		}
+
+		if available != want {
+			t.Errorf("Available(%q) = %d, want %d", path, available, want)
+		}
+	}
+
+	writer, err := fs.Put(ctx, "/g")
+	if err != nil {
+		t.Fatalf("Put: %v", err)
+	}
+
+	if _, err := writer.Write([]byte("1234")); err != nil {
+		t.Fatalf("Write: %v", err)
+	}
+
+	if _, err := writer.Write([]byte("5")); !errors.Is(err, ErrQuotaExceeded) {
+		t.Errorf("Write over quota error = %v, want %v", err, ErrQuotaExceeded)
+	}
+
+	if _, err := writer.WriteAt([]byte("5"), 4); !errors.Is(err, ErrQuotaExceeded) {
+		t.Errorf("WriteAt over quota error = %v, want %v", err, ErrQuotaExceeded)
+	}
+
+	if err := writer.Abort(); err != nil {
+		t.Fatalf("Abort: %v", err)
+	}
+}
+
 func TestFSNameValidation(t *testing.T) {
 	t.Parallel()
 

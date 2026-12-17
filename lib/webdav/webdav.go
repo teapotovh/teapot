@@ -18,6 +18,8 @@ type FileInfo struct {
 type CreateOptions struct {
 	IfMatch     ConditionalMatch
 	IfNoneMatch ConditionalMatch
+	// ContentLength is the size of the body in bytes, or -1 if it is not known.
+	ContentLength int64
 }
 
 type RemoveAllOptions struct {

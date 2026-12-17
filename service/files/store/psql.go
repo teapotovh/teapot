@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"path"
 	"strings"
 	"time"
@@ -192,14 +193,12 @@ func (p *PSQL) Put(
 	}
 
 	if p.quota > 0 {
-		var usage int64
-
-		err := tx.QueryRow(ctx, usageQuery, uid, storedFile, int64(existing.NodeID)).Scan(&usage) //nolint:gosec
+		used, err := usage(ctx, tx, uid, existing.NodeID)
 		if err != nil {
-			return nil, fmt.Errorf("error while reading the usage: %w", err)
+			return nil, err
 		}
 
-		if usage+size > p.quota {
+		if used+size > p.quota {
 			return nil, ErrQuotaExceeded
 		}
 	}
@@ -231,6 +230,25 @@ func (p *PSQL) Put(
 	}
 
 	return &stored, nil
+}
+
+// Available implements DB.
+func (p *PSQL) Available(ctx context.Context, uid int64, pth string) (int64, error) {
+	if p.quota <= 0 {
+		return math.MaxInt64, nil
+	}
+
+	existing, err := resolve(ctx, p.pool, uid, pth)
+	if err != nil && !errors.Is(err, ErrNotFound) {
+		return 0, err
+	}
+
+	used, err := usage(ctx, p.pool, uid, existing.NodeID)
+	if err != nil {
+		return 0, err
+	}
+
+	return max(p.quota-used, 0), nil
 }
 
 // Mkdir implements DB.
@@ -505,6 +523,17 @@ func resolveParent(ctx context.Context, q querier, uid int64, pth string) (Inode
 	}
 
 	return inode, nil
+}
+
+func usage(ctx context.Context, q querier, uid int64, exclude uint64) (int64, error) {
+	var used int64
+
+	err := q.QueryRow(ctx, usageQuery, uid, storedFile, int64(exclude)).Scan(&used) //nolint:gosec
+	if err != nil {
+		return 0, fmt.Errorf("error while reading the usage: %w", err)
+	}
+
+	return used, nil
 }
 
 func resolve(ctx context.Context, q querier, uid int64, pth string) (Inode, error) {

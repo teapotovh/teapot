@@ -121,13 +121,24 @@ func (f *fileSystem) Create(
 		return nil, false, libwebdav.NewHTTPError(http.StatusPreconditionFailed, err)
 	}
 
+	if options.ContentLength > 0 {
+		available, err := f.fs.Available(ctx, name)
+		if err != nil {
+			return nil, false, storeError(err)
+		}
+
+		if options.ContentLength > available {
+			return nil, false, storeError(store.ErrQuotaExceeded)
+		}
+	}
+
 	writer, err := f.fs.Put(ctx, name)
 	if err != nil {
 		return nil, false, storeError(err)
 	}
 
 	if _, err := io.Copy(writer, body); err != nil {
-		return nil, false, errors.Join(err, writer.Abort())
+		return nil, false, errors.Join(storeError(err), writer.Abort())
 	}
 
 	if err := writer.Close(); err != nil {
@@ -396,7 +407,7 @@ func (f *fileSystem) copy(
 	}
 
 	if _, err := io.Copy(writer, file); err != nil {
-		return errors.Join(err, writer.Abort(), file.Close())
+		return errors.Join(storeError(err), writer.Abort(), file.Close())
 	}
 
 	if err := writer.Close(); err != nil {

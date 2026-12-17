@@ -38,6 +38,9 @@ type DB interface {
 	// Put stores a file at path. It updates the inode if path exists and
 	// returns the stored inode.
 	Put(ctx context.Context, uid int64, path, s3Key string, hash Hash, size int64) (*Inode, error)
+	// Available returns the number of bytes that can be stored at path without
+	// going over the quota. It returns math.MaxInt64 if there is no quota.
+	Available(ctx context.Context, uid int64, path string) (int64, error)
 	// Mkdir creates path, including any missing parents.
 	Mkdir(ctx context.Context, uid int64, path string) error
 	// Delete removes path.

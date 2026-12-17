@@ -234,8 +234,9 @@ func (b *backend) Put(w http.ResponseWriter, r *http.Request) error {
 	ifMatch := IfMatch(r.Header)
 
 	opts := CreateOptions{
-		IfNoneMatch: ifNoneMatch,
-		IfMatch:     ifMatch,
+		IfNoneMatch:   ifNoneMatch,
+		IfMatch:       ifMatch,
+		ContentLength: r.ContentLength,
 	}
 
 	fi, created, err := b.FileSystem.Create(r.Context(), r.URL.Path, r.Body, &opts)

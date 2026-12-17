@@ -221,19 +221,17 @@ func (web *Web) BrowseDialogUpload(w http.ResponseWriter, r *http.Request) (resu
 
 				if size, writeErr = io.Copy(writer, part); writeErr != nil {
 					writeErr = errors.Join(writeErr, writer.Abort())
-
-					w.WriteHeader(http.StatusBadRequest)
-
-					return dialogError{err: fmt.Errorf("error while writing file %q: %w", rel, writeErr)}, nil
+				} else {
+					writeErr = writer.Close()
 				}
 
-				if writeErr = writer.Close(); writeErr != nil {
-					if errors.Is(writeErr, store.ErrQuotaExceeded) {
-						w.WriteHeader(http.StatusInsufficientStorage)
+				if errors.Is(writeErr, store.ErrQuotaExceeded) {
+					w.WriteHeader(http.StatusInsufficientStorage)
 
-						return dialogError{err: store.ErrQuotaExceeded}, nil
-					}
+					return dialogError{err: store.ErrQuotaExceeded}, nil
+				}
 
+				if writeErr != nil {
 					w.WriteHeader(http.StatusBadRequest)
 
 					return dialogError{err: fmt.Errorf("error while writing file %q: %w", rel, writeErr)}, nil

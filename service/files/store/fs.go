@@ -142,6 +142,11 @@ func (f *FS) Put(ctx context.Context, name string) (FileWriter, error) {
 		return nil, err
 	}
 
+	limit, err := f.Available(ctx, name)
+	if err != nil {
+		return nil, err
+	}
+
 	key := fmt.Sprintf("%d/%s", f.uid, uuid.New().String())
 
 	writer, err := f.store.blob.Put(ctx, key)
@@ -152,22 +157,35 @@ func (f *FS) Put(ctx context.Context, name string) (FileWriter, error) {
 	return &fileWriter{
 		ctx: ctx,
 
-		fs:   f,
-		path: name,
-		key:  key,
-		blob: writer,
+		fs:    f,
+		path:  name,
+		key:   key,
+		blob:  writer,
+		limit: limit,
 
 		start: time.Now(),
 	}, nil
 }
 
+// Available returns the number of bytes that can be stored at path without
+// going over the quota.
+func (f *FS) Available(ctx context.Context, path string) (int64, error) {
+	available, err := f.store.db.Available(ctx, f.uid, path)
+	if err != nil {
+		return 0, fmt.Errorf("error while reading the available space for %q: %w", path, err)
+	}
+
+	return available, nil
+}
+
 type fileWriter struct {
 	ctx context.Context
 
-	fs   *FS
-	path string
-	key  string
-	blob s3.Upload
+	fs    *FS
+	path  string
+	key   string
+	blob  s3.Upload
+	limit int64
 
 	start time.Time
 
@@ -186,6 +204,10 @@ func (w *fileWriter) WriteAt(p []byte, off int64) (int, error) {
 		return 0, fmt.Errorf("error while writing to closed file %q: %w", w.path, os.ErrClosed)
 	}
 
+	if off > w.limit || int64(len(p)) > w.limit-off {
+		return 0, fmt.Errorf("error while writing to %q: %w", w.path, ErrQuotaExceeded)
+	}
+
 	n, err := w.blob.WriteAt(p, off)
 
 	if end := off + int64(n); end > w.size {
@@ -202,6 +224,10 @@ func (w *fileWriter) Write(p []byte) (int, error) {
 
 	if w.closed {
 		return 0, fmt.Errorf("error while writing to closed file %q: %w", w.path, os.ErrClosed)
+	}
+
+	if int64(len(p)) > w.limit-w.size {
+		return 0, fmt.Errorf("error while writing to %q: %w", w.path, ErrQuotaExceeded)
 	}
 
 	n, err := w.blob.WriteAt(p, w.size)
