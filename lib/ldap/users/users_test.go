@@ -18,7 +18,7 @@ func TestCacheRefresh(t *testing.T) {
 
 	lister := &fakeLister{users: []ldap.User{
 		{Username: "alice", UID: 1000},
-		{Username: "bob", UID: 1001},
+		{Username: "Bob", UID: 1001},
 	}}
 
 	cache, err := newCache(CacheConfig{Interval: time.Minute}, nil, lister, nil)
@@ -38,6 +38,11 @@ func TestCacheRefresh(t *testing.T) {
 	uid, ok = cache.UID("bob")
 	if !ok || uid != 1001 {
 		t.Fatalf("UID(bob) = (%d, %v), want (1001, true)", uid, ok)
+	}
+
+	uid, ok = cache.UID("Alice")
+	if !ok || uid != 1000 {
+		t.Fatalf("UID(Alice) = (%d, %v), want (1000, true)", uid, ok)
 	}
 
 	if _, ok := cache.UID("carol"); ok {

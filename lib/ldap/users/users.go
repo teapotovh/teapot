@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -107,13 +108,14 @@ func (c *Cache) List(_ context.Context) ([]ldap.User, error) {
 }
 
 // UID returns the uid of a username and reports whether the user is cached.
+// The username is compared without case, as LDAP compares uid values.
 func (c *Cache) UID(username string) (int64, bool) {
 	current := c.state.Load()
 	if current == nil {
 		return 0, false
 	}
 
-	uid, ok := current.byName[username]
+	uid, ok := current.byName[strings.ToLower(username)]
 
 	return uid, ok
 }
@@ -157,7 +159,7 @@ func (c *Cache) refresh(ctx context.Context) error {
 	byName := make(map[string]int64, len(list))
 
 	for _, user := range list {
-		byName[user.Username] = int64(user.UID)
+		byName[strings.ToLower(user.Username)] = int64(user.UID)
 	}
 
 	c.state.Store(&snapshot{
