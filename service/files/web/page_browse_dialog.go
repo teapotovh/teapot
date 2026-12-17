@@ -120,7 +120,7 @@ func (web *Web) BrowseDialogNewFolder(w http.ResponseWriter, r *http.Request) (r
 			return nil, webhandler.NewInternalError(err, nil)
 		}
 
-		if err := session.FS().Mkdir(ctx, storePath(dir)); err != nil {
+		if err := session.FS().MkdirAll(ctx, storePath(dir)); err != nil {
 			w.WriteHeader(http.StatusBadRequest)
 			return dialogError{err: fmt.Errorf("error while creating folder %q: %w", dir, err)}, nil
 		}

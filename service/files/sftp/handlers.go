@@ -85,7 +85,7 @@ func (h *handler) Filecmd(request *sftplib.Request) (err error) {
 
 	switch request.Method {
 	case requestMethodMkdir:
-		return storeError(h.fs.Mkdir(ctx, request.Filepath))
+		return storeError(h.fs.MkdirAll(ctx, request.Filepath))
 	case requestMethodRemove, requestMethodRmdir:
 		return storeError(h.fs.Delete(ctx, request.Filepath))
 	case requestMethodRename, requestMethodPosixRename:
@@ -256,7 +256,7 @@ func (f fileInfo) Sys() any {
 
 func storeError(err error) error {
 	switch {
-	case errors.Is(err, store.ErrNotFound):
+	case errors.Is(err, store.ErrNotFound), errors.Is(err, store.ErrParentNotFound):
 		return sftplib.ErrSSHFxNoSuchFile
 	case errors.Is(err, store.ErrAlreadyExists),
 		errors.Is(err, store.ErrNotEmpty),

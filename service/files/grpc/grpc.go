@@ -84,7 +84,7 @@ func toStatusError(err error) error {
 		return status.Error(codes.Canceled, err.Error())
 	case errors.Is(err, context.DeadlineExceeded):
 		return status.Error(codes.DeadlineExceeded, err.Error())
-	case errors.Is(err, store.ErrNotFound):
+	case errors.Is(err, store.ErrNotFound), errors.Is(err, store.ErrParentNotFound):
 		return status.Error(codes.NotFound, err.Error())
 	case errors.Is(err, store.ErrNotDirectory):
 		return status.Error(codes.FailedPrecondition, err.Error())

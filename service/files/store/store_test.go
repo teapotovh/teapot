@@ -257,8 +257,16 @@ func TestFSMkdirParents(t *testing.T) {
 	store, ctx := newTestStore(t)
 	fs := store.For(1008)
 
-	if err := fs.Mkdir(ctx, "/a/b/c"); err != nil {
-		t.Fatalf("Mkdir: %v", err)
+	if err := fs.Mkdir(ctx, "/a/b/c"); !errors.Is(err, ErrParentNotFound) {
+		t.Fatalf("Mkdir without parent error = %v, want parent not found", err)
+	}
+
+	if _, err := fs.Stat(ctx, "/a"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("Stat parent error = %v, want not found", err)
+	}
+
+	if err := fs.MkdirAll(ctx, "/a/b/c"); err != nil {
+		t.Fatalf("MkdirAll: %v", err)
 	}
 
 	for _, path := range []string{"/a", "/a/b", "/a/b/c"} {
@@ -282,6 +290,29 @@ func TestFSMkdirParents(t *testing.T) {
 
 	if err := fs.Mkdir(ctx, "/a/b/file/child"); !errors.Is(err, ErrNotDirectory) {
 		t.Fatalf("Mkdir below file error = %v, want not directory", err)
+	}
+}
+
+func TestFSMissingParent(t *testing.T) {
+	t.Parallel()
+
+	store, ctx := newTestStore(t)
+	fs := store.For(1012)
+
+	if err := put(ctx, fs, "/a/f", bytes.NewBufferString("x")); !errors.Is(err, ErrParentNotFound) {
+		t.Fatalf("Put error = %v, want parent not found", err)
+	}
+
+	if err := put(ctx, fs, "/f", bytes.NewBufferString("x")); err != nil {
+		t.Fatalf("Put: %v", err)
+	}
+
+	if err := fs.Rename(ctx, "/f", "/a/f"); !errors.Is(err, ErrParentNotFound) {
+		t.Fatalf("Rename error = %v, want parent not found", err)
+	}
+
+	if err := fs.Rename(ctx, "/g", "/h"); !errors.Is(err, ErrNotFound) || errors.Is(err, ErrParentNotFound) {
+		t.Fatalf("Rename missing source error = %v, want not found", err)
 	}
 }
 
