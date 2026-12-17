@@ -278,41 +278,45 @@ func TestWellKnownRedirects(t *testing.T) {
 	}
 }
 
-func TestHandleRootWithoutSlashServesIndex(t *testing.T) {
-	t.Parallel()
-
-	site := newTestSite(t, map[string]testFile{
-		"/site.teapot.ovh":            {kind: remotefiles.KindDirectory},
-		"/site.teapot.ovh/index.html": {kind: remotefiles.KindFile, data: "hello"},
-	})
-
-	recorder := serve(t, site, http.MethodGet, "/~alice", nil)
-
-	if recorder.Code != http.StatusOK {
-		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusOK)
-	}
-
-	if recorder.Body.String() != "hello" {
-		t.Fatalf("body = %q, want %q", recorder.Body.String(), "hello")
-	}
-}
-
 func TestHandleRedirectsDirectory(t *testing.T) {
 	t.Parallel()
 
 	site := newTestSite(t, map[string]testFile{
-		"/site.teapot.ovh":     {kind: remotefiles.KindDirectory},
-		"/site.teapot.ovh/foo": {kind: remotefiles.KindDirectory},
+		"/site.teapot.ovh":         {kind: remotefiles.KindDirectory},
+		"/site.teapot.ovh/foo":     {kind: remotefiles.KindDirectory},
+		"/site.teapot.ovh/a?b":     {kind: remotefiles.KindDirectory},
+		"/site.teapot.ovh/a#b":     {kind: remotefiles.KindDirectory},
+		"/site.teapot.ovh/a%b":     {kind: remotefiles.KindDirectory},
+		"/site.teapot.ovh/a b/c d": {kind: remotefiles.KindDirectory},
 	})
 
-	recorder := serve(t, site, http.MethodGet, "/~alice/foo", nil)
-
-	if recorder.Code != http.StatusFound {
-		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusFound)
+	tests := []struct {
+		name     string
+		path     string
+		location string
+	}{
+		{name: "root", path: "/~alice", location: "/~alice/"},
+		{name: "directory", path: "/~alice/foo", location: "/~alice/foo/"},
+		{name: "question mark", path: "/~alice/a%3Fb", location: "/~alice/a%3Fb/"},
+		{name: "hash", path: "/~alice/a%23b", location: "/~alice/a%23b/"},
+		{name: "percent", path: "/~alice/a%25b", location: "/~alice/a%25b/"},
+		{name: "space", path: "/~alice/a%20b/c%20d", location: "/~alice/a%20b/c%20d/"},
 	}
 
-	if got := recorder.Header().Get("Location"); got != "/~alice/foo/" {
-		t.Fatalf("Location = %q, want %q", got, "/~alice/foo/")
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			recorder := serve(t, site, http.MethodGet, test.path, nil)
+
+			if recorder.Code != http.StatusFound {
+				t.Fatalf("status = %d, want %d", recorder.Code, http.StatusFound)
+			}
+
+			if got := recorder.Header().Get("Location"); got != test.location {
+				t.Fatalf("Location = %q, want %q", got, test.location)
+			}
+		})
 	}
 }
 
