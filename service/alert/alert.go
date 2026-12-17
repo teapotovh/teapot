@@ -88,22 +88,22 @@ func (a *Alert) Run(step run.Step) error {
 
 	step.Notify()
 
-	select {
-	case <-ctx.Done():
-		return nil
-	case alert := <-a.alerts:
-		logger := a.logger.With("alert", alert.ID)
-		logger.Info("sending alert", "title", alert.Title, "time", alert.Time, "labels", alert.Labels)
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case alert := <-a.alerts:
+			logger := a.logger.With("alert", alert.ID)
+			logger.Info("sending alert", "title", alert.Title, "time", alert.Time, "labels", alert.Labels)
 
-		id, err := a.createGitHubIssue(ctx, alert)
-		if err != nil {
-			return fmt.Errorf("error while creating issue for alert: %w", err)
+			id, err := a.createGitHubIssue(ctx, alert)
+			if err != nil {
+				return fmt.Errorf("error while creating issue for alert: %w", err)
+			}
+
+			logger.Info("opened GitHub issue for alert", "issue", id)
 		}
-
-		logger.Info("opened GitHub issue for alert", "issue", id)
 	}
-
-	return nil
 }
 
 func (a *Alert) Fire(alert AlertData) {

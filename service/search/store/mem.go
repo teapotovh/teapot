@@ -140,10 +140,9 @@ func (m *Mem) Ping(_ context.Context) error {
 }
 
 // Run implements run.Runnable.
-//
-// This is a no-op.
 func (m *Mem) Run(step run.Step) error {
 	step.Notify()
+	<-step.Context().Done()
 
 	return nil
 }

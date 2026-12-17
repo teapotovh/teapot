@@ -6,10 +6,11 @@
 // component fails to start, or the startup timeout expires, Run.Run stops and
 // returns the error.
 //
-// After all components start, Run.Run waits until the context is canceled or a
-// component fails. If one component fails, Run.Run cancels the context of all
-// components and returns the error. A panic in a component becomes an error
-// too.
+// After all components start, Run.Run waits until the context is canceled, a
+// component fails, or a component returns nil. If one component fails,
+// Run.Run cancels the context of all components and returns the error. If one
+// component returns nil, Run.Run cancels the context of all components and
+// returns nil. A panic in a component becomes an error too.
 //
 // Run calls [Runnable.Run] at most once. If Runnable.Run returns an error, the
 // whole process stops. When the context passed to Runnable.Run is canceled, the
@@ -61,8 +62,10 @@ type Step interface {
 
 // Runnable is a long-running component.
 //
-// Run is called at most once. A returned error stops the whole process. A
-// canceled context means that the process will stop soon, so Run must return.
+// Run is called at most once. A returned error stops the whole process.
+// Returning nil also stops the whole process, so a long-running component must
+// wait for the context to be canceled before it returns nil. A canceled context
+// means that the process will stop soon, so Run must return.
 type Runnable interface {
 	Run(step Step) error
 }

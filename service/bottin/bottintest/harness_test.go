@@ -50,10 +50,6 @@ func (testStep) Add(string, run.Runnable) {}
 
 func (testStep) Wait() {}
 
-func noopStep() testStep {
-	return testStep{ctx: context.Background(), notify: func() {}}
-}
-
 func readyStep(ctx context.Context, ready func()) testStep {
 	return testStep{ctx: ctx, notify: ready}
 }
@@ -77,7 +73,35 @@ func newTestServerWithACL(t *testing.T, acl []string) *testServer {
 	}, logger)
 	require.NoError(t, err)
 
-	require.NoError(t, server.Run(noopStep()))
+	bottinCtx, stopBottin := context.WithCancel(context.Background())
+	bottinReady := make(chan struct{})
+	bottinDone := make(chan error, 1)
+
+	go func() {
+		bottinDone <- server.Run(readyStep(bottinCtx, func() {
+			close(bottinReady)
+		}))
+	}()
+
+	t.Cleanup(func() {
+		stopBottin()
+
+		select {
+		case err := <-bottinDone:
+			require.NoError(t, err)
+		case <-time.After(2 * time.Second):
+			t.Error("bottin did not shut down within two seconds")
+		}
+	})
+
+	select {
+	case <-bottinReady:
+	case err := <-bottinDone:
+		require.NoError(t, err, "bottin stopped before becoming ready")
+	case <-time.After(5 * time.Second):
+		t.Fatal("bottin did not become ready within five seconds")
+	}
+
 	seed(t, server)
 
 	ldapServer, err := ldapsrv.NewServer[bottin.State](ldapsrv.LDAPSrvConfig{
