@@ -126,11 +126,11 @@ func (m *Mem) DeleteCalendarObject(ctx context.Context, path Path) error {
 	return nil
 }
 
-// Run implements run.Runnable
-//
-// This is a no-op.
+// Run implements run.Runnable.
 func (m *Mem) Run(step run.Step) error {
 	step.Notify()
+	<-step.Context().Done()
+
 	return nil
 }
 

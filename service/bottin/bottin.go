@@ -151,6 +151,8 @@ func (server *Bottin) Run(step run.Step) error {
 
 	step.Notify()
 
+	<-step.Context().Done()
+
 	return nil
 }
 
