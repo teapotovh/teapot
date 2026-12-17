@@ -303,3 +303,6 @@ user.bazelrc
 /_site
 .direnv
 *.pem
+
+/.claude/worktrees/
+/.claude/.cc-writes/
