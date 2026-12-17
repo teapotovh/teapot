@@ -6,7 +6,6 @@ import (
 	"net/http"
 
 	"github.com/prometheus/client_golang/prometheus"
-	"github.com/rs/cors"
 
 	"github.com/teapotovh/teapot/lib/httpauth"
 	"github.com/teapotovh/teapot/lib/httplog"
@@ -20,8 +19,6 @@ type WebDav struct {
 	files    *files.Files
 	httpLog  *httplog.HTTPLog
 	httpAuth *httpauth.BasicAuth
-
-	cors *cors.Cors
 }
 
 type WebDavConfig struct {
@@ -34,19 +31,6 @@ func NewWebDav(files *files.Files, config WebDavConfig, logger *slog.Logger) (*W
 		return nil, fmt.Errorf("error while constructing httplog: %w", err)
 	}
 
-	cors := cors.New(cors.Options{
-		AllowedOrigins: []string{"*"},
-		AllowedMethods: []string{
-			http.MethodHead,
-			http.MethodGet,
-			http.MethodPost,
-			http.MethodPut,
-			http.MethodPatch,
-			http.MethodDelete,
-		},
-		AllowedHeaders:   []string{"*"},
-		AllowCredentials: true,
-	})
 	wd := WebDav{
 		logger: logger,
 
@@ -57,8 +41,6 @@ func NewWebDav(files *files.Files, config WebDavConfig, logger *slog.Logger) (*W
 			httpauth.DefaultBasicAuthErrorHandler,
 			logger.With("component", "auth"),
 		),
-
-		cors: cors,
 	}
 
 	return &wd, nil
@@ -87,7 +69,6 @@ func (wd *WebDav) Handler(prefix string) http.Handler {
 	handler = wd.httpAuth.Middleware(handler)
 	handler = wd.httpLog.LogMiddleware(handler)
 	handler = wd.httpLog.ExtractMiddleware(handler)
-	handler = wd.cors.Handler(handler)
 
 	return handler
 }

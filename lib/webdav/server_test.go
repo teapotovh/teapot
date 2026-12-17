@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -15,6 +16,13 @@ import (
 )
 
 const testPrefix = "/dav"
+
+// allPropBody is the request body of the example in RFC 4918, section 9.1.5.
+// https://www.rfc-editor.org/rfc/rfc4918#section-9.1.5
+const allPropBody = `<?xml version="1.0" encoding="utf-8" ?>
+<D:propfind xmlns:D="DAV:">
+  <D:allprop/>
+</D:propfind>`
 
 type fakeFileSystem struct {
 	files   []FileInfo
@@ -33,7 +41,7 @@ func (fs *fakeFileSystem) Stat(_ context.Context, name string) (*FileInfo, error
 	return &FileInfo{Path: name, IsDir: true}, nil
 }
 
-func (fs *fakeFileSystem) ReadDir(context.Context, string, bool) ([]FileInfo, error) {
+func (fs *fakeFileSystem) ReadDir(context.Context, string) ([]FileInfo, error) {
 	return fs.files, nil
 }
 
@@ -207,6 +215,142 @@ func TestHandlerForbiddenPaths(t *testing.T) {
 			assert.Equal(t, http.StatusForbidden, w.Code)
 			assert.Empty(t, fs.dest)
 			assert.Empty(t, fs.removed)
+		})
+	}
+}
+
+func TestHandlerMkcol(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name        string
+		contentType string
+		body        string
+		code        int
+	}{
+		{
+			// Example in RFC 4918, section 9.3.2:
+			// https://www.rfc-editor.org/rfc/rfc4918#section-9.3.2
+			name: "rfc 4918 example",
+			code: http.StatusCreated,
+		},
+		{
+			// litmus basic test mkcol_with_body:
+			// https://github.com/notroj/litmus/blob/58c1c68e8419aebe477fd8a156ff2b6703295133/src/basic.c#L350-L376
+			name:        "litmus mkcol with body",
+			contentType: "xzy-foo/bar-512",
+			body:        "afafafaf",
+			code:        http.StatusUnsupportedMediaType,
+		},
+		{
+			// RFC 4918, section 9.3 requires 415 for a body that is not supported:
+			// https://www.rfc-editor.org/rfc/rfc4918#section-9.3
+			name: "body without content type",
+			body: "afafafaf",
+			code: http.StatusUnsupportedMediaType,
+		},
+		{
+			// x/net/webdav checks the body, not the Content-Type header:
+			// https://github.com/golang/net/blob/c898d4958a2ac2bca152ffa9ae02b8908469c9e9/webdav/webdav.go#L328-L330
+			name:        "content type without body",
+			contentType: "text/plain",
+			code:        http.StatusCreated,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			req := httptest.NewRequest(MethodMkcol, testPrefix+"/webdisc/xfiles/", strings.NewReader(tt.body))
+			if tt.contentType != "" {
+				req.Header.Set("Content-Type", tt.contentType)
+			}
+
+			w := httptest.NewRecorder()
+			newPrefixHandler(&fakeFileSystem{}).ServeHTTP(w, req)
+
+			assert.Equal(t, tt.code, w.Code)
+		})
+	}
+}
+
+func TestHandlerPropFindDepth(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name  string
+		depth string
+		code  int
+		hrefs []string
+	}{
+		{
+			// Example in RFC 4918, section 9.1.5:
+			// https://www.rfc-editor.org/rfc/rfc4918#section-9.1.5
+			name:  "rfc 4918 example",
+			depth: "1",
+			code:  http.StatusMultiStatus,
+			hrefs: []string{"/dav/container/", "/dav/container/front.html"},
+		},
+		{
+			// RFC 4918, sections 9.1.1 and 16 allow 403 with propfind-finite-depth:
+			// https://www.rfc-editor.org/rfc/rfc4918#section-9.1.1
+			name:  "depth infinity",
+			depth: "infinity",
+			code:  http.StatusForbidden,
+		},
+		{
+			// RFC 4918 9.1 and Apache mod_dav: https://www.rfc-editor.org/rfc/rfc4918#section-9.1
+			// https://github.com/apache/httpd/blob/7c48c31b203022d5213124d9520186592dda1ef1/modules/dav/main/mod_dav.c#L2338-L2358
+			name: "no depth",
+			code: http.StatusForbidden,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			fs := &fakeFileSystem{files: []FileInfo{
+				{Path: "/container", IsDir: true},
+				{Path: "/container/front.html", Size: 4525, MIMEType: "text/html", ETag: "zzyzx"},
+			}}
+
+			req := httptest.NewRequest(MethodPropFind, testPrefix+"/container/", strings.NewReader(allPropBody))
+			req.Header.Set("Content-Type", `application/xml; charset="utf-8"`)
+
+			if tt.depth != "" {
+				req.Header.Set("Depth", tt.depth)
+			}
+
+			w := httptest.NewRecorder()
+			newPrefixHandler(fs).ServeHTTP(w, req)
+			require.Equal(t, tt.code, w.Code)
+
+			if tt.code == http.StatusForbidden {
+				var e internal.Error
+				require.NoError(t, xml.NewDecoder(w.Body).Decode(&e))
+				require.Len(t, e.Raw, 1)
+
+				name, ok := e.Raw[0].XMLName()
+				require.True(t, ok)
+				assert.Equal(t, internal.PropFindFiniteDepthName, name)
+
+				return
+			}
+
+			var ms internal.MultiStatus
+			require.NoError(t, xml.NewDecoder(w.Body).Decode(&ms))
+
+			var hrefs []string
+
+			for _, resp := range ms.Responses {
+				for _, href := range resp.Hrefs {
+					hrefs = append(hrefs, href.Path)
+				}
+			}
+
+			assert.Equal(t, tt.hrefs, hrefs)
 		})
 	}
 }

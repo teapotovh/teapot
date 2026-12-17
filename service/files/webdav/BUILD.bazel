@@ -1,4 +1,4 @@
-load("@rules_go//go:def.bzl", "go_library")
+load("@rules_go//go:def.bzl", "go_library", "go_test")
 
 go_library(
     name = "webdav",
@@ -17,6 +17,15 @@ go_library(
         "//service/files",
         "//service/files/store",
         "@com_github_prometheus_client_golang//prometheus",
-        "@com_github_rs_cors//:cors",
+    ],
+)
+
+go_test(
+    name = "webdav_test",
+    srcs = ["fs_test.go"],
+    embed = [":webdav"],
+    deps = [
+        "//service/files/store",
+        "@com_github_stretchr_testify//assert",
     ],
 )
