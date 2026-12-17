@@ -234,7 +234,9 @@ func (p *PSQL) Put(
 }
 
 // Mkdir implements DB.
-func (p *PSQL) Mkdir(ctx context.Context, uid int64, pth string) (err error) {
+//
+//nolint:gocyclo
+func (p *PSQL) Mkdir(ctx context.Context, uid int64, pth string, parents bool) (err error) {
 	clean, err := fs.CleanPath(pth)
 	if err != nil {
 		return err
@@ -287,6 +289,10 @@ func (p *PSQL) Mkdir(ctx context.Context, uid int64, pth string) (err error) {
 
 			parent = child
 		case errors.Is(err, ErrNotFound):
+			if !parents && i < len(names)-1 {
+				return ErrParentNotFound
+			}
+
 			if usedRevision {
 				revision, err = allocateRevision(ctx, tx, uid)
 				if err != nil {
@@ -496,6 +502,10 @@ func resolveParent(ctx context.Context, q querier, uid int64, pth string) (Inode
 	}
 
 	inode, err := resolve(ctx, q, uid, pth)
+	if errors.Is(err, ErrNotFound) {
+		return Inode{}, ErrParentNotFound
+	}
+
 	if err != nil {
 		return Inode{}, err
 	}

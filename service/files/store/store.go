@@ -38,8 +38,9 @@ type DB interface {
 	// Put stores a file at path. It updates the inode if path exists and
 	// returns the stored inode.
 	Put(ctx context.Context, uid int64, path, s3Key string, hash Hash, size int64) (*Inode, error)
-	// Mkdir creates path, including any missing parents.
-	Mkdir(ctx context.Context, uid int64, path string) error
+	// Mkdir creates path. If parents is true, it also creates any missing parents.
+	// Otherwise, it returns ErrParentNotFound if the parent is missing.
+	Mkdir(ctx context.Context, uid int64, path string, parents bool) error
 	// Delete removes path.
 	Delete(ctx context.Context, uid int64, path string) error
 	// Rename moves oldPath to newPath.

@@ -105,7 +105,15 @@ func (f *FS) Mkdir(ctx context.Context, p string) (err error) {
 	start := time.Now()
 	defer func() { f.store.metrics.observeOperation(metricsOperationMkdir, start, err) }()
 
-	return f.store.db.Mkdir(ctx, f.uid, p)
+	return f.store.db.Mkdir(ctx, f.uid, p, false)
+}
+
+// MkdirAll implements MutableFileSystem.
+func (f *FS) MkdirAll(ctx context.Context, p string) (err error) {
+	start := time.Now()
+	defer func() { f.store.metrics.observeOperation(metricsOperationMkdir, start, err) }()
+
+	return f.store.db.Mkdir(ctx, f.uid, p, true)
 }
 
 // Delete implements MutableFileSystem.

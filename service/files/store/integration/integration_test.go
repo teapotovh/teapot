@@ -250,7 +250,8 @@ func TestPSQLIntegrationResolve(t *testing.T) {
 	_, err = db.Resolve(t.Context(), uid, "relative")
 	require.ErrorIs(t, err, store.ErrInvalidPath)
 
-	require.NoError(t, db.Mkdir(t.Context(), uid, "/a/b"))
+	require.ErrorIs(t, db.Mkdir(t.Context(), uid, "/a/b", false), store.ErrParentNotFound)
+	require.NoError(t, db.Mkdir(t.Context(), uid, "/a/b", true))
 	_, err = db.Put(t.Context(), uid, "/a/b/c", "", "", 0)
 	require.NoError(t, err)
 
@@ -306,7 +307,7 @@ func TestPSQLIntegrationQuota(t *testing.T) {
 	uid := int64(1002)
 	ctx := t.Context()
 
-	require.NoError(t, db.Mkdir(ctx, uid, "/a"))
+	require.NoError(t, db.Mkdir(ctx, uid, "/a", false))
 	_, err := db.Put(ctx, uid, "/a/f", "", "", 6)
 	require.NoError(t, err)
 
@@ -332,8 +333,8 @@ func TestPSQLIntegrationUniqueChild(t *testing.T) {
 	uid := int64(1005)
 	ctx := t.Context()
 
-	require.NoError(t, db.Mkdir(ctx, uid, "/a"))
-	require.ErrorIs(t, db.Mkdir(ctx, uid, "/a"), store.ErrAlreadyExists)
+	require.NoError(t, db.Mkdir(ctx, uid, "/a", false))
+	require.ErrorIs(t, db.Mkdir(ctx, uid, "/a", false), store.ErrAlreadyExists)
 
 	_, err := db.Put(ctx, uid, "/a/f", "", "", 1)
 	require.NoError(t, err)
@@ -348,7 +349,7 @@ func TestPSQLIntegrationUniqueChild(t *testing.T) {
 	assert.Equal(t, first.NodeID, second.NodeID)
 	assert.EqualValues(t, 2, second.Size)
 
-	require.NoError(t, db.Mkdir(ctx, uid, "/a/b"))
+	require.NoError(t, db.Mkdir(ctx, uid, "/a/b", false))
 	_, err = db.Put(ctx, uid, "/a/b", "", "", 1)
 	require.ErrorIs(t, err, store.ErrIsDirectory)
 }
@@ -366,7 +367,7 @@ func TestPSQLIntegrationConcurrentWrites(t *testing.T) {
 
 	for i := range workers {
 		wg.Go(func() {
-			errs <- db.Mkdir(ctx, uid, fmt.Sprintf("/dir%d", i))
+			errs <- db.Mkdir(ctx, uid, fmt.Sprintf("/dir%d", i), false)
 
 			_, err := db.Put(ctx, uid, fmt.Sprintf("/dir%d/file", i), "", "", 1)
 			errs <- err
@@ -389,7 +390,7 @@ func TestPSQLIntegrationConcurrentWrites(t *testing.T) {
 
 	for range workers {
 		wg.Go(func() {
-			errs <- db.Mkdir(ctx, uid, "/same")
+			errs <- db.Mkdir(ctx, uid, "/same", false)
 		})
 	}
 
@@ -414,7 +415,7 @@ func TestPSQLIntegrationWriteFlow(t *testing.T) {
 	st := newIntegrationStore(t, 0)
 	fs := st.For(2004)
 
-	require.NoError(t, fs.Mkdir(t.Context(), "/a/b"))
+	require.NoError(t, fs.MkdirAll(t.Context(), "/a/b"))
 	require.NoError(t, putFile(t.Context(), fs, "/a/b/file", bytes.NewBufferString("hello")))
 
 	inode, err := fs.Stat(t.Context(), "/a/b/file")

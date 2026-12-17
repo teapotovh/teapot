@@ -95,16 +95,9 @@ func (d *memDB) Put(_ context.Context, uid int64, pth, s3Key string, hash Hash, 
 	d.mu.Lock()
 	defer d.mu.Unlock()
 
-	parent := syntheticRoot(uid)
-	if parentPath != fs.PathSeparator {
-		parent, err = d.resolveLocked(uid, parentPath)
-		if err != nil {
-			return nil, err
-		}
-	}
-
-	if parent.Kind != KindDirectory {
-		return nil, ErrNotDirectory
+	parent, err := d.resolveParentLocked(uid, parentPath)
+	if err != nil {
+		return nil, err
 	}
 
 	existing, err := d.resolveLocked(uid, clean)
@@ -163,7 +156,7 @@ func (d *memDB) Put(_ context.Context, uid int64, pth, s3Key string, hash Hash, 
 }
 
 // Mkdir implements DB.
-func (d *memDB) Mkdir(_ context.Context, uid int64, pth string) error {
+func (d *memDB) Mkdir(_ context.Context, uid int64, pth string, parents bool) error {
 	clean, err := fs.CleanPath(pth)
 	if err != nil {
 		return err
@@ -202,6 +195,10 @@ func (d *memDB) Mkdir(_ context.Context, uid int64, pth string) error {
 
 			parent = child
 		case errors.Is(err, ErrNotFound):
+			if !parents && i < len(names)-1 {
+				return ErrParentNotFound
+			}
+
 			revision := d.allocateRevisionLocked(uid)
 
 			child = Inode{
@@ -283,16 +280,9 @@ func (d *memDB) Rename(_ context.Context, uid int64, oldPath, newPath string) er
 		return err
 	}
 
-	parent := syntheticRoot(uid)
-	if newParentPath != fs.PathSeparator {
-		parent, err = d.resolveLocked(uid, newParentPath)
-		if err != nil {
-			return err
-		}
-	}
-
-	if parent.Kind != KindDirectory {
-		return ErrNotDirectory
+	parent, err := d.resolveParentLocked(uid, newParentPath)
+	if err != nil {
+		return err
 	}
 
 	if _, err := d.resolveLocked(uid, newClean); err == nil {
@@ -351,6 +341,23 @@ func (d *memDB) resolveLocked(uid int64, clean string) (Inode, error) {
 	}
 
 	return current, nil
+}
+
+func (d *memDB) resolveParentLocked(uid int64, clean string) (Inode, error) {
+	inode, err := d.resolveLocked(uid, clean)
+	if errors.Is(err, ErrNotFound) {
+		return Inode{}, ErrParentNotFound
+	}
+
+	if err != nil {
+		return Inode{}, err
+	}
+
+	if inode.Kind != KindDirectory {
+		return Inode{}, ErrNotDirectory
+	}
+
+	return inode, nil
 }
 
 func (d *memDB) allocateRevisionLocked(uid int64) uint64 {

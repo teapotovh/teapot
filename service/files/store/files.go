@@ -12,6 +12,8 @@ import (
 var (
 	// ErrNotFound reports that a path does not exist.
 	ErrNotFound = errors.New("not found")
+	// ErrParentNotFound reports that the parent of a path does not exist.
+	ErrParentNotFound = errors.New("parent not found")
 	// ErrNotDirectory reports that a path is not a directory.
 	ErrNotDirectory = errors.New("not a directory")
 	// ErrIsDirectory reports that a path is a directory.
@@ -47,8 +49,10 @@ type MutableFileSystem interface {
 	Delete(ctx context.Context, path string) error
 	// Rename moves oldPath to newPath.
 	Rename(ctx context.Context, oldPath, newPath string) error
-	// Mkdir creates a directory at path, including any missing parents.
+	// Mkdir creates a directory at path. It returns ErrParentNotFound if the parent is missing.
 	Mkdir(ctx context.Context, path string) error
+	// MkdirAll creates a directory at path, including any missing parents.
+	MkdirAll(ctx context.Context, path string) error
 }
 
 // File is an open file.

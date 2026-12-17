@@ -428,6 +428,8 @@ func fileInfo(inode store.Inode, name string) *libwebdav.FileInfo {
 
 func storeError(err error) error {
 	switch {
+	case errors.Is(err, store.ErrParentNotFound):
+		return libwebdav.NewHTTPError(http.StatusConflict, err)
 	case errors.Is(err, store.ErrNotFound):
 		return libwebdav.NewHTTPError(http.StatusNotFound, err)
 	case errors.Is(err, store.ErrQuotaExceeded):
