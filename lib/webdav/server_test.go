@@ -17,8 +17,9 @@ import (
 const testPrefix = "/dav"
 
 type fakeFileSystem struct {
-	files []FileInfo
-	dest  string
+	files   []FileInfo
+	dest    string
+	removed string
 }
 
 // Ensure *fakeFileSystem implements FileSystem.
@@ -40,7 +41,8 @@ func (fs *fakeFileSystem) Create(context.Context, string, io.ReadCloser, *Create
 	return nil, false, nil
 }
 
-func (fs *fakeFileSystem) RemoveAll(context.Context, string, *RemoveAllOptions) error {
+func (fs *fakeFileSystem) RemoveAll(_ context.Context, name string, _ *RemoveAllOptions) error {
+	fs.removed = name
 	return nil
 }
 
@@ -117,11 +119,11 @@ func TestHandlerPrefixCopyMove(t *testing.T) {
 			dest:        "/moved.txt",
 		},
 		{
-			name:        "move to root",
-			method:      MethodMove,
-			destination: "http://www.example.com/dav",
+			name:        "sibling with same name start",
+			method:      MethodCopy,
+			destination: "http://www.example.com/dav/src.txt.bak",
 			code:        http.StatusCreated,
-			dest:        "/",
+			dest:        "/src.txt.bak",
 		},
 		{
 			name:        "outside prefix",
@@ -151,6 +153,47 @@ func TestHandlerPrefixCopyMove(t *testing.T) {
 
 			assert.Equal(t, tt.code, w.Code)
 			assert.Equal(t, tt.dest, fs.dest)
+		})
+	}
+}
+
+func TestHandlerForbiddenPaths(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name        string
+		method      string
+		path        string
+		destination string
+	}{
+		{name: "copy to self", method: MethodCopy, path: "/a", destination: "/dav/a"},
+		{name: "move to self", method: MethodMove, path: "/a", destination: "/dav/a/"},
+		{name: "copy into source", method: MethodCopy, path: "/a", destination: "/dav/a/b"},
+		{name: "move to parent", method: MethodMove, path: "/a/b", destination: "/dav/a"},
+		{name: "copy to root", method: MethodCopy, path: "/x", destination: "http://www.example.com/dav/"},
+		{name: "move to root", method: MethodMove, path: "/x", destination: "http://www.example.com/dav"},
+		{name: "move root", method: MethodMove, path: "/", destination: "/dav/x"},
+		{name: "delete root", method: http.MethodDelete, path: "/"},
+		{name: "delete root without slash", method: http.MethodDelete, path: ""},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			fs := &fakeFileSystem{}
+
+			req := httptest.NewRequest(tt.method, testPrefix+tt.path, nil)
+			if tt.destination != "" {
+				req.Header.Set("Destination", tt.destination)
+			}
+
+			w := httptest.NewRecorder()
+			newPrefixHandler(fs).ServeHTTP(w, req)
+
+			assert.Equal(t, http.StatusForbidden, w.Code)
+			assert.Empty(t, fs.dest)
+			assert.Empty(t, fs.removed)
 		})
 	}
 }

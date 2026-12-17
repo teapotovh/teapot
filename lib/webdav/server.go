@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"path"
 	"strconv"
 	"strings"
 
@@ -18,6 +19,13 @@ import (
 // ErrDestinationOutsidePrefix is returned when a COPY or MOVE destination is
 // not under the prefix.
 var ErrDestinationOutsidePrefix = errors.New("webdav: destination is not under the prefix")
+
+// ErrRootPath is returned when a DELETE, COPY or MOVE request uses the root.
+var ErrRootPath = errors.New("webdav: cannot change the root")
+
+// ErrPathOverlap is returned when the source and the destination of a COPY or
+// MOVE are the same, or when one contains the other.
+var ErrPathOverlap = errors.New("webdav: source and destination overlap")
 
 // FileSystem is a WebDAV server backend.
 type FileSystem interface {
@@ -265,6 +273,10 @@ func (b *backend) Put(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (b *backend) Delete(r *http.Request) error {
+	if path.Clean("/"+r.URL.Path) == "/" {
+		return NewHTTPError(http.StatusForbidden, ErrRootPath)
+	}
+
 	ifNoneMatch := IfNoneMatch(r.Header)
 	ifMatch := IfMatch(r.Header)
 
@@ -303,6 +315,10 @@ func (b *backend) Copy(r *http.Request, dest *internal.Href, recursive, overwrit
 		return false, err
 	}
 
+	if err := checkPaths(r.URL.Path, dst); err != nil {
+		return false, err
+	}
+
 	created, err = b.FileSystem.Copy(r.Context(), r.URL.Path, dst, &options)
 	if os.IsExist(err) {
 		return false, &daverr.HTTPError{Code: http.StatusPreconditionFailed, Err: err}
@@ -318,6 +334,10 @@ func (b *backend) Move(r *http.Request, dest *internal.Href, overwrite bool) (cr
 
 	dst, err := b.destination(dest)
 	if err != nil {
+		return false, err
+	}
+
+	if err := checkPaths(r.URL.Path, dst); err != nil {
 		return false, err
 	}
 
@@ -340,6 +360,19 @@ func (b *backend) destination(dest *internal.Href) (string, error) {
 	}
 
 	return p, nil
+}
+
+func checkPaths(src, dst string) error {
+	src, dst = path.Clean("/"+src), path.Clean("/"+dst)
+	if src == "/" || dst == "/" {
+		return NewHTTPError(http.StatusForbidden, ErrRootPath)
+	}
+
+	if src == dst || strings.HasPrefix(dst, src+"/") || strings.HasPrefix(src, dst+"/") {
+		return NewHTTPError(http.StatusForbidden, ErrPathOverlap)
+	}
+
+	return nil
 }
 
 func (b *backend) propFindFile(propfind *internal.PropFind, fi *FileInfo) (*internal.Response, error) {
