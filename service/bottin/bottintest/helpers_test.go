@@ -6,6 +6,7 @@ import (
 
 const (
 	objectClassTop = "top"
+	attrMember     = "member"
 
 	skipBadVersion   = "RFC 4511 4.2.7: the BER decoder rejects the version before the handler can respond"
 	skipSASLBind     = "RFC 4511 4.2.9: SASL is not implemented"
@@ -39,7 +40,7 @@ func groupAddRequest(dn string, cn string, members ...string) *ldap.AddRequest {
 	request.Attributes = []ldap.Attribute{
 		{Type: "objectClass", Vals: []string{objectClassTop, "groupOfNames"}},
 		{Type: "cn", Vals: []string{cn}},
-		{Type: "member", Vals: members},
+		{Type: attrMember, Vals: members},
 	}
 
 	return request

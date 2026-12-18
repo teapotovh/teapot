@@ -8,7 +8,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/teapotovh/teapot/lib/ldapsrv"
-	"github.com/teapotovh/teapot/service/bottin"
 )
 
 // Adapted from:
@@ -279,10 +278,10 @@ func TestRootDSE(t *testing.T) {
 		assert.Empty(t, entry.GetEqualFoldAttributeValue("objectClass"))
 	})
 
-	t.Run("default acl", func(t *testing.T) {
+	t.Run("root dse policy", func(t *testing.T) {
 		t.Parallel()
 
-		defaultServer := newTestServerWithACL(t, bottin.DefaultACL)
+		defaultServer := newTestServerWithPolicy(t, `p, 50, "*", "", read, "", "*", allow`)
 		conn := defaultServer.dial(t)
 
 		result := search(t, conn, "", ldap.ScopeBaseObject, "(objectClass=*)", []string{"namingContexts"})

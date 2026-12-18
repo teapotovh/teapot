@@ -90,25 +90,25 @@ func TestModifyMemberCase(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, tx.Store(ctx, store.NewEntry(dn, store.Attributes{
 		store.NewAttributeKey("objectclass"): store.AttributeValue{objectClassTop, "groupOfNames"},
-		store.NewAttributeKey("member"):      store.AttributeValue{strings.ToUpper(aliceDN)},
+		store.NewAttributeKey(attrMember):    store.AttributeValue{strings.ToUpper(aliceDN)},
 	})))
 	require.NoError(t, tx.Commit(ctx))
 
 	conn := server.dialRoot(t)
 
 	add := ldap.NewModifyRequest(groupDN, nil)
-	add.Add("member", []string{aliceDN})
+	add.Add(attrMember, []string{aliceDN})
 	require.NoError(t, conn.Modify(add))
 
-	result := search(t, conn, groupDN, ldap.ScopeBaseObject, "(objectClass=*)", []string{"member"})
+	result := search(t, conn, groupDN, ldap.ScopeBaseObject, "(objectClass=*)", []string{attrMember})
 	require.Len(t, result.Entries, 1)
-	assert.Len(t, result.Entries[0].GetEqualFoldAttributeValues("member"), 1)
+	assert.Len(t, result.Entries[0].GetEqualFoldAttributeValues(attrMember), 1)
 
 	del := ldap.NewModifyRequest(groupDN, nil)
-	del.Delete("member", []string{aliceDN})
+	del.Delete(attrMember, []string{aliceDN})
 	require.NoError(t, conn.Modify(del))
 
-	result = search(t, conn, groupDN, ldap.ScopeBaseObject, "(objectClass=*)", []string{"member"})
+	result = search(t, conn, groupDN, ldap.ScopeBaseObject, "(objectClass=*)", []string{attrMember})
 	require.Len(t, result.Entries, 1)
-	assert.Empty(t, result.Entries[0].GetEqualFoldAttributeValues("member"))
+	assert.Empty(t, result.Entries[0].GetEqualFoldAttributeValues(attrMember))
 }

@@ -2,6 +2,19 @@ package bottin
 
 import "github.com/teapotovh/teapot/lib/wideevent"
 
+type ACLCheckWideEvent struct {
+	wideevent.AlwaysEmit
+
+	User       string
+	Action     string
+	Target     string
+	Attributes []string
+	Allowed    bool
+	Error      string
+}
+
+func (e *ACLCheckWideEvent) Fields() wideevent.Fields { return wideevent.ExtractFields(e) }
+
 type BindWideEvent struct {
 	wideevent.AlwaysEmit
 

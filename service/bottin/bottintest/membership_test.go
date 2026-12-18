@@ -36,7 +36,7 @@ func TestMembership(t *testing.T) {
 		group := addGroup(t, conn, "group-add-existing", member)
 
 		request := ldap.NewModifyRequest(group, nil)
-		request.Add("member", []string{strings.ToUpper(member)})
+		request.Add(attrMember, []string{strings.ToUpper(member)})
 		require.NoError(t, conn.Modify(request))
 
 		assertMembers(t, conn, group, member)
@@ -49,7 +49,7 @@ func TestMembership(t *testing.T) {
 		group := addGroup(t, conn, "group-add-new", first)
 
 		request := ldap.NewModifyRequest(group, nil)
-		request.Add("member", []string{second})
+		request.Add(attrMember, []string{second})
 		require.NoError(t, conn.Modify(request))
 
 		assertMembers(t, conn, group, first, second)
@@ -62,7 +62,7 @@ func TestMembership(t *testing.T) {
 		group := addGroup(t, conn, "group-delete", first, second)
 
 		request := ldap.NewModifyRequest(group, nil)
-		request.Delete("member", []string{strings.ToUpper(first)})
+		request.Delete(attrMember, []string{strings.ToUpper(first)})
 		require.NoError(t, conn.Modify(request))
 
 		assertMembers(t, conn, group, second)
@@ -76,7 +76,7 @@ func TestMembership(t *testing.T) {
 		group := addGroup(t, conn, "group-delete-all", first, second)
 
 		request := ldap.NewModifyRequest(group, nil)
-		request.Delete("member", nil)
+		request.Delete(attrMember, nil)
 		require.NoError(t, conn.Modify(request))
 
 		assertMembers(t, conn, group)
@@ -91,7 +91,7 @@ func TestMembership(t *testing.T) {
 		group := addGroup(t, conn, "group-replace", first, second)
 
 		request := ldap.NewModifyRequest(group, nil)
-		request.Replace("member", []string{second, third})
+		request.Replace(attrMember, []string{second, third})
 		require.NoError(t, conn.Modify(request))
 
 		assertMembers(t, conn, group, second, third)
@@ -181,10 +181,10 @@ func addGroup(t *testing.T, conn *ldap.Conn, cn string, members ...string) strin
 func assertMembers(t *testing.T, conn *ldap.Conn, groupDN string, want ...string) {
 	t.Helper()
 
-	result := search(t, conn, groupDN, ldap.ScopeBaseObject, "(objectClass=*)", []string{"member"})
+	result := search(t, conn, groupDN, ldap.ScopeBaseObject, "(objectClass=*)", []string{attrMember})
 	require.Len(t, result.Entries, 1)
 
-	got := result.Entries[0].GetEqualFoldAttributeValues("member")
+	got := result.Entries[0].GetEqualFoldAttributeValues(attrMember)
 	assert.Equal(t, normalizeDNValues(want), normalizeDNValues(got))
 }
 

@@ -69,7 +69,7 @@ func (server *Bottin) Compare(ctx context.Context, state State, r ldap.CompareRe
 	we.Expected = expected
 
 	// Check permissions
-	if !server.acl.Check(state.User(), "read", dn, []store.AttributeKey{attr}) {
+	if !server.acl.Check(ctx, state.User(), ActionRead, dn, []store.AttributeKey{attr}) {
 		return false, state, fmt.Errorf(
 			"could not read %q: %w",
 			dn,
@@ -120,7 +120,7 @@ func (server *Bottin) Search(ctx context.Context, state State, r ldap.SearchRequ
 		return nil, state, nil
 	}
 
-	if !server.acl.Check(state.User(), "read", baseObject, []store.AttributeKey{}) {
+	if !server.acl.Check(ctx, state.User(), ActionRead, baseObject, []store.AttributeKey{}) {
 		return nil, state, fmt.Errorf(
 			"could not read %q: %w",
 			baseObject,
@@ -172,7 +172,7 @@ func (server *Bottin) Search(ctx context.Context, state State, r ldap.SearchRequ
 		}
 
 		// Filter out if user is not allowed to read this
-		if !server.acl.Check(state.User(), "read", entry.DN, []store.AttributeKey{}) {
+		if !server.acl.Check(ctx, state.User(), ActionRead, entry.DN, []store.AttributeKey{}) {
 			continue
 		}
 
@@ -199,7 +199,7 @@ func (server *Bottin) Search(ctx context.Context, state State, r ldap.SearchRequ
 			}
 
 			// If we are not allowed to read attribute, exclude it from returned entry
-			if !server.acl.Check(state.User(), "read", entry.DN, []store.AttributeKey{attr}) {
+			if !server.acl.Check(ctx, state.User(), ActionRead, entry.DN, []store.AttributeKey{attr}) {
 				continue
 			}
 
