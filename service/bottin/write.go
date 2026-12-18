@@ -218,6 +218,14 @@ func (server *Bottin) Modify(ctx context.Context, state State, r ldap.ModifyRequ
 
 	we.DN = dn.String()
 
+	if len(r.Changes()) == 0 && !server.acl.Check(ctx, state.User(), ActionModify, dn, nil) {
+		return state, fmt.Errorf(
+			"cannot not modify %q: %w",
+			dn,
+			ldapsrv.ErrInsufficientAccessRights,
+		)
+	}
+
 	// Check permissions for every attribute being changed
 	for _, change := range r.Changes() {
 		attr := store.NewAttributeKey(string(change.Modification().Type_()))

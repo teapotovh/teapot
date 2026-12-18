@@ -48,6 +48,17 @@ func TestSelfModifyProtectedAttributesDenied(t *testing.T) {
 			requireLDAPError(t, conn.Modify(request), ldap.LDAPResultInsufficientAccessRights)
 		})
 	}
+
+	t.Run("no changes", func(t *testing.T) {
+		t.Parallel()
+
+		conn := server.dialAlice(t)
+		requireLDAPError(
+			t,
+			conn.Modify(ldap.NewModifyRequest(bobDN, nil)),
+			ldap.LDAPResultInsufficientAccessRights,
+		)
+	})
 }
 
 func TestSelfModifyPasswordAllowed(t *testing.T) {
