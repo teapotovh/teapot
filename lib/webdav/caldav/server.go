@@ -81,14 +81,21 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 
+	b := backend{
+		Backend: h.Backend,
+		Prefix:  strings.TrimSuffix(h.Prefix, "/"),
+	}
+
+	homeSetPath, err := h.authorize(r)
+	if err != nil {
+		internal.ServeError(w, err)
+		return
+	}
+
 	switch r.Method {
 	case webdav.MethodReport:
-		err = h.handleReport(w, r)
+		err = h.handleReport(w, r, homeSetPath)
 	default:
-		b := backend{
-			Backend: h.Backend,
-			Prefix:  strings.TrimSuffix(h.Prefix, "/"),
-		}
 		hh := internal.Handler{Backend: &b}
 		hh.ServeHTTP(w, r)
 	}
@@ -98,7 +105,47 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (h *Handler) handleReport(w http.ResponseWriter, r *http.Request) error {
+func (h *Handler) authorize(r *http.Request) (string, error) {
+	principalPath, err := h.Backend.CurrentUserPrincipal(r.Context())
+	if err != nil {
+		return "", fmt.Errorf("error while getting current user principal: %w", err)
+	}
+
+	homeSetPath, err := h.Backend.CalendarHomeSetPath(r.Context())
+	if err != nil {
+		return "", fmt.Errorf("error while getting calendar home set path: %w", err)
+	}
+
+	if samePath(r.URL.Path, "/") || samePath(r.URL.Path, principalPath) {
+		switch r.Method {
+		case http.MethodOptions, webdav.MethodPropFind:
+			return homeSetPath, nil
+		}
+	}
+
+	if err := h.authorizePath(homeSetPath, r.URL.Path); err != nil {
+		code := http.StatusForbidden
+
+		switch r.Method {
+		case http.MethodGet, http.MethodHead, http.MethodOptions, webdav.MethodPropFind:
+			code = http.StatusNotFound
+		}
+
+		return "", &daverr.HTTPError{Code: code, Err: err}
+	}
+
+	return homeSetPath, nil
+}
+
+func (h *Handler) authorizePath(homeSetPath, reqPath string) error {
+	if pathWithin(reqPath, homeSetPath) {
+		return nil
+	}
+
+	return ErrInvalidCalendarPath
+}
+
+func (h *Handler) handleReport(w http.ResponseWriter, r *http.Request, homeSetPath string) error {
 	var report reportReq
 	if err := internal.DecodeXMLRequest(r, &report); err != nil {
 		if errors.Is(err, ErrUnsupportedREPORTRoot) {
@@ -111,7 +158,7 @@ func (h *Handler) handleReport(w http.ResponseWriter, r *http.Request) error {
 	if report.Query != nil {
 		return h.handleQuery(r, w, report.Query)
 	} else if report.Multiget != nil {
-		return h.handleMultiget(r.Context(), w, report.Multiget)
+		return h.handleMultiget(r.Context(), w, report.Multiget, homeSetPath)
 	} else if report.FreeBusy != nil {
 		return h.handleFreeBusy(r, w, report.FreeBusy)
 	}
@@ -393,7 +440,12 @@ func (h *Handler) handleQuery(r *http.Request, w http.ResponseWriter, query *cal
 	return internal.ServeMultiStatus(w, ms)
 }
 
-func (h *Handler) handleMultiget(ctx context.Context, w http.ResponseWriter, multiget *calendarMultiget) error {
+func (h *Handler) handleMultiget(
+	ctx context.Context,
+	w http.ResponseWriter,
+	multiget *calendarMultiget,
+	homeSetPath string,
+) error {
 	var dataReq CalendarCompRequest
 
 	if multiget.Prop != nil {
@@ -413,6 +465,16 @@ func (h *Handler) handleMultiget(ctx context.Context, w http.ResponseWriter, mul
 	var resps []internal.Response
 
 	for _, href := range multiget.Hrefs {
+		if err := h.authorizePath(homeSetPath, href.Path); err != nil {
+			resp := internal.NewErrorResponse(
+				href.Path,
+				&daverr.HTTPError{Code: http.StatusNotFound, Err: err},
+			)
+			resps = append(resps, *resp)
+
+			continue
+		}
+
 		co, _, err := h.Backend.GetCalendarObject(ctx, href.Path, &dataReq, webdav.Preconditions{})
 		if err != nil {
 			resp := internal.NewErrorResponse(href.Path, err)
@@ -1082,8 +1144,8 @@ func (b *backend) Mkcol(r *http.Request) error {
 		return err
 	}
 
-	if !strings.HasPrefix(cal.Path, homeSetPath) {
-		return ErrInvalidCalendarPath
+	if !pathWithin(cal.Path, homeSetPath) {
+		return &daverr.HTTPError{Code: http.StatusForbidden, Err: ErrInvalidCalendarPath}
 	}
 
 	_, err = b.Backend.PutCalendar(ctx, &cal)
@@ -1179,8 +1241,8 @@ func (b *backend) Mkcalendar(r *http.Request) error {
 		return err
 	}
 
-	if !strings.HasPrefix(cal.Path, homeSetPath) {
-		return ErrInvalidCalendarPath
+	if !pathWithin(cal.Path, homeSetPath) {
+		return &daverr.HTTPError{Code: http.StatusForbidden, Err: ErrInvalidCalendarPath}
 	}
 
 	_, err = b.Backend.PutCalendar(ctx, &cal)
@@ -1215,6 +1277,18 @@ func (b *backend) resourceTypeAtPath(reqPath string) resourceType {
 // ignoring trailing slashes.
 func samePath(a, b string) bool {
 	return path.Clean(a) == path.Clean(b)
+}
+
+// pathWithin reports whether p is base or a descendant of base.
+func pathWithin(p, base string) bool {
+	p = path.Clean(p)
+	base = path.Clean(base)
+
+	if base == "/" {
+		return true
+	}
+
+	return p == base || strings.HasPrefix(p, base+"/")
 }
 
 func (b *backend) propFindRoot(ctx context.Context, propfind *internal.PropFind) (*internal.Response, error) {
