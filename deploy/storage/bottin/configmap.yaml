@@ -1,0 +1,44 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: policy
+data:
+  policy.csv: |-
+    # root / base entry
+    p, 10, "dc=teapot,dc=ovh", "", read, "*", "*", allow
+    p, 10, "dc=teapot,dc=ovh", "", add, "*", "*", allow
+    p, 10, "dc=teapot,dc=ovh", "", modify, "*", "*", allow
+    p, 10, "dc=teapot,dc=ovh", "", delete, "*", "*", allow
+
+    # root bind to user entries
+    p, 50, "dc=teapot,dc=ovh", "", bind, "*,ou=users,dc=teapot,dc=ovh", "*", allow
+
+    # admin group
+    p, 20, "*", "cn=admin,ou=groups,dc=teapot,dc=ovh", read, "*", "*", allow
+    p, 20, "*", "cn=admin,ou=groups,dc=teapot,dc=ovh", add, "*", "*", allow
+    p, 20, "*", "cn=admin,ou=groups,dc=teapot,dc=ovh", modify, "*", "*", allow
+    p, 20, "*", "cn=admin,ou=groups,dc=teapot,dc=ovh", delete, "*", "*", allow
+
+    # anonymous bind and base read
+    p, 50, anonymous, "", bind, "*,ou=users,dc=teapot,dc=ovh", "*", allow
+    p, 50, anonymous, "", bind, "dc=teapot,dc=ovh", "*", allow
+    p, 50, anonymous, "", read, "dc=teapot,dc=ovh", "*", allow
+
+    # authenticated users can read everything, except userpassword
+    p, 50, "*,dc=teapot,dc=ovh", "", read, "*", userpassword, deny
+    p, 100, "*,dc=teapot,dc=ovh", "", read, "*", "*", allow
+
+    # users may only modify their own password
+    p, 50, "*", "", modify, self, userpassword, allow
+
+    # defense in depth: deny self modification of protected attributes
+    p, 30, "*", "", modify, self, uid, deny
+    p, 30, "*", "", modify, self, uidnumber, deny
+    p, 30, "*", "", modify, self, gidnumber, deny
+    p, 30, "*", "", modify, self, mail, deny
+    p, 30, "*", "", modify, self, objectclass, deny
+    p, 30, "*", "", modify, self, homedirectory, deny
+    p, 30, "*", "", modify, self, member, deny
+
+    # root DSE
+    p, 50, "*", "", read, "", "*", allow

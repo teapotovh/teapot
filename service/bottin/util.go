@@ -49,6 +49,14 @@ func genTimestamp() string {
 	return time.Now().Format("20060102150405Z")
 }
 
+func attrstostrs(attrs []store.AttributeKey) (strs []string) {
+	for _, attr := range attrs {
+		strs = append(strs, string(attr))
+	}
+
+	return
+}
+
 func valueMatch(attr store.AttributeKey, val1, val2 string) bool {
 	if attr.EqualFold(AttrUserPassword) {
 		return val1 == val2

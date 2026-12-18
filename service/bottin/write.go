@@ -41,7 +41,7 @@ func (server *Bottin) Add(ctx context.Context, state State, r ldap.AddRequest) (
 
 	we.Attributes = attrstostrs(attrList)
 
-	if !server.acl.Check(state.User(), "add", dn, attrList) {
+	if !server.acl.Check(ctx, state.User(), ActionAdd, dn, attrList) {
 		return state, fmt.Errorf(
 			"could not add %q: %w",
 			dn,
@@ -150,7 +150,7 @@ func (server *Bottin) Del(ctx context.Context, state State, r ldap.DelRequest) (
 	we.DN = dn.String()
 
 	// Check for delete permission
-	if !server.acl.Check(state.User(), "delete", dn, []store.AttributeKey{}) {
+	if !server.acl.Check(ctx, state.User(), ActionDelete, dn, []store.AttributeKey{}) {
 		return state, fmt.Errorf(
 			"could not delete %q: %w",
 			dn,
@@ -218,13 +218,25 @@ func (server *Bottin) Modify(ctx context.Context, state State, r ldap.ModifyRequ
 
 	we.DN = dn.String()
 
-	// First permission check with no particular attributes
-	if !server.acl.Check(state.User(), "modify", dn, []store.AttributeKey{}) {
+	if len(r.Changes()) == 0 && !server.acl.Check(ctx, state.User(), ActionModify, dn, nil) {
 		return state, fmt.Errorf(
 			"cannot not modify %q: %w",
 			dn,
 			ldapsrv.ErrInsufficientAccessRights,
 		)
+	}
+
+	// Check permissions for every attribute being changed
+	for _, change := range r.Changes() {
+		attr := store.NewAttributeKey(string(change.Modification().Type_()))
+		if !server.acl.Check(ctx, state.User(), ActionModify, dn, []store.AttributeKey{attr}) {
+			return state, fmt.Errorf(
+				"cannot not modify attribute %q on %q: %w",
+				attr,
+				dn,
+				ldapsrv.ErrInsufficientAccessRights,
+			)
+		}
 	}
 
 	prevEntry, err := server.getEntry(ctx, dn)
@@ -276,16 +288,6 @@ func (server *Bottin) Modify(ctx context.Context, state State, r ldap.ModifyRequ
 				"(%w) %q may not be changed as it is part of object path",
 				ldapsrv.ErrObjectClassViolation,
 				attr,
-			)
-		}
-
-		// Check for permission to modify this attribute
-		if !server.acl.Check(state.User(), "modify", dn, []store.AttributeKey{attr}) {
-			return state, fmt.Errorf(
-				"cannot not modify attribute %q on %q: %w",
-				attr,
-				dn,
-				ldapsrv.ErrInsufficientAccessRights,
 			)
 		}
 
@@ -417,15 +419,15 @@ func (server *Bottin) ModifyDN(ctx context.Context, state State, r ldap.ModifyDN
 
 	we.NewDN = newDN.String()
 
-	if !server.acl.Check(state.User(), "modify", dn, []store.AttributeKey{}) {
+	if !server.acl.Check(ctx, state.User(), ActionModify, dn, []store.AttributeKey{}) {
 		return state, fmt.Errorf("cannot modify %q: %w", dn, ldapsrv.ErrInsufficientAccessRights)
 	}
 
-	if !server.acl.Check(state.User(), "delete", dn, []store.AttributeKey{}) {
+	if !server.acl.Check(ctx, state.User(), ActionDelete, dn, []store.AttributeKey{}) {
 		return state, fmt.Errorf("cannot delete %q: %w", dn, ldapsrv.ErrInsufficientAccessRights)
 	}
 
-	if !server.acl.Check(state.User(), "add", newDN, []store.AttributeKey{}) {
+	if !server.acl.Check(ctx, state.User(), ActionAdd, newDN, []store.AttributeKey{}) {
 		return state, fmt.Errorf("cannot add %q: %w", newDN, ldapsrv.ErrInsufficientAccessRights)
 	}
 

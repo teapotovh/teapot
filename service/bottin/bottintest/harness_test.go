@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"os"
+	"path/filepath"
 	"sync"
 	"testing"
 	"time"
@@ -57,19 +59,30 @@ func readyStep(ctx context.Context, ready func()) testStep {
 func newTestServer(t *testing.T) *testServer {
 	t.Helper()
 
-	return newTestServerWithACL(t, []string{"*::bind read add modify delete compare:*:*"})
+	return newTestServerWithPolicy(t, allowAllPolicy)
 }
 
-func newTestServerWithACL(t *testing.T, acl []string) *testServer {
+const allowAllPolicy = `
+p, 50, "*", "", bind, "*", "*", allow
+p, 50, "*", "", read, "*", "*", allow
+p, 50, "*", "", add, "*", "*", allow
+p, 50, "*", "", modify, "*", "*", allow
+p, 50, "*", "", delete, "*", "*", allow
+`
+
+func newTestServerWithPolicy(t *testing.T, policy string) *testServer {
 	t.Helper()
+
+	policyFile := filepath.Join(t.TempDir(), "policy.csv")
+	require.NoError(t, os.WriteFile(policyFile, []byte(policy), 0o600))
 
 	logger := slog.New(slog.DiscardHandler)
 
 	server, err := bottin.NewBottin(bottin.BottinConfig{
-		Store:  store.StoreConfig{Type: "mem"},
-		BaseDN: baseDN,
-		Passwd: rootPasswd,
-		ACL:    acl,
+		Store:      store.StoreConfig{Type: "mem"},
+		BaseDN:     baseDN,
+		Passwd:     rootPasswd,
+		PolicyFile: policyFile,
 	}, logger)
 	require.NoError(t, err)
 
@@ -197,7 +210,7 @@ func seed(t *testing.T, server *bottin.Bottin) {
 		}),
 		store.NewEntry(mustParseDN(t, "cn=admins,"+groupsDN), store.Attributes{
 			store.NewAttributeKey("objectclass"): store.AttributeValue{objectClassTop, "groupOfNames"},
-			store.NewAttributeKey("member"):      store.AttributeValue{aliceDN},
+			store.NewAttributeKey(attrMember):    store.AttributeValue{aliceDN},
 		}),
 	}
 

@@ -25,7 +25,7 @@ func TestBaubleGroupMembership(t *testing.T) {
 	assert.Contains(t, result.Entries[0].GetEqualFoldAttributeValues("memberOf"), groupDN)
 
 	request := ldap.NewModifyRequest(groupDN, nil)
-	request.Add("member", []string{bobDN})
+	request.Add(attrMember, []string{bobDN})
 	require.NoError(t, conn.Modify(request))
 
 	result = search(t, conn, bobDN, ldap.ScopeBaseObject, "(objectClass=*)", []string{"memberOf"})

@@ -48,10 +48,10 @@ var (
 )
 
 type BottinConfig struct {
-	Store  store.StoreConfig
-	BaseDN string
-	Passwd string
-	ACL    []string
+	Store      store.StoreConfig
+	BaseDN     string
+	Passwd     string
+	PolicyFile string
 }
 
 type Bottin struct {
@@ -59,15 +59,15 @@ type Bottin struct {
 
 	baseDN     store.DN
 	rootPasswd string
-	acl        ACL
+	acl        *ACL
 
 	store store.Store
 }
 
 func NewBottin(config BottinConfig, logger *slog.Logger) (*Bottin, error) {
-	acl, err := parseACL(config.ACL, logger)
+	acl, err := newACL(config.PolicyFile)
 	if err != nil {
-		return nil, fmt.Errorf("error while parsing ACL: %w", err)
+		return nil, fmt.Errorf("error while loading ACL: %w", err)
 	}
 
 	baseDN, err := store.ParseDN(config.BaseDN)

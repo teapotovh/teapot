@@ -1,174 +1,119 @@
 package bottin
 
 import (
-	"errors"
+	"context"
 	"fmt"
-	"log/slog"
-	"path"
 	"strings"
 
+	"github.com/casbin/casbin/v3"
+	"github.com/casbin/casbin/v3/model"
+	fileadapter "github.com/casbin/casbin/v3/persist/file-adapter"
+
+	"github.com/teapotovh/teapot/lib/wideevent"
 	"github.com/teapotovh/teapot/service/bottin/store"
+
+	_ "embed"
 )
 
-var (
-	ErrInvalidACLParts = errors.New("invalid number of ACL parts")
+//go:embed acl_model.conf
+var aclModel string
+
+const wildcardAttr = "*"
+
+type Action string
+
+const (
+	ActionBind   Action = "bind"
+	ActionRead   Action = "read"
+	ActionAdd    Action = "add"
+	ActionModify Action = "modify"
+	ActionDelete Action = "delete"
 )
-
-type ACL []ACLEntry
-
-type ACLEntry struct {
-	// The authenticated User (or ANONYMOUS if not authenticated) must match this string
-	User string
-	// For each of this groups, the authenticated user must belong to one group that matches
-	RequiredGroups []string
-	// The action requested must match one of these strings
-	Actions []string
-	// The requested Target must match this string. The special word SELF is replaced in the pattern by the user's dn
-	// before matching
-	Target string
-	// All Attributes requested must match one of these patterns
-	Attributes []store.AttributeKey
-	// All attributes requested must not match any of these patterns
-	ExcludedAttributes []store.AttributeKey
-}
-
-func splitNoEmpty(s string) []string {
-	tmp := strings.Split(s, " ")
-	ret := []string{}
-
-	for _, s := range tmp {
-		if len(s) > 0 {
-			ret = append(ret, s)
-		}
-	}
-
-	return ret
-}
-
-func parseACL(def []string, logger *slog.Logger) (ACL, error) {
-	acl := []ACLEntry{}
-
-	for _, item := range def {
-		parts := strings.Split(item, ":")
-		if len(parts) != 5 {
-			return nil, fmt.Errorf("could not parse ACL %q: %w", item, ErrInvalidACLParts)
-		}
-
-		var (
-			attr     []store.AttributeKey
-			exclAttr []store.AttributeKey
-		)
-
-		for _, s := range splitNoEmpty(parts[4]) {
-			if s[0] == '!' {
-				exclAttr = append(exclAttr, store.NewAttributeKey(s[1:]))
-			} else {
-				attr = append(attr, store.NewAttributeKey(s))
-			}
-		}
-
-		entry := ACLEntry{
-			User:               parts[0],
-			RequiredGroups:     splitNoEmpty(parts[1]),
-			Actions:            splitNoEmpty(parts[2]),
-			Target:             parts[3],
-			Attributes:         attr,
-			ExcludedAttributes: exclAttr,
-		}
-		acl = append(acl, entry)
-		logger.Info("parsed ACL", "raw", item, "acl", entry)
-	}
-
-	return acl, nil
-}
 
 type User struct {
 	user   string
 	groups []string
 }
 
-func (acl ACL) Check(login User, action string, target store.DN, attributes []store.AttributeKey) bool {
-	tgt := target.String()
-	for _, item := range acl {
-		if item.Check(login, action, tgt, attributes) {
-			return true
-		}
-	}
-
-	return false
+type ACL struct {
+	enforcer *casbin.SyncedEnforcer
 }
 
-func attrstostrs(attrs []store.AttributeKey) (strs []string) {
+func newACL(policyFile string) (*ACL, error) {
+	m, err := model.NewModelFromString(aclModel)
+	if err != nil {
+		return nil, fmt.Errorf("could not parse ACL model: %w", err)
+	}
+
+	enforcer, err := casbin.NewSyncedEnforcer(m, fileadapter.NewAdapter(policyFile))
+	if err != nil {
+		return nil, fmt.Errorf("could not load ACL policy %q: %w", policyFile, err)
+	}
+
+	return &ACL{enforcer: enforcer}, nil
+}
+
+func (acl *ACL) Check(
+	ctx context.Context,
+	login User,
+	action Action,
+	target store.DN,
+	attributes []store.AttributeKey,
+) bool {
+	_, we, handle := wideevent.Start[ACLCheckWideEvent](ctx, "ACLCheck")
+
+	var err error
+
+	defer func() {
+		if err != nil {
+			we.ACLError = err.Error()
+		}
+
+		handle.End(err)
+	}()
+
+	we.User = login.user
+	we.Action = string(action)
+	we.Target = target.String()
+	we.Attributes = attrstostrs(attributes)
+
+	sub := strings.ToLower(login.user)
+	obj := strings.ToLower(target.String())
+	self := sub != "" && obj == sub
+
+	groups := make([]any, len(login.groups))
+	for i, group := range login.groups {
+		groups[i] = strings.ToLower(group)
+	}
+
+	attrs := we.Attributes
+	if len(attrs) == 0 {
+		attrs = []string{wildcardAttr}
+	}
+
 	for _, attr := range attrs {
-		strs = append(strs, string(attr))
-	}
+		var allowed bool
 
-	return
-}
+		allowed, err = acl.enforcer.Enforce(
+			sub,
+			groups,
+			obj,
+			strings.ToLower(string(action)),
+			strings.ToLower(attr),
+			self,
+		)
+		we.Allowed = allowed
 
-func (entry *ACLEntry) Check(login User, action string, target string, attributes []store.AttributeKey) bool {
-	if !match(entry.User, login.user) {
-		return false
-	}
+		if err != nil {
+			err = fmt.Errorf("could not enforce ACL: %w", err)
 
-	for _, grp := range entry.RequiredGroups {
-		if !matchAny(grp, login.groups) {
 			return false
 		}
-	}
 
-	matchTarget := match(entry.Target, target)
-	if !matchTarget && len(target) >= len(login.user) {
-		start := len(target) - len(login.user)
-		if target[start:] == login.user {
-			matchTarget = match(entry.Target, target[:start]+"SELF")
-		}
-	}
-
-	if !matchTarget {
-		return false
-	}
-
-	if !anyMatch(entry.Actions, action) {
-		return false
-	}
-
-	for _, attrib := range attributes {
-		if !anyMatch(attrstostrs(entry.Attributes), string(attrib)) {
-			return false
-		}
-	}
-
-	for _, exclAttr := range entry.ExcludedAttributes {
-		if matchAny(string(exclAttr), attrstostrs(attributes)) {
+		if !allowed {
 			return false
 		}
 	}
 
 	return true
-}
-
-func match(pattern string, val string) bool {
-	rv, err := path.Match(strings.ToLower(pattern), strings.ToLower(val))
-	return err == nil && rv
-}
-
-func matchAny(pattern string, vals []string) bool {
-	for _, val := range vals {
-		if match(pattern, val) {
-			return true
-		}
-	}
-
-	return false
-}
-
-func anyMatch(patterns []string, val string) bool {
-	for _, pattern := range patterns {
-		if match(pattern, val) {
-			return true
-		}
-	}
-
-	return false
 }

@@ -27,7 +27,7 @@ func (server *Bottin) Bind(ctx context.Context, state State, r ldap.BindRequest)
 	we.User = state.User().user
 
 	// Check permissions
-	if !server.acl.Check(state.User(), "bind", dn, []store.AttributeKey{}) {
+	if !server.acl.Check(ctx, state.User(), ActionBind, dn, []store.AttributeKey{}) {
 		return state, fmt.Errorf(
 			"could not authentiate as %q: %w",
 			dn,
@@ -111,7 +111,7 @@ func (server *Bottin) Extended(ctx context.Context, state State, r ldap.Extended
 	we.DN = dn.String()
 
 	// Check permissions
-	if !server.acl.Check(state.User(), "modify", dn, []store.AttributeKey{AttrUserPassword}) {
+	if !server.acl.Check(ctx, state.User(), ActionModify, dn, []store.AttributeKey{AttrUserPassword}) {
 		return state, fmt.Errorf(
 			"could not modify password for %q: %w",
 			dn,

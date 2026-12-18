@@ -86,9 +86,9 @@ func TestBaubleModifyDN(t *testing.T) {
 		require.NoError(t, conn.Add(groupAddRequest(groupDN, "renamers", dn)))
 		require.NoError(t, conn.ModifyDN(ldap.NewModifyDNRequest(dn, "uid=member-moddn-renamed", true, "")))
 
-		result := search(t, conn, groupDN, ldap.ScopeBaseObject, "(objectClass=*)", []string{"member"})
+		result := search(t, conn, groupDN, ldap.ScopeBaseObject, "(objectClass=*)", []string{attrMember})
 		require.Len(t, result.Entries, 1)
-		assert.Equal(t, newDN, result.Entries[0].GetAttributeValue("member"))
+		assert.Equal(t, newDN, result.Entries[0].GetAttributeValue(attrMember))
 	})
 
 	t.Run("non leaf", func(t *testing.T) {
@@ -125,9 +125,9 @@ func TestBaubleModifyDN(t *testing.T) {
 		require.NoError(t, conn.Add(groupAddRequest(groupDN, "move-group-moddn", dn)))
 		require.NoError(t, conn.ModifyDN(ldap.NewModifyDNRequest(dn, "uid=move-member-moddn", false, baseDN)))
 
-		result := search(t, conn, groupDN, ldap.ScopeBaseObject, "(objectClass=*)", []string{"member"})
+		result := search(t, conn, groupDN, ldap.ScopeBaseObject, "(objectClass=*)", []string{attrMember})
 		require.Len(t, result.Entries, 1)
-		assert.Equal(t, newDN, result.Entries[0].GetAttributeValue("member"))
+		assert.Equal(t, newDN, result.Entries[0].GetAttributeValue(attrMember))
 	})
 
 	t.Run("missing parent", func(t *testing.T) {
@@ -172,7 +172,12 @@ func TestBaubleModifyDN(t *testing.T) {
 	})
 
 	t.Run("requires delete permission", func(t *testing.T) {
-		restricted := newTestServerWithACL(t, []string{"*::bind read add modify:*:*"})
+		restricted := newTestServerWithPolicy(t, `
+p, 50, "*", "", bind, "*", "*", allow
+p, 50, "*", "", read, "*", "*", allow
+p, 50, "*", "", add, "*", "*", allow
+p, 50, "*", "", modify, "*", "*", allow
+`)
 		conn := restricted.dialRoot(t)
 
 		dn := "uid=restricted-moddn," + peopleDN
@@ -222,9 +227,9 @@ func TestBaubleModifyDN(t *testing.T) {
 		require.NoError(t, conn.Add(groupAddRequest(parentGroup, "parent-group-moddn", childGroup)))
 		require.NoError(t, conn.ModifyDN(ldap.NewModifyDNRequest(childGroup, "cn=child-group-moddn-renamed", true, "")))
 
-		parent := search(t, conn, parentGroup, ldap.ScopeBaseObject, "(objectClass=*)", []string{"member"})
+		parent := search(t, conn, parentGroup, ldap.ScopeBaseObject, "(objectClass=*)", []string{attrMember})
 		require.Len(t, parent.Entries, 1)
-		assert.Equal(t, newChildGroup, parent.Entries[0].GetAttributeValue("member"))
+		assert.Equal(t, newChildGroup, parent.Entries[0].GetAttributeValue(attrMember))
 
 		alice := search(t, conn, aliceDN, ldap.ScopeBaseObject, "(objectClass=*)", []string{"memberOf"})
 		require.Len(t, alice.Entries, 1)

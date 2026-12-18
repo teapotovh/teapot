@@ -16,6 +16,7 @@ go_library(
         "write.go",
         "z.go",
     ],
+    embedsrcs = ["acl_model.conf"],
     importpath = "github.com/teapotovh/teapot/service/bottin",
     visibility = ["//visibility:public"],
     deps = [
@@ -25,6 +26,9 @@ go_library(
         "//lib/run",
         "//lib/wideevent",
         "//service/bottin/store",
+        "@com_github_casbin_casbin_v3//:casbin",
+        "@com_github_casbin_casbin_v3//model",
+        "@com_github_casbin_casbin_v3//persist/file-adapter",
         "@com_github_jsimonetti_pwscheme//ssha256",
         "@com_github_jsimonetti_pwscheme//ssha512",
         "@com_github_prometheus_client_golang//prometheus",
