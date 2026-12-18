@@ -3,6 +3,7 @@ load("@rules_go//go:def.bzl", "go_test")
 go_test(
     name = "caldavtest_test",
     srcs = [
+        "authorization_test.go",
         "conditional_test.go",
         "delete_test.go",
         "floating_test.go",

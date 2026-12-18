@@ -33,6 +33,14 @@ func testContext() context.Context {
 	return httpauth.NewAuthContext(context.Background(), &httpauth.Auth{Username: "user"})
 }
 
+func putTestCalendar(t *testing.T, b *Backend) {
+	t.Helper()
+
+	created, err := b.PutCalendar(testContext(), &caldav.Calendar{Path: "/user/calendars/test/"})
+	require.NoError(t, err)
+	require.True(t, created)
+}
+
 func newTestEvent(t *testing.T, uid, summary string, start, end time.Time) *ics.Calendar {
 	t.Helper()
 
@@ -192,6 +200,8 @@ func TestCalendarObjectRoundTrip(t *testing.T) {
 
 	ctx := testContext()
 	b := newTestBackend(t)
+
+	putTestCalendar(t, b)
 
 	path := testObjectPath
 	cal := newTestEvent(
@@ -389,6 +399,8 @@ func TestQueryCalendarObjects(t *testing.T) {
 	ctx := testContext()
 	b := newTestBackend(t)
 
+	putTestCalendar(t, b)
+
 	inside := "/user/calendars/test/inside.ics"
 	outside := "/user/calendars/test/outside.ics"
 
@@ -482,6 +494,7 @@ func TestPutCalendarObjectIfMatchWrongETag(t *testing.T) {
 
 	ctx := testContext()
 	b := newTestBackend(t)
+	putTestCalendar(t, b)
 
 	path := testObjectPath
 	cal := newTestEvent(
@@ -508,6 +521,7 @@ func TestPutCalendarObjectIfNoneMatchWildcardExisting(t *testing.T) {
 
 	ctx := testContext()
 	b := newTestBackend(t)
+	putTestCalendar(t, b)
 
 	path := testObjectPath
 	cal := newTestEvent(
@@ -534,6 +548,7 @@ func TestPutCalendarObjectIfNoneMatchWildcardNew(t *testing.T) {
 
 	ctx := testContext()
 	b := newTestBackend(t)
+	putTestCalendar(t, b)
 
 	path := testObjectPath
 	cal := newTestEvent(
@@ -564,6 +579,7 @@ func TestPutCalendarObjectUpdateWithMatchingETag(t *testing.T) {
 
 	ctx := testContext()
 	b := newTestBackend(t)
+	putTestCalendar(t, b)
 
 	path := testObjectPath
 	start := time.Date(2026, time.January, 16, 12, 0, 0, 0, time.UTC)
@@ -639,6 +655,8 @@ func testEvent(t *testing.T, summary string) *ics.Calendar {
 
 func putTestObject(t *testing.T, b *Backend) *caldav.CalendarObject {
 	t.Helper()
+
+	putTestCalendar(t, b)
 
 	created, wasCreated, err := b.PutCalendarObject(
 		testContext(),
@@ -955,6 +973,7 @@ func TestPutCalendarObjectUpdateWithDifferentUID(t *testing.T) {
 
 	ctx := testContext()
 	b := newTestBackend(t)
+	putTestCalendar(t, b)
 
 	path := testObjectPath
 	start := time.Date(2026, time.January, 16, 12, 0, 0, 0, time.UTC)

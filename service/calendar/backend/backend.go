@@ -462,7 +462,8 @@ func (b *Backend) checkCalendarComponents(
 	cal, err := b.GetCalendar(ctx, calendarPath)
 	if err != nil {
 		if daverr.IsNotFound(err) {
-			return nil
+			err = fmt.Errorf("calendar at path %q does not exist: %w", calendarPath, err)
+			return &daverr.HTTPError{Code: http.StatusConflict, Err: err}
 		}
 
 		return fmt.Errorf("error while getting calendar at path %q: %w", calendarPath, err)
