@@ -1,29 +1,29 @@
 apiVersion: kustomize.config.k8s.io/v1alpha1
-kind: Component
 images:
 - name: ghcr.io/teapotovh/alertd
-  newTag: latest
+  newTag: v0.0.0-20261218191110-83b34627f1c3
 - name: ghcr.io/teapotovh/bottind
-  newTag: latest
+  newTag: v0.0.0-20261218191110-83b34627f1c3
 - name: ghcr.io/teapotovh/calendard
-  newTag: latest
+  newTag: v0.0.0-20261218191110-83b34627f1c3
 - name: ghcr.io/teapotovh/ccmd
-  newTag: latest
+  newTag: v0.0.0-20261218191110-83b34627f1c3
 - name: ghcr.io/teapotovh/desecd
-  newTag: latest
-- name: ghcr.io/teapotovh/searchd
-  newTag: latest
+  newTag: v0.0.0-20261218191110-83b34627f1c3
 - name: ghcr.io/teapotovh/files-garbagecollectord
-  newTag: latest
+  newTag: v0.0.0-20261218191110-83b34627f1c3
 - name: ghcr.io/teapotovh/filesd
-  newTag: latest
+  newTag: v0.0.0-20261218191110-83b34627f1c3
 - name: ghcr.io/teapotovh/kontakted
-  newTag: latest
+  newTag: v0.0.0-20261218191110-83b34627f1c3
 - name: ghcr.io/teapotovh/loadbalancerd
-  newTag: latest
+  newTag: v0.0.0-20261218191110-83b34627f1c3
 - name: ghcr.io/teapotovh/logd
-  newTag: latest
+  newTag: v0.0.0-20261218191110-83b34627f1c3
 - name: ghcr.io/teapotovh/netd
-  newTag: latest
+  newTag: v0.0.0-20261218191110-83b34627f1c3
+- name: ghcr.io/teapotovh/searchd
+  newTag: v0.0.0-20261218191110-83b34627f1c3
 - name: ghcr.io/teapotovh/staticsited
-  newTag: latest
+  newTag: v0.0.0-20261218191110-83b34627f1c3
+kind: Component
