@@ -10,7 +10,7 @@ type ACLCheckWideEvent struct {
 	Target     string
 	Attributes []string
 	Allowed    bool
-	Error      string
+	ACLError   string
 }
 
 func (e *ACLCheckWideEvent) Fields() wideevent.Fields { return wideevent.ExtractFields(e) }

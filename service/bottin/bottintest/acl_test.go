@@ -10,16 +10,16 @@ import (
 
 func selfModifyPolicy() string {
 	return fmt.Sprintf(`
-p, 50, ANONYMOUS, "", bind, "*,%s", "*", allow
-p, 50, ANONYMOUS, "", bind, "%s", "*", allow
-p, 50, "*", "", modify, SELF, userpassword, allow
-p, 30, "*", "", modify, SELF, uid, deny
-p, 30, "*", "", modify, SELF, uidnumber, deny
-p, 30, "*", "", modify, SELF, gidnumber, deny
-p, 30, "*", "", modify, SELF, mail, deny
-p, 30, "*", "", modify, SELF, objectclass, deny
-p, 30, "*", "", modify, SELF, homedirectory, deny
-p, 30, "*", "", modify, SELF, %s, deny
+p, 50, anonymous, "", bind, "*,%s", "*", allow
+p, 50, anonymous, "", bind, "%s", "*", allow
+p, 50, "*", "", modify, self, userpassword, allow
+p, 30, "*", "", modify, self, uid, deny
+p, 30, "*", "", modify, self, uidnumber, deny
+p, 30, "*", "", modify, self, gidnumber, deny
+p, 30, "*", "", modify, self, mail, deny
+p, 30, "*", "", modify, self, objectclass, deny
+p, 30, "*", "", modify, self, homedirectory, deny
+p, 30, "*", "", modify, self, %s, deny
 `, peopleDN, baseDN, attrMember)
 }
 
@@ -63,4 +63,21 @@ func TestSelfModifyPasswordAllowed(t *testing.T) {
 
 	verify := server.dial(t)
 	require.NoError(t, verify.Bind(aliceDN, newPassword))
+}
+
+func TestGroupPolicy(t *testing.T) {
+	t.Parallel()
+
+	policy := fmt.Sprintf(`
+p, 50, anonymous, "", bind, "*,%s", "*", allow
+p, 50, "*", %q, modify, "*", "*", allow
+`, peopleDN, "cn=admins,"+groupsDN)
+
+	server := newTestServerWithPolicy(t, policy)
+
+	conn := server.dialAlice(t)
+	request := ldap.NewModifyRequest(bobDN, nil)
+	request.Replace("mail", []string{"bob-new@example.com"})
+
+	require.NoError(t, conn.Modify(request))
 }
