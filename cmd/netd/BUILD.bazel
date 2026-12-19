@@ -12,9 +12,9 @@ go_library(
     deps = [
         "//lib/kubelog",
         "//lib/log",
-        "//lib/run",
         "//service/net",
         "//service/net/cni",
+        "//service/net/local",
         "//service/net/router",
         "//service/net/wireguard",
         "@com_github_spf13_pflag//:pflag",

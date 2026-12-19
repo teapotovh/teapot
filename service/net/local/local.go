@@ -1,0 +1,144 @@
+package local
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"os"
+	"path/filepath"
+
+	"golang.zx2c4.com/wireguard/wgctrl/wgtypes"
+	v1 "k8s.io/api/core/v1"
+	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/builder"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/reconcile"
+
+	tnet "github.com/teapotovh/teapot/service/net"
+)
+
+const (
+	KeyFilename = "wireguard.key"
+	DirPerm     = os.FileMode(0o0750)
+	KeyPerm     = os.FileMode(0o0660)
+)
+
+type LocalConfig struct {
+	Path string
+}
+
+type Local struct {
+	net    *tnet.Net
+	logger *slog.Logger
+	key    wgtypes.Key
+}
+
+func NewLocal(net *tnet.Net, config LocalConfig, logger *slog.Logger) (*Local, error) {
+	key, err := loadKey(config.Path, net.Node(), logger)
+	if err != nil {
+		return nil, fmt.Errorf("error while loading local wireguard key: %w", err)
+	}
+
+	return &Local{
+		net:    net,
+		logger: logger,
+		key:    key,
+	}, nil
+}
+
+func (l *Local) PrivateKey() wgtypes.Key {
+	return l.key
+}
+
+func (l *Local) Register(mgr ctrl.Manager) error {
+	err := ctrl.NewControllerManagedBy(mgr).
+		Named("teapot-net-local").
+		For(&v1.Node{}, builder.WithPredicates(tnet.NodePredicate(l.net.Node()))).
+		Complete(reconcile.AsReconciler(l.net.Manager().GetClient(), l))
+	if err != nil {
+		return fmt.Errorf("error while setting up local node controller: %w", err)
+	}
+
+	return nil
+}
+
+// Reconcile implements reconcile.ObjectReconciler.
+func (l *Local) Reconcile(ctx context.Context, node *v1.Node) (reconcile.Result, error) {
+	publicKey := l.key.PublicKey().String()
+	if node.Annotations[tnet.AnnotationPublicKey] == publicKey {
+		return reconcile.Result{}, nil
+	}
+
+	l.logger.Warn("kubernetes wireguard key differs from local, updating", "node", node.Name)
+
+	patch := client.MergeFrom(node.DeepCopy())
+	if node.Annotations == nil {
+		node.Annotations = make(map[string]string)
+	}
+
+	node.Annotations[tnet.AnnotationPublicKey] = publicKey
+
+	if err := l.net.Manager().GetClient().Patch(ctx, node, patch); err != nil {
+		return reconcile.Result{}, fmt.Errorf(
+			"error while storing public key in node %q annotation: %w",
+			node.Name,
+			err,
+		)
+	}
+
+	l.logger.Info("updated public key", "node", node.Name, "public_key", publicKey)
+
+	return reconcile.Result{}, nil
+}
+
+func loadKey(path, node string, logger *slog.Logger) (wgtypes.Key, error) {
+	path = filepath.Clean(path)
+	if err := os.MkdirAll(path, DirPerm); err != nil {
+		return wgtypes.Key{}, fmt.Errorf("error while ensuring local state directory exists: %w", err)
+	}
+
+	keyPath := filepath.Join(path, KeyFilename)
+
+	key, err := getKey(keyPath)
+	if err != nil {
+		logger.Warn("error while loading previous wireguard key, generating a new one", "err", err)
+
+		key, err = wgtypes.GeneratePrivateKey()
+		if err != nil {
+			return wgtypes.Key{}, fmt.Errorf("error while generating wireguard key for local node: %w", err)
+		}
+
+		if err := storeKey(keyPath, key); err != nil {
+			return wgtypes.Key{}, fmt.Errorf("error while storing wireguard key for local node: %w", err)
+		}
+	}
+
+	logger.Info("loaded wireguard key", "public_key", key.PublicKey(), "node", node)
+
+	return key, nil
+}
+
+func getKey(path string) (wgtypes.Key, error) {
+	encodedKey, err := os.ReadFile(path) //nolint:gosec // This is the expected behavior
+	if err != nil {
+		return wgtypes.Key{}, fmt.Errorf("error while reading key file from filesystem: %w", err)
+	}
+
+	key, err := wgtypes.ParseKey(string(encodedKey))
+	if err != nil {
+		return wgtypes.Key{}, fmt.Errorf("error while parsing private key: %w", err)
+	}
+
+	return key, nil
+}
+
+func storeKey(path string, key wgtypes.Key) error {
+	encodedKey := key.String()
+
+	err := os.WriteFile(path, []byte(encodedKey), KeyPerm)
+	if err != nil {
+		return fmt.Errorf("error while writing wireguard key to filesystem: %w", err)
+	}
+
+	return nil
+}

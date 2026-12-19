@@ -12,6 +12,7 @@ import (
 )
 
 var (
+	// ErrCNIInterfaceNotBridge is returned when the CNI interface is not a bridge.
 	ErrCNIInterfaceNotBridge = errors.New("cni interface is not of type bridge")
 	allRoutes                = netip.PrefixFrom(netip.IPv4Unspecified(), 0)
 )
@@ -19,11 +20,17 @@ var (
 func createInterface(name string) (*netlink.Bridge, error) {
 	prev, err := netlink.LinkByName(name)
 	if err == nil {
-		if prev.Type() != (&netlink.Bridge{}).Type() {
+		// The existing CNI interface must be a bridge.
+		link, ok := prev.(*netlink.Bridge)
+		if !ok {
 			return nil, ErrCNIInterfaceNotBridge
 		}
 
-		return prev.(*netlink.Bridge), nil
+		if err := netlink.LinkSetUp(link); err != nil {
+			return nil, fmt.Errorf("failed to bring up the bridge device: %w", err)
+		}
+
+		return link, nil
 	}
 
 	link := &netlink.Bridge{Name: name}
@@ -36,10 +43,6 @@ func createInterface(name string) (*netlink.Bridge, error) {
 	}
 
 	return link, nil
-}
-
-func deleteInterface(link netlink.Link) error {
-	return netlink.LinkDel(link)
 }
 
 type plugin interface {

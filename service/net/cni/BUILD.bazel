@@ -1,4 +1,4 @@
-load("@rules_go//go:def.bzl", "go_library")
+load("@rules_go//go:def.bzl", "go_library", "go_test")
 
 go_library(
     name = "cni",
@@ -10,12 +10,25 @@ go_library(
     importpath = "github.com/teapotovh/teapot/service/net/cni",
     visibility = ["//visibility:public"],
     deps = [
-        "//lib/run",
         "//service/net",
         "//service/net/internal",
         "//service/net/wireguard",
         "@com_github_coreos_go_iptables//iptables",
         "@com_github_spf13_pflag//:pflag",
         "@com_github_vishvananda_netlink//:netlink",
+        "@io_k8s_api//core/v1:core",
+        "@io_k8s_sigs_controller_runtime//:controller-runtime",
+        "@io_k8s_sigs_controller_runtime//pkg/builder",
+        "@io_k8s_sigs_controller_runtime//pkg/reconcile",
+    ],
+)
+
+go_test(
+    name = "cni_test",
+    srcs = ["cni_test.go"],
+    embed = [":cni"],
+    deps = [
+        "@com_github_stretchr_testify//assert",
+        "@com_github_stretchr_testify//require",
     ],
 )
