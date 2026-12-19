@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	vtcodec "github.com/planetscale/vtprotobuf/codec/grpc"
 	grpcpkg "google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
@@ -158,7 +159,7 @@ func newTestClient(t *testing.T) (filespb.FilesClient, *store.Store, context.Con
 	st, ctx := newMemoryStore(t)
 
 	listener := bufconn.Listen(1 << 20)
-	server := grpcpkg.NewServer()
+	server := grpcpkg.NewServer(grpcpkg.ForceServerCodec(vtcodec.Codec{}))
 	filespb.RegisterFilesServer(server, NewServer(filesStore{st}))
 
 	go func() {
@@ -173,6 +174,7 @@ func newTestClient(t *testing.T) (filespb.FilesClient, *store.Store, context.Con
 			return listener.DialContext(ctx)
 		}),
 		grpcpkg.WithTransportCredentials(insecure.NewCredentials()),
+		grpcpkg.WithDefaultCallOptions(grpcpkg.ForceCodec(vtcodec.Codec{})),
 	)
 	if err != nil {
 		t.Fatalf("NewClient: %v", err)

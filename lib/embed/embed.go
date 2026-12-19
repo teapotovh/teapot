@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	vtcodec "github.com/planetscale/vtprotobuf/codec/grpc"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
@@ -50,7 +51,11 @@ func NewClient(config Config) (*Client, error) {
 
 // Run implements run.Runnable.
 func (c *Client) Run(step run.Step) (err error) {
-	conn, err := grpc.NewClient(c.config.Address, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	conn, err := grpc.NewClient(
+		c.config.Address,
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithDefaultCallOptions(grpc.ForceCodec(vtcodec.Codec{})),
+	)
 	if err != nil {
 		return fmt.Errorf("could not create embed gRPC client: %w", err)
 	}

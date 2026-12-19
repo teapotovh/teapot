@@ -13,12 +13,9 @@ import (
 	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
 	"go.opentelemetry.io/otel/trace"
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/encoding"
 	"google.golang.org/grpc/grpclog"
 
 	"github.com/teapotovh/teapot/lib/run"
-
-	_ "google.golang.org/grpc/encoding/proto"
 )
 
 type GRPCSrvConfig struct {
@@ -41,11 +38,8 @@ type GRPCSrv struct {
 }
 
 func NewGRPCSrv(config GRPCSrvConfig, logger *slog.Logger) (*GRPCSrv, error) {
-	// Unfortunately, gRPC uses a bunch of global variables for configuration.
-	// To enable using VT proto marshaling and slog logging, we have to set these
-	// global variables.
+	// Unfortunately, gRPC uses global configuration for its logger.
 	grpclog.SetLoggerV2(&grpcLogger{logger: logger})
-	encoding.RegisterCodec(vtcodec.Codec{})
 
 	metrics := prometheus.NewServerMetrics()
 
@@ -95,6 +89,7 @@ func runWithTimeout(timeout time.Duration, fn func()) bool {
 func (g *GRPCSrv) Run(step run.Step) (err error) {
 	ctx := step.Context()
 	g.inner = grpc.NewServer(
+		grpc.ForceServerCodec(vtcodec.Codec{}),
 		grpc.StreamInterceptor(g.metrics.StreamServerInterceptor()),
 		grpc.UnaryInterceptor(g.metrics.UnaryServerInterceptor()),
 		grpc.ChainUnaryInterceptor(tracerUnaryServerInterceptor(g.tracer)),
