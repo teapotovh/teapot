@@ -2,14 +2,15 @@ package search
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 
 	"google.golang.org/grpc"
 
+	"github.com/teapotovh/teapot/lib/embed"
 	"github.com/teapotovh/teapot/lib/grpcsrv"
 	"github.com/teapotovh/teapot/lib/run"
 	searchpb "github.com/teapotovh/teapot/proto/search"
-	"github.com/teapotovh/teapot/service/embed"
 	"github.com/teapotovh/teapot/service/search/store"
 )
 
@@ -22,14 +23,17 @@ const (
 
 // Embedder generates embeddings from text.
 type Embedder interface {
-	// Embed returns the embeddings of text with the given kind.
-	Embed(ctx context.Context, kind embed.EmbeddingKind, text string) ([]embed.Embedding, error)
+	run.Runnable
+	// EmbedQuery returns the embedding of a query.
+	EmbedQuery(ctx context.Context, text string) (embed.Embedding, error)
 }
 
 // Config is the configuration for the search service.
 type Config struct {
 	// Store is the search store configuration.
 	Store store.StoreConfig
+	// Embed is the embed client configuration.
+	Embed embed.Config
 }
 
 // Search is the search service.
@@ -43,7 +47,12 @@ type Search struct {
 }
 
 // NewSearch creates the search service.
-func NewSearch(config Config, embedder Embedder, logger *slog.Logger) (*Search, error) {
+func NewSearch(config Config, logger *slog.Logger) (*Search, error) {
+	embedder, err := embed.NewClient(config.Embed)
+	if err != nil {
+		return nil, fmt.Errorf("error while creating the embed client: %w", err)
+	}
+
 	st, err := store.NewStore(config.Store, logger.With("component", "store"))
 	if err != nil {
 		return nil, err
@@ -63,13 +72,14 @@ func NewSearch(config Config, embedder Embedder, logger *slog.Logger) (*Search, 
 // Register implements grpcsrv.GRPCService.
 func (s *Search) Register(server *grpc.Server) {
 	srv := &Server{service: s}
-	searchpb.RegisterSearchServer(server, srv)
+	searchpb.RegisterRetrieverServer(server, srv)
 	searchpb.RegisterIndexerServer(server, srv)
 }
 
 // Run implements run.Runnable.
 func (s *Search) Run(step run.Step) error {
 	step.Add("store", s.store)
+	step.Add("embed", s.embedder)
 	step.Wait()
 	step.Notify()
 
@@ -83,6 +93,3 @@ var _ grpcsrv.GRPCService = (*Search)(nil)
 
 // Ensure *Search implements run.Runnable.
 var _ run.Runnable = (*Search)(nil)
-
-// Ensure *embed.Embed implements Embedder.
-var _ Embedder = (*embed.Embed)(nil)
