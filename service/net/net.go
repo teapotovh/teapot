@@ -5,33 +5,32 @@ import (
 	"fmt"
 	"log/slog"
 
-	v1 "k8s.io/api/core/v1"
-	"k8s.io/client-go/kubernetes"
+	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
+	"sigs.k8s.io/controller-runtime/pkg/predicate"
 
-	"github.com/teapotovh/teapot/lib/broker"
 	"github.com/teapotovh/teapot/lib/kubeclient"
-	"github.com/teapotovh/teapot/lib/kubecontroller"
-	"github.com/teapotovh/teapot/lib/run"
 )
 
+// ErrMissingNode is returned when netd is started without a node name.
 var ErrMissingNode = errors.New("no node name provided, net cannot tell which node it's running on")
+
+const (
+	AnnotationExternalPort = "net.teapot.ovh/external-port"
+	AnnotationPublicKey    = "net.teapot.ovh/public-key"
+
+	DefaultWireguardPort = uint16(51692)
+)
 
 type NetConfig struct {
 	KubeClient kubeclient.KubeClientConfig
 	Node       string
-	Local      LocalConfig
-	Cluster    ClusterConfig
 }
 
 type Net struct {
-	logger *slog.Logger
-
-	client *kubernetes.Clientset
-	broker *broker.Broker[Event]
-
-	controller *kubecontroller.Controller[*v1.Node]
-	local      *Local
-	cluster    *Cluster
+	manager ctrl.Manager
+	node    string
 }
 
 func NewNet(config NetConfig, logger *slog.Logger) (*Net, error) {
@@ -39,63 +38,37 @@ func NewNet(config NetConfig, logger *slog.Logger) (*Net, error) {
 		return nil, ErrMissingNode
 	}
 
-	client, err := kubeclient.NewKubeClient(config.KubeClient, logger.With("component", "kubeclient"))
+	cfg, err := kubeclient.GetConfig(config.KubeClient, logger.With("component", "kubeclient"))
 	if err != nil {
-		return nil, fmt.Errorf("error while building kubernetes client: %w", err)
+		return nil, fmt.Errorf("error while getting kubernetes config: %w", err)
 	}
 
-	net := Net{
-		logger: logger,
-		client: client,
-		broker: broker.NewBroker[Event](),
-	}
-
-	net.local, err = NewLocal(&net, config.Local, logger.With("component", "local"))
+	manager, err := ctrl.NewManager(cfg, ctrl.Options{
+		Metrics: metricsserver.Options{
+			BindAddress: "0",
+		},
+	})
 	if err != nil {
-		return nil, fmt.Errorf("error while building net's local component: %w", err)
+		return nil, fmt.Errorf("error while creating controller manager: %w", err)
 	}
 
-	net.cluster, err = NewCluster(&net, config.Cluster, logger.With("component", "cluster"))
-	if err != nil {
-		return nil, fmt.Errorf("error while building net's cluster component: %w", err)
-	}
-
-	controllerConfig := kubecontroller.ControllerConfig[*v1.Node]{
-		Client:  client,
-		Handler: net.handle,
-		Workers: 1,
-	}
-
-	net.controller, err = kubecontroller.NewController(controllerConfig, logger.With("component", "kubecontroller"))
-	if err != nil {
-		return nil, fmt.Errorf("error while building kubernetes controller: %w", err)
-	}
-
-	return &net, nil
+	return &Net{
+		manager: manager,
+		node:    config.Node,
+	}, nil
 }
 
-func (net *Net) Client() *kubernetes.Clientset {
-	return net.client
+func (net *Net) Manager() ctrl.Manager {
+	return net.manager
 }
 
-func (net *Net) Local() *Local {
-	return net.local
+func (net *Net) Node() string {
+	return net.node
 }
 
-func (net *Net) Cluster() *Cluster {
-	return net.cluster
-}
-
-// Run implements run.Runnable.
-func (net *Net) Run(step run.Step) error {
-	step.Add("broker", net.broker)
-	step.Add("controller", net.controller)
-	step.Add("local", net.local)
-	step.Add("cluster", net.cluster)
-	step.Wait()
-	step.Notify()
-
-	<-step.Context().Done()
-
-	return nil
+// NodePredicate returns a predicate that selects the Node with the given name.
+func NodePredicate(name string) predicate.Predicate {
+	return predicate.NewPredicateFuncs(func(obj client.Object) bool {
+		return obj.GetName() == name
+	})
 }

@@ -1,6 +1,7 @@
 package router
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -9,14 +10,25 @@ import (
 	"slices"
 
 	"github.com/vishvananda/netlink"
+	v1 "k8s.io/api/core/v1"
+	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/handler"
+	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	"github.com/teapotovh/teapot/lib/run"
 	tnet "github.com/teapotovh/teapot/service/net"
 	"github.com/teapotovh/teapot/service/net/internal"
 	"github.com/teapotovh/teapot/service/net/wireguard"
 )
 
-var ErrBirdNotRunning = errors.New("bird process not running")
+var (
+	// ErrNoRouteDestination is returned when a route has no destination.
+	ErrNoRouteDestination = errors.New("route has no destination")
+	// ErrRouteInvalidMask is returned when a route has an invalid network mask.
+	ErrRouteInvalidMask = errors.New("route has an invalid network mask")
+	// ErrInvalidRouteField is returned when a route field cannot be parsed.
+	ErrInvalidRouteField = errors.New("invalid route field")
+)
 
 const (
 	CustomProtocol = 200
@@ -45,73 +57,113 @@ func (r route) isDirect() bool {
 
 type unit struct{}
 
+type node struct {
+	name            string
+	internalAddress netip.Addr
+	cidrs           []netip.Prefix
+}
+
 type Router struct {
 	logger *slog.Logger
 	net    *tnet.Net
-
-	routes map[route]unit
-	link   netlink.Link
-
-	cluster tnet.ClusterEvent
+	device string
 }
 
 type RouterConfig struct {
 	Device string
 }
 
-func NewRouter(net *tnet.Net, config RouterConfig, logger *slog.Logger) (*Router, error) {
-	link, err := netlink.LinkByName(config.Device)
-	if err != nil {
-		return nil, fmt.Errorf("could not get network device %q: %w", config.Device, err)
-	}
-
+func NewRouter(net *tnet.Net, config RouterConfig, logger *slog.Logger) *Router {
 	return &Router{
 		logger: logger,
 		net:    net,
-
-		routes: make(map[route]unit),
-		link:   link,
-	}, nil
+		device: config.Device,
+	}
 }
 
-func (r *Router) Run(step run.Step) (err error) {
-	ctx := step.Context()
-
-	csub := r.net.Cluster().Broker().Subscribe()
-	defer csub.Unsubscribe()
-
-	defer func() {
-		if cleanErr := r.cleanupRoutes(); cleanErr != nil && err == nil {
-			err = fmt.Errorf("error while cleaning up routes: %w", cleanErr)
-		}
-	}()
-
-	step.Notify()
-
-	for cluster := range csub.Iter(ctx) {
-		r.cluster = cluster
-
-		if err := r.configureRoutes(); err != nil {
-			return fmt.Errorf("error while configuring routes: %w", err)
-		}
+func (r *Router) Register(mgr ctrl.Manager) error {
+	err := ctrl.NewControllerManagedBy(mgr).
+		Named("teapot-net-router").
+		Watches(&v1.Node{}, handler.EnqueueRequestsFromMapFunc(func(context.Context, client.Object) []reconcile.Request {
+			return []reconcile.Request{{Name: r.net.Node()}}
+		})).
+		Complete(r)
+	if err != nil {
+		return fmt.Errorf("error while setting up router controller: %w", err)
 	}
 
 	return nil
 }
 
-func (r *Router) netlinkRoute(route route) (*netlink.Route, error) {
-	dst, err := internal.PrefixToIPNet(route.target)
+// Reconcile implements reconcile.Reconciler.
+func (r *Router) Reconcile(ctx context.Context, _ reconcile.Request) (reconcile.Result, error) {
+	link, err := netlink.LinkByName(r.device)
+	if err != nil {
+		return reconcile.Result{}, fmt.Errorf("could not get network device %q: %w", r.device, err)
+	}
+
+	nodes, err := r.listNodes(ctx)
+	if err != nil {
+		return reconcile.Result{}, fmt.Errorf("error while listing nodes for router: %w", err)
+	}
+
+	if err := r.configureRoutes(link, nodes); err != nil {
+		return reconcile.Result{}, fmt.Errorf("error while configuring routes: %w", err)
+	}
+
+	return reconcile.Result{}, nil
+}
+
+func parseNode(n *v1.Node) (node, error) {
+	cidrs, err := tnet.PodCIDRs(n)
+	if err != nil {
+		return node{}, err
+	}
+
+	internalIP, err := tnet.InternalIP(n)
+	if err != nil {
+		return node{}, err
+	}
+
+	return node{
+		name:            n.Name,
+		internalAddress: internalIP,
+		cidrs:           cidrs,
+	}, nil
+}
+
+func (r *Router) listNodes(ctx context.Context) ([]node, error) {
+	var list v1.NodeList
+	if err := r.net.Manager().GetClient().List(ctx, &list); err != nil {
+		return nil, fmt.Errorf("error while listing kubernetes nodes: %w", err)
+	}
+
+	nodes := make([]node, 0, len(list.Items))
+	for i := range list.Items {
+		node, err := parseNode(&list.Items[i])
+		if err != nil {
+			return nil, err
+		}
+
+		nodes = append(nodes, node)
+	}
+
+	return nodes, nil
+}
+
+func netlinkRoute(target route, link netlink.Link) (*netlink.Route, error) {
+	dst, err := internal.PrefixToIPNet(target.target)
 	if err != nil {
 		return nil, fmt.Errorf("error while parsing route target: %w", err)
 	}
 
 	nlr := netlink.Route{
 		Dst:       dst,
-		LinkIndex: r.link.Attrs().Index,
+		LinkIndex: link.Attrs().Index,
 		Protocol:  CustomProtocol,
 	}
-	if !route.isDirect() {
-		nlr.Gw = route.via.AsSlice()
+	if !target.isDirect() {
+		nlr.Gw = target.via.AsSlice()
 	} else {
 		nlr.Scope = netlink.SCOPE_LINK
 	}
@@ -119,10 +171,10 @@ func (r *Router) netlinkRoute(route route) (*netlink.Route, error) {
 	return &nlr, nil
 }
 
-func (r *Router) addRoute(route route) error {
-	r.logger.Info("adding route", "route", route, "device", r.link.Attrs().Name)
+func (r *Router) addRoute(link netlink.Link, target route) error {
+	r.logger.Info("adding route", "route", target, "device", link.Attrs().Name)
 
-	nlr, err := r.netlinkRoute(route)
+	nlr, err := netlinkRoute(target, link)
 	if err != nil {
 		return err
 	}
@@ -131,15 +183,13 @@ func (r *Router) addRoute(route route) error {
 		return fmt.Errorf("error while adding netlink route: %w", err)
 	}
 
-	r.routes[route] = unit{}
-
 	return nil
 }
 
-func (r *Router) delRoute(route route) error {
-	r.logger.Info("deleting route", "route", route, "device", r.link.Attrs().Name)
+func (r *Router) delRoute(link netlink.Link, target route) error {
+	r.logger.Info("deleting route", "route", target, "device", link.Attrs().Name)
 
-	nlr, err := r.netlinkRoute(route)
+	nlr, err := netlinkRoute(target, link)
 	if err != nil {
 		return err
 	}
@@ -147,8 +197,6 @@ func (r *Router) delRoute(route route) error {
 	if err := netlink.RouteDel(nlr); err != nil {
 		return fmt.Errorf("error while removing netlink route: %w", err)
 	}
-
-	delete(r.routes, route)
 
 	return nil
 }
@@ -163,63 +211,121 @@ func orderRoute(r1, r2 route) int {
 	}
 }
 
-func (r *Router) configureRoutes() error {
+func desiredRoutes(nodes []node, local string) map[route]unit {
 	routes := make(map[route]unit)
 
-	// Derive routes from the cluster information:
-	for _, node := range r.cluster {
-		if node.IsLocal || !node.InternalAddress.IsValid() {
+	for _, node := range nodes {
+		if node.name == local || !node.internalAddress.IsValid() {
 			continue
 		}
 
-		// 1. For each node, we add a point-to-point route over the wireguard device
-		target := netip.PrefixFrom(node.InternalAddress, wireguard.NodePrefix)
+		// 1. Add a point-to-point route over the wireguard device for each node.
+		target := netip.PrefixFrom(node.internalAddress, wireguard.NodePrefix)
 		routes[directRoute(target)] = unit{}
 
-		// 2. For each node's CIDRs we add a route using that node's internal IP
-		// as the destination.
-		for _, cidr := range node.CIDRs {
-			routes[route{target: cidr, via: node.InternalAddress}] = unit{}
+		// 2. Add a route using the node's internal IP as the gateway for each CIDR.
+		for _, cidr := range node.cidrs {
+			routes[route{target: cidr.Masked(), via: node.internalAddress}] = unit{}
 		}
 	}
 
-	// Diff the currently configured routes with the derived desired state
-	var toadd []route
-
-	for droute := range routes {
-		if _, ok := r.routes[droute]; !ok {
-			toadd = append(toadd, droute)
-		}
-	}
-
-	// Sort the `toadd` routes. When adding routes, we must be careful. The routes
-	// for the point-to-point communication, which will later serve as gateways
-	// must be added before the CIDR routes.
-	slices.SortFunc(toadd, orderRoute)
-
-	for _, route := range toadd {
-		// Desired route is missing, let's add it
-		if err := r.addRoute(route); err != nil {
-			return fmt.Errorf("error while adding new route %q: %w", route, err)
-		}
-	}
-
-	for eroute := range r.routes {
-		if _, ok := routes[eroute]; !ok {
-			// Existing route is no longer desired, let's remove it
-			if err := r.delRoute(eroute); err != nil {
-				return fmt.Errorf("error while removing stale route %q: %w", eroute, err)
-			}
-		}
-	}
-
-	return nil
+	return routes
 }
 
-func (r *Router) cleanupRoutes() error {
-	for eroute := range r.routes {
-		if err := r.delRoute(eroute); err != nil {
-			return fmt.Errorf("error while removing stale route %q: %w", eroute, err)
+func currentRoutes(link netlink.Link) (map[route]netlink.Route, error) {
+	routes, err := netlink.RouteListFiltered(netlink.FAMILY_V4, &netlink.Route{
+		LinkIndex: link.Attrs().Index,
+		Protocol:  CustomProtocol,
+	}, netlink.RT_FILTER_OIF|netlink.RT_FILTER_PROTOCOL)
+	if err != nil {
+		return nil, fmt.Errorf("error while listing routes on device %q: %w", link.Attrs().Name, err)
+	}
+
+	current := make(map[route]netlink.Route, len(routes))
+	for _, nr := range routes {
+		key, err := routeFromNetlink(nr)
+		if err != nil {
+			return nil, err
+		}
+
+		current[key] = nr
+	}
+
+	return current, nil
+}
+
+func routeFromNetlink(nr netlink.Route) (route, error) {
+	if nr.Dst == nil {
+		return route{}, fmt.Errorf("%w: %q", ErrNoRouteDestination, nr)
+	}
+
+	ones, bits := nr.Dst.Mask.Size()
+	if bits != 32 {
+		return route{}, fmt.Errorf("%w: %q", ErrRouteInvalidMask, nr)
+	}
+
+	addr, ok := netip.AddrFromSlice(nr.Dst.IP)
+	if !ok {
+		return route{}, fmt.Errorf("%w: destination %q", ErrInvalidRouteField, nr.Dst)
+	}
+
+	via := netip.IPv4Unspecified()
+
+	if len(nr.Gw) > 0 {
+		gw, ok := netip.AddrFromSlice(nr.Gw)
+		if !ok {
+			return route{}, fmt.Errorf("%w: gateway %q", ErrInvalidRouteField, nr.Gw)
+		}
+
+		via = gw.Unmap()
+	}
+
+	return route{
+		target: netip.PrefixFrom(addr.Unmap(), ones).Masked(),
+		via:    via,
+	}, nil
+}
+
+func (r *Router) configureRoutes(link netlink.Link, nodes []node) error {
+	desired := desiredRoutes(nodes, r.net.Node())
+
+	current, err := currentRoutes(link)
+	if err != nil {
+		return err
+	}
+
+	var todelete []route
+
+	for existing := range current {
+		if _, ok := desired[existing]; !ok {
+			todelete = append(todelete, existing)
+		}
+	}
+
+	slices.SortFunc(todelete, func(a, b route) int {
+		return -orderRoute(a, b)
+	})
+
+	for _, target := range todelete {
+		if err := r.delRoute(link, target); err != nil {
+			return fmt.Errorf("error while removing stale route %q: %w", target, err)
+		}
+	}
+
+	var toadd []route
+
+	for target := range desired {
+		if _, ok := current[target]; !ok {
+			toadd = append(toadd, target)
+		}
+	}
+
+	// Direct routes must exist before routes that use node IPs as gateways.
+	slices.SortFunc(toadd, orderRoute)
+
+	for _, target := range toadd {
+		if err := r.addRoute(link, target); err != nil {
+			return fmt.Errorf("error while adding new route %q: %w", target, err)
 		}
 	}
 

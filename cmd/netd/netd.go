@@ -7,15 +7,14 @@ import (
 	"os/signal"
 	"slices"
 	"syscall"
-	"time"
 
 	flag "github.com/spf13/pflag"
 
 	"github.com/teapotovh/teapot/lib/kubelog"
 	"github.com/teapotovh/teapot/lib/log"
-	"github.com/teapotovh/teapot/lib/run"
 	"github.com/teapotovh/teapot/service/net"
 	"github.com/teapotovh/teapot/service/net/cni"
+	"github.com/teapotovh/teapot/service/net/local"
 	"github.com/teapotovh/teapot/service/net/router"
 	"github.com/teapotovh/teapot/service/net/wireguard"
 )
@@ -32,6 +31,7 @@ const (
 )
 
 var defaultComponents = []string{
+	"local",
 	"wireguard",
 	"router",
 	"cni",
@@ -43,6 +43,8 @@ func main() {
 	fs, getNetConfig := net.NetFlagSet()
 	flag.CommandLine.AddFlagSet(fs)
 	fs, getLogConfig := log.LogFlagSet()
+	flag.CommandLine.AddFlagSet(fs)
+	fs, getLocalConfig := local.LocalFlagSet()
 	flag.CommandLine.AddFlagSet(fs)
 	fs, getWireguardConfig := wireguard.WireguardFlagSet()
 	flag.CommandLine.AddFlagSet(fs)
@@ -62,37 +64,46 @@ func main() {
 
 	kubelog.WithLogger(logger.With("sub", "klog"))
 
-	run := run.NewRun(run.RunConfig{Timeout: 5 * time.Second}, logger.With("sub", "run"))
-
 	net, err := net.NewNet(getNetConfig(), logger.With("sub", "net"))
 	if err != nil {
 		logger.Error("error while initializing net controller", "err", err)
 		os.Exit(CodeInitNet)
 	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-	defer stop()
+	mgr := net.Manager()
 
-	run.Add("net", net, nil)
+	local, err := local.NewLocal(net, getLocalConfig(), logger.With("sub", "local"))
+	if err != nil {
+		logger.Error("error while initializing local component", "err", err)
+		os.Exit(CodeInitNet)
+	}
+
+	if slices.Contains(*components, "local") {
+		if err := local.Register(mgr); err != nil {
+			logger.Error("error while initializing local component", "err", err)
+			os.Exit(CodeInitNet)
+		}
+	}
 
 	if slices.Contains(*components, "wireguard") {
-		wireguard, err := wireguard.NewWireguard(net, getWireguardConfig(), logger.With("sub", "wireguard"))
-		if err != nil {
+		wireguard := wireguard.NewWireguard(
+			net,
+			getWireguardConfig(),
+			local.PrivateKey(),
+			logger.With("sub", "wireguard"),
+		)
+		if err := wireguard.Register(mgr); err != nil {
 			logger.Error("error while initializing wireguard component", "err", err)
 			os.Exit(CodeInitWireguard)
 		}
-
-		run.Add("wireguard", wireguard, nil)
 	}
 
 	if slices.Contains(*components, "router") {
-		router, err := router.NewRouter(net, getRouterConfig(), logger.With("sub", "router"))
-		if err != nil {
+		router := router.NewRouter(net, getRouterConfig(), logger.With("sub", "router"))
+		if err := router.Register(mgr); err != nil {
 			logger.Error("error while initializing router component", "err", err)
 			os.Exit(CodeInitRouter)
 		}
-
-		run.Add("router", router, nil)
 	}
 
 	if slices.Contains(*components, "cni") {
@@ -102,11 +113,17 @@ func main() {
 			os.Exit(CodeInitCNI)
 		}
 
-		run.Add("cni", cni, nil)
+		if err := cni.Register(mgr); err != nil {
+			logger.Error("error while initializing cni component", "err", err)
+			os.Exit(CodeInitCNI)
+		}
 	}
 
-	if err := run.Run(ctx); err != nil {
-		logger.Error("error while running net components", "err", err)
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	if err := mgr.Start(ctx); err != nil {
+		logger.Error("error while running net controllers", "err", err)
 		os.Exit(CodeRun)
 	}
 }
