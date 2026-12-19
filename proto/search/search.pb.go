@@ -494,8 +494,8 @@ const file_proto_search_search_proto_rawDesc = "" +
 	"\bposition\x18\x06 \x01(\v2\x17.google.protobuf.StructR\bposition*5\n" +
 	"\aService\x12\x17\n" +
 	"\x13SERVICE_UNSPECIFIED\x10\x00\x12\x11\n" +
-	"\rSERVICE_FILES\x10\x012C\n" +
-	"\x06Search\x129\n" +
+	"\rSERVICE_FILES\x10\x012F\n" +
+	"\tRetriever\x129\n" +
 	"\x06Search\x12\x15.search.SearchRequest\x1a\x16.search.SearchResponse\"\x00B1Z/github.com/teapotovh/teapot/proto/search;searchb\x06proto3"
 
 var (
@@ -533,8 +533,8 @@ var file_proto_search_search_proto_depIdxs = []int32{
 	7,  // 7: search.Hit.properties:type_name -> google.protobuf.Struct
 	7,  // 8: search.Hit.ref:type_name -> google.protobuf.Struct
 	7,  // 9: search.Hit.position:type_name -> google.protobuf.Struct
-	4,  // 10: search.Search.Search:input_type -> search.SearchRequest
-	5,  // 11: search.Search.Search:output_type -> search.SearchResponse
+	4,  // 10: search.Retriever.Search:input_type -> search.SearchRequest
+	5,  // 11: search.Retriever.Search:output_type -> search.SearchResponse
 	11, // [11:12] is the sub-list for method output_type
 	10, // [10:11] is the sub-list for method input_type
 	10, // [10:10] is the sub-list for extension type_name
@@ -579,72 +579,72 @@ var _ grpc.ClientConnInterface
 // is compatible with the grpc package it is being compiled against.
 const _ = grpc.SupportPackageIsVersion6
 
-// SearchClient is the client API for Search service.
+// RetrieverClient is the client API for Retriever service.
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://godoc.org/google.golang.org/grpc#ClientConn.NewStream.
-type SearchClient interface {
+type RetrieverClient interface {
 	Search(ctx context.Context, in *SearchRequest, opts ...grpc.CallOption) (*SearchResponse, error)
 }
 
-type searchClient struct {
+type retrieverClient struct {
 	cc grpc.ClientConnInterface
 }
 
-func NewSearchClient(cc grpc.ClientConnInterface) SearchClient {
-	return &searchClient{cc}
+func NewRetrieverClient(cc grpc.ClientConnInterface) RetrieverClient {
+	return &retrieverClient{cc}
 }
 
-func (c *searchClient) Search(ctx context.Context, in *SearchRequest, opts ...grpc.CallOption) (*SearchResponse, error) {
+func (c *retrieverClient) Search(ctx context.Context, in *SearchRequest, opts ...grpc.CallOption) (*SearchResponse, error) {
 	out := new(SearchResponse)
-	err := c.cc.Invoke(ctx, "/search.Search/Search", in, out, opts...)
+	err := c.cc.Invoke(ctx, "/search.Retriever/Search", in, out, opts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-// SearchServer is the server API for Search service.
-type SearchServer interface {
+// RetrieverServer is the server API for Retriever service.
+type RetrieverServer interface {
 	Search(context.Context, *SearchRequest) (*SearchResponse, error)
 }
 
-// UnimplementedSearchServer can be embedded to have forward compatible implementations.
-type UnimplementedSearchServer struct {
+// UnimplementedRetrieverServer can be embedded to have forward compatible implementations.
+type UnimplementedRetrieverServer struct {
 }
 
-func (*UnimplementedSearchServer) Search(context.Context, *SearchRequest) (*SearchResponse, error) {
+func (*UnimplementedRetrieverServer) Search(context.Context, *SearchRequest) (*SearchResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method Search not implemented")
 }
 
-func RegisterSearchServer(s *grpc.Server, srv SearchServer) {
-	s.RegisterService(&_Search_serviceDesc, srv)
+func RegisterRetrieverServer(s *grpc.Server, srv RetrieverServer) {
+	s.RegisterService(&_Retriever_serviceDesc, srv)
 }
 
-func _Search_Search_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _Retriever_Search_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(SearchRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(SearchServer).Search(ctx, in)
+		return srv.(RetrieverServer).Search(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: "/search.Search/Search",
+		FullMethod: "/search.Retriever/Search",
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(SearchServer).Search(ctx, req.(*SearchRequest))
+		return srv.(RetrieverServer).Search(ctx, req.(*SearchRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-var _Search_serviceDesc = grpc.ServiceDesc{
-	ServiceName: "search.Search",
-	HandlerType: (*SearchServer)(nil),
+var _Retriever_serviceDesc = grpc.ServiceDesc{
+	ServiceName: "search.Retriever",
+	HandlerType: (*RetrieverServer)(nil),
 	Methods: []grpc.MethodDesc{
 		{
 			MethodName: "Search",
-			Handler:    _Search_Search_Handler,
+			Handler:    _Retriever_Search_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

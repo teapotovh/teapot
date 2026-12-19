@@ -1,0 +1,24 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "grpcclnt",
+    srcs = ["grpcclnt.go"],
+    importpath = "github.com/teapotovh/teapot/lib/grpcclnt",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//lib/run",
+        "@com_github_planetscale_vtprotobuf//codec/grpc",
+        "@org_golang_google_grpc//:grpc",
+        "@org_golang_google_grpc//credentials/insecure",
+    ],
+)
+
+go_test(
+    name = "grpcclnt_test",
+    srcs = ["grpcclnt_test.go"],
+    embed = [":grpcclnt"],
+    deps = [
+        "//lib/run",
+        "@org_golang_google_grpc//:grpc",
+    ],
+)

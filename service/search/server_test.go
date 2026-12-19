@@ -18,8 +18,9 @@ import (
 	"google.golang.org/grpc/test/bufconn"
 	"google.golang.org/protobuf/types/known/structpb"
 
+	"github.com/teapotovh/teapot/lib/embed"
+	"github.com/teapotovh/teapot/lib/run"
 	searchpb "github.com/teapotovh/teapot/proto/search"
-	"github.com/teapotovh/teapot/service/embed"
 	"github.com/teapotovh/teapot/service/search/store"
 )
 
@@ -30,7 +31,7 @@ func TestServerSearch(t *testing.T) {
 
 	st := newTestStore(t)
 	emb := &fakeEmbedder{
-		embeddings: []embed.Embedding{{Text: "query: cat", Vector: testVector(1, 0)}},
+		embedding: embed.Embedding{Text: "query: cat", Vector: testVector(1, 0)},
 	}
 
 	client := newTestClient(t, st, emb)
@@ -45,8 +46,8 @@ func TestServerSearch(t *testing.T) {
 		t.Fatalf("Search: %v", err)
 	}
 
-	if emb.kind != embed.EmbeddingKindQuery || emb.text != testQuery {
-		t.Fatalf("Embed = kind %v text %q, want a query embedding of cat", emb.kind, emb.text)
+	if emb.text != testQuery {
+		t.Fatalf("EmbedQuery text = %q, want %q", emb.text, testQuery)
 	}
 
 	hits := response.GetHits()
@@ -157,7 +158,7 @@ func TestServerSearchPagination(t *testing.T) {
 
 	st := store.NewMem(documents, chunks)
 	emb := &fakeEmbedder{
-		embeddings: []embed.Embedding{{Text: "query: cat", Vector: testVector(1, 0)}},
+		embedding: embed.Embedding{Text: "query: cat", Vector: testVector(1, 0)},
 	}
 
 	client := newTestClient(t, st, emb)
@@ -225,7 +226,7 @@ func TestServerSearchDefaultLimit(t *testing.T) {
 
 	st := store.NewMem(documents, chunks)
 	emb := &fakeEmbedder{
-		embeddings: []embed.Embedding{{Text: "query: cat", Vector: testVector(1, 0)}},
+		embedding: embed.Embedding{Text: "query: cat", Vector: testVector(1, 0)},
 	}
 
 	client := newTestClient(t, st, emb)
@@ -283,7 +284,7 @@ func TestServerSearchTextCap(t *testing.T) {
 		}},
 	)
 	emb := &fakeEmbedder{
-		embeddings: []embed.Embedding{{Text: "query: cat", Vector: testVector(1, 0)}},
+		embedding: embed.Embedding{Text: "query: cat", Vector: testVector(1, 0)},
 	}
 
 	client := newTestClient(t, st, emb)
@@ -353,28 +354,29 @@ func newTestStore(t *testing.T) *store.Mem {
 }
 
 type fakeEmbedder struct {
-	kind       embed.EmbeddingKind
-	text       string
-	embeddings []embed.Embedding
-	err        error
+	text      string
+	embedding embed.Embedding
+	err       error
 }
 
-// Embed implements Embedder.
-func (f *fakeEmbedder) Embed(
-	_ context.Context,
-	kind embed.EmbeddingKind,
-	text string,
-) ([]embed.Embedding, error) {
-	f.kind = kind
+// EmbedQuery implements Embedder.
+func (f *fakeEmbedder) EmbedQuery(_ context.Context, text string) (embed.Embedding, error) {
 	f.text = text
 
-	return f.embeddings, f.err
+	return f.embedding, f.err
 }
 
-func newTestClient(t *testing.T, st store.Store, emb *fakeEmbedder) searchpb.SearchClient {
+// Run implements run.Runnable.
+func (f *fakeEmbedder) Run(step run.Step) error {
+	step.Notify()
+
+	return nil
+}
+
+func newTestClient(t *testing.T, st store.Store, emb *fakeEmbedder) searchpb.RetrieverClient {
 	t.Helper()
 
-	return searchpb.NewSearchClient(newTestConn(t, st, emb))
+	return searchpb.NewRetrieverClient(newTestConn(t, st, emb))
 }
 
 func newTestConn(t *testing.T, st store.Store, emb *fakeEmbedder) *grpcpkg.ClientConn {

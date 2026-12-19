@@ -23,8 +23,8 @@ message Identifier {
   string id = 2;
 }
 
-// Search is the search service API.
-service Search {
+// Retriever is the search query API.
+service Retriever {
   // Search returns the hits for a query.
   rpc Search (SearchRequest) returns (SearchResponse) {}
 }
