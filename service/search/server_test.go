@@ -373,6 +373,12 @@ func (f *fakeEmbedder) Embed(
 func newTestClient(t *testing.T, st store.Store, emb *fakeEmbedder) searchpb.SearchClient {
 	t.Helper()
 
+	return searchpb.NewSearchClient(newTestConn(t, st, emb))
+}
+
+func newTestConn(t *testing.T, st store.Store, emb *fakeEmbedder) *grpcpkg.ClientConn {
+	t.Helper()
+
 	service := &Search{
 		logger:   slog.New(slog.DiscardHandler),
 		store:    st,
@@ -382,7 +388,7 @@ func newTestClient(t *testing.T, st store.Store, emb *fakeEmbedder) searchpb.Sea
 
 	listener := bufconn.Listen(1 << 20)
 	server := grpcpkg.NewServer()
-	searchpb.RegisterSearchServer(server, &Server{service: service})
+	service.Register(server)
 
 	go func() {
 		if err := server.Serve(listener); err != nil {
@@ -409,7 +415,7 @@ func newTestClient(t *testing.T, st store.Store, emb *fakeEmbedder) searchpb.Sea
 		_ = listener.Close()
 	})
 
-	return searchpb.NewSearchClient(conn)
+	return conn
 }
 
 func testVector(first, second float32) []float32 {

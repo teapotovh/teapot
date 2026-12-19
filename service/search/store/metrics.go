@@ -16,7 +16,10 @@ const (
 	metricsBackendPSQL = "psql"
 	metricsBackendMem  = "mem"
 
-	metricsOperationSearch = "search"
+	metricsOperationSearch  = "search"
+	metricsOperationVersion = "version"
+	metricsOperationPut     = "put"
+	metricsOperationDelete  = "delete"
 )
 
 type metrics struct {

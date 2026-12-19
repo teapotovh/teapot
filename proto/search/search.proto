@@ -14,6 +14,15 @@ enum Service {
   SERVICE_FILES = 1;
 }
 
+// Identifier identifies a document in the search index.
+message Identifier {
+  // Service is the service that owns the document.
+  Service service = 1;
+
+  // Id is the service-defined document identifier.
+  string id = 2;
+}
+
 // Search is the search service API.
 service Search {
   // Search returns the hits for a query.

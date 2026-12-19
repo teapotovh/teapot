@@ -72,6 +72,58 @@ func (Service) EnumDescriptor() ([]byte, []int) {
 	return file_proto_search_search_proto_rawDescGZIP(), []int{0}
 }
 
+type Identifier struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Service       Service                `protobuf:"varint,1,opt,name=service,proto3,enum=search.Service" json:"service,omitempty"`
+	Id            string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Identifier) Reset() {
+	*x = Identifier{}
+	mi := &file_proto_search_search_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Identifier) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Identifier) ProtoMessage() {}
+
+func (x *Identifier) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_search_search_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Identifier.ProtoReflect.Descriptor instead.
+func (*Identifier) Descriptor() ([]byte, []int) {
+	return file_proto_search_search_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *Identifier) GetService() Service {
+	if x != nil {
+		return x.Service
+	}
+	return Service_SERVICE_UNSPECIFIED
+}
+
+func (x *Identifier) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
 type Pagination struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Types that are valid to be assigned to Mode:
@@ -85,7 +137,7 @@ type Pagination struct {
 
 func (x *Pagination) Reset() {
 	*x = Pagination{}
-	mi := &file_proto_search_search_proto_msgTypes[0]
+	mi := &file_proto_search_search_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -97,7 +149,7 @@ func (x *Pagination) String() string {
 func (*Pagination) ProtoMessage() {}
 
 func (x *Pagination) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_search_search_proto_msgTypes[0]
+	mi := &file_proto_search_search_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -110,7 +162,7 @@ func (x *Pagination) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Pagination.ProtoReflect.Descriptor instead.
 func (*Pagination) Descriptor() ([]byte, []int) {
-	return file_proto_search_search_proto_rawDescGZIP(), []int{0}
+	return file_proto_search_search_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *Pagination) GetMode() isPagination_Mode {
@@ -163,7 +215,7 @@ type Cursor struct {
 
 func (x *Cursor) Reset() {
 	*x = Cursor{}
-	mi := &file_proto_search_search_proto_msgTypes[1]
+	mi := &file_proto_search_search_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -175,7 +227,7 @@ func (x *Cursor) String() string {
 func (*Cursor) ProtoMessage() {}
 
 func (x *Cursor) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_search_search_proto_msgTypes[1]
+	mi := &file_proto_search_search_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -188,7 +240,7 @@ func (x *Cursor) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Cursor.ProtoReflect.Descriptor instead.
 func (*Cursor) Descriptor() ([]byte, []int) {
-	return file_proto_search_search_proto_rawDescGZIP(), []int{1}
+	return file_proto_search_search_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *Cursor) GetToken() string {
@@ -210,7 +262,7 @@ type SearchRequest struct {
 
 func (x *SearchRequest) Reset() {
 	*x = SearchRequest{}
-	mi := &file_proto_search_search_proto_msgTypes[2]
+	mi := &file_proto_search_search_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -222,7 +274,7 @@ func (x *SearchRequest) String() string {
 func (*SearchRequest) ProtoMessage() {}
 
 func (x *SearchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_search_search_proto_msgTypes[2]
+	mi := &file_proto_search_search_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -235,7 +287,7 @@ func (x *SearchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchRequest.ProtoReflect.Descriptor instead.
 func (*SearchRequest) Descriptor() ([]byte, []int) {
-	return file_proto_search_search_proto_rawDescGZIP(), []int{2}
+	return file_proto_search_search_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *SearchRequest) GetService() Service {
@@ -276,7 +328,7 @@ type SearchResponse struct {
 
 func (x *SearchResponse) Reset() {
 	*x = SearchResponse{}
-	mi := &file_proto_search_search_proto_msgTypes[3]
+	mi := &file_proto_search_search_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -288,7 +340,7 @@ func (x *SearchResponse) String() string {
 func (*SearchResponse) ProtoMessage() {}
 
 func (x *SearchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_search_search_proto_msgTypes[3]
+	mi := &file_proto_search_search_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -301,7 +353,7 @@ func (x *SearchResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchResponse.ProtoReflect.Descriptor instead.
 func (*SearchResponse) Descriptor() ([]byte, []int) {
-	return file_proto_search_search_proto_rawDescGZIP(), []int{3}
+	return file_proto_search_search_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *SearchResponse) GetHits() []*Hit {
@@ -332,7 +384,7 @@ type Hit struct {
 
 func (x *Hit) Reset() {
 	*x = Hit{}
-	mi := &file_proto_search_search_proto_msgTypes[4]
+	mi := &file_proto_search_search_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -344,7 +396,7 @@ func (x *Hit) String() string {
 func (*Hit) ProtoMessage() {}
 
 func (x *Hit) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_search_search_proto_msgTypes[4]
+	mi := &file_proto_search_search_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -357,7 +409,7 @@ func (x *Hit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Hit.ProtoReflect.Descriptor instead.
 func (*Hit) Descriptor() ([]byte, []int) {
-	return file_proto_search_search_proto_rawDescGZIP(), []int{4}
+	return file_proto_search_search_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *Hit) GetId() string {
@@ -406,7 +458,11 @@ var File_proto_search_search_proto protoreflect.FileDescriptor
 
 const file_proto_search_search_proto_rawDesc = "" +
 	"\n" +
-	"\x19proto/search/search.proto\x12\x06search\x1a\x1cgoogle/protobuf/struct.proto\"V\n" +
+	"\x19proto/search/search.proto\x12\x06search\x1a\x1cgoogle/protobuf/struct.proto\"G\n" +
+	"\n" +
+	"Identifier\x12)\n" +
+	"\aservice\x18\x01 \x01(\x0e2\x0f.search.ServiceR\aservice\x12\x0e\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\"V\n" +
 	"\n" +
 	"Pagination\x12(\n" +
 	"\x06cursor\x18\x01 \x01(\v2\x0e.search.CursorH\x00R\x06cursor\x12\x16\n" +
@@ -455,33 +511,35 @@ func file_proto_search_search_proto_rawDescGZIP() []byte {
 }
 
 var file_proto_search_search_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_proto_search_search_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+var file_proto_search_search_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
 var file_proto_search_search_proto_goTypes = []any{
 	(Service)(0),            // 0: search.Service
-	(*Pagination)(nil),      // 1: search.Pagination
-	(*Cursor)(nil),          // 2: search.Cursor
-	(*SearchRequest)(nil),   // 3: search.SearchRequest
-	(*SearchResponse)(nil),  // 4: search.SearchResponse
-	(*Hit)(nil),             // 5: search.Hit
-	(*structpb.Struct)(nil), // 6: google.protobuf.Struct
+	(*Identifier)(nil),      // 1: search.Identifier
+	(*Pagination)(nil),      // 2: search.Pagination
+	(*Cursor)(nil),          // 3: search.Cursor
+	(*SearchRequest)(nil),   // 4: search.SearchRequest
+	(*SearchResponse)(nil),  // 5: search.SearchResponse
+	(*Hit)(nil),             // 6: search.Hit
+	(*structpb.Struct)(nil), // 7: google.protobuf.Struct
 }
 var file_proto_search_search_proto_depIdxs = []int32{
-	2,  // 0: search.Pagination.cursor:type_name -> search.Cursor
-	0,  // 1: search.SearchRequest.service:type_name -> search.Service
-	6,  // 2: search.SearchRequest.properties:type_name -> google.protobuf.Struct
-	1,  // 3: search.SearchRequest.pagination:type_name -> search.Pagination
-	5,  // 4: search.SearchResponse.hits:type_name -> search.Hit
-	2,  // 5: search.SearchResponse.next_cursor:type_name -> search.Cursor
-	6,  // 6: search.Hit.properties:type_name -> google.protobuf.Struct
-	6,  // 7: search.Hit.ref:type_name -> google.protobuf.Struct
-	6,  // 8: search.Hit.position:type_name -> google.protobuf.Struct
-	3,  // 9: search.Search.Search:input_type -> search.SearchRequest
-	4,  // 10: search.Search.Search:output_type -> search.SearchResponse
-	10, // [10:11] is the sub-list for method output_type
-	9,  // [9:10] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	0,  // 0: search.Identifier.service:type_name -> search.Service
+	3,  // 1: search.Pagination.cursor:type_name -> search.Cursor
+	0,  // 2: search.SearchRequest.service:type_name -> search.Service
+	7,  // 3: search.SearchRequest.properties:type_name -> google.protobuf.Struct
+	2,  // 4: search.SearchRequest.pagination:type_name -> search.Pagination
+	6,  // 5: search.SearchResponse.hits:type_name -> search.Hit
+	3,  // 6: search.SearchResponse.next_cursor:type_name -> search.Cursor
+	7,  // 7: search.Hit.properties:type_name -> google.protobuf.Struct
+	7,  // 8: search.Hit.ref:type_name -> google.protobuf.Struct
+	7,  // 9: search.Hit.position:type_name -> google.protobuf.Struct
+	4,  // 10: search.Search.Search:input_type -> search.SearchRequest
+	5,  // 11: search.Search.Search:output_type -> search.SearchResponse
+	11, // [11:12] is the sub-list for method output_type
+	10, // [10:11] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_proto_search_search_proto_init() }
@@ -489,7 +547,7 @@ func file_proto_search_search_proto_init() {
 	if File_proto_search_search_proto != nil {
 		return
 	}
-	file_proto_search_search_proto_msgTypes[0].OneofWrappers = []any{
+	file_proto_search_search_proto_msgTypes[1].OneofWrappers = []any{
 		(*Pagination_Cursor)(nil),
 		(*Pagination_Limit)(nil),
 	}
@@ -499,7 +557,7 @@ func file_proto_search_search_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_proto_search_search_proto_rawDesc), len(file_proto_search_search_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   5,
+			NumMessages:   6,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -5,6 +5,7 @@ go_library(
     srcs = [
         "cursor.go",
         "flag.go",
+        "indexer.go",
         "metrics.go",
         "search.go",
         "server.go",
@@ -33,6 +34,7 @@ go_test(
     name = "search_test",
     srcs = [
         "cursor_test.go",
+        "indexer_test.go",
         "server_test.go",
     ],
     embed = [":search"],

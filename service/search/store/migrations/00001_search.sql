@@ -7,7 +7,6 @@ CREATE TABLE documents (
   version TEXT NOT NULL,
   properties JSONB NOT NULL DEFAULT '{}'::jsonb,
   ref JSONB NOT NULL DEFAULT '{}'::jsonb,
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY (service, id)
 );
 

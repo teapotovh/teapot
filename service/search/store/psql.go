@@ -13,6 +13,7 @@ import (
 
 	"git.sr.ht/~bitfehler/brant"
 	"git.sr.ht/~bitfehler/brant/database/dialect"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/teapotovh/teapot/lib/run"
@@ -39,6 +40,30 @@ const (
 		ORDER BY chunks.embedding <=> $2::vector
 		LIMIT $4 OFFSET $5;
 	`
+
+	versionQuery = `SELECT version FROM documents WHERE service = $1 AND id = $2;`
+
+	upsertDocumentQuery = `
+		INSERT INTO documents (service, id, version, properties, ref)
+		VALUES ($1, $2, $3, $4::jsonb, $5::jsonb)
+		ON CONFLICT (service, id) DO UPDATE SET
+			version = EXCLUDED.version,
+			properties = EXCLUDED.properties,
+			ref = EXCLUDED.ref;
+	`
+
+	deleteDocumentChunksQuery = `DELETE FROM chunks WHERE service = $1 AND id = $2;`
+
+	insertChunkQuery = `
+		INSERT INTO chunks (service, id, ordinal, text, embedding, position)
+		VALUES ($1, $2, $3, $4, $5::vector, $6::jsonb)
+		ON CONFLICT (service, id, ordinal) DO UPDATE SET
+			text = EXCLUDED.text,
+			embedding = EXCLUDED.embedding,
+			position = EXCLUDED.position;
+	`
+
+	deleteDocumentQuery = `DELETE FROM documents WHERE service = $1 AND id = $2;`
 )
 
 // PSQL is the PostgreSQL search store backend.
@@ -194,6 +219,100 @@ func (p *PSQL) Search(
 	}
 
 	return hits, nil
+}
+
+// Version implements Store.
+func (p *PSQL) Version(ctx context.Context, service Service, id string) (version string, err error) {
+	start := time.Now()
+	defer func() { p.metrics.observeOperation(metricsOperationVersion, start, err) }()
+
+	if err := p.pool.QueryRow(ctx, versionQuery, service, id).Scan(&version); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return "", ErrNotFound
+		}
+
+		return "", fmt.Errorf("error while reading the document version: %w", err)
+	}
+
+	return version, nil
+}
+
+// Put implements Store.
+func (p *PSQL) Put(
+	ctx context.Context,
+	document Document,
+	chunks []Chunk,
+) (err error) {
+	start := time.Now()
+	defer func() { p.metrics.observeOperation(metricsOperationPut, start, err) }()
+
+	if err := validateChunks(document, chunks); err != nil {
+		return err
+	}
+
+	tx, err := p.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("error while starting transaction: %w", err)
+	}
+
+	defer func() {
+		if err != nil {
+			err = errors.Join(err, tx.Rollback(ctx))
+		}
+	}()
+
+	if _, err := tx.Exec(
+		ctx,
+		upsertDocumentQuery,
+		document.Service,
+		document.ID,
+		document.Version,
+		string(normalizeJSON(document.Properties)),
+		string(normalizeJSON(document.Ref)),
+	); err != nil {
+		return fmt.Errorf("error while writing a document: %w", err)
+	}
+
+	if _, err := tx.Exec(ctx, deleteDocumentChunksQuery, document.Service, document.ID); err != nil {
+		return fmt.Errorf("error while deleting old chunks: %w", err)
+	}
+
+	for _, chunk := range chunks {
+		if _, err := tx.Exec(
+			ctx,
+			insertChunkQuery,
+			chunk.Service,
+			chunk.ID,
+			chunk.Ordinal,
+			chunk.Text,
+			formatVector(chunk.Embedding),
+			string(normalizeJSON(chunk.Position)),
+		); err != nil {
+			return fmt.Errorf("error while writing a chunk: %w", err)
+		}
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("error while committing a document: %w", err)
+	}
+
+	return nil
+}
+
+// Delete implements Store.
+func (p *PSQL) Delete(
+	ctx context.Context,
+	service Service,
+	id string,
+) (err error) {
+	start := time.Now()
+	defer func() { p.metrics.observeOperation(metricsOperationDelete, start, err) }()
+
+	if _, err := p.pool.Exec(ctx, deleteDocumentQuery, service, id); err != nil {
+		return fmt.Errorf("error while deleting a document: %w", err)
+	}
+
+	return nil
 }
 
 // Ping implements Store.

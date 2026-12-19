@@ -134,6 +134,69 @@ func (m *Mem) Search(
 	return hits, nil
 }
 
+// Version implements Store.
+func (m *Mem) Version(_ context.Context, service Service, id string) (version string, err error) {
+	start := time.Now()
+	defer func() { m.metrics.observeOperation(metricsOperationVersion, start, err) }()
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	document, ok := m.state.documents[memKey{service: service, id: id}]
+	if !ok {
+		return "", ErrNotFound
+	}
+
+	return document.Version, nil
+}
+
+// Put implements Store.
+func (m *Mem) Put(_ context.Context, document Document, chunks []Chunk) (err error) {
+	start := time.Now()
+	defer func() { m.metrics.observeOperation(metricsOperationPut, start, err) }()
+
+	if err := validateChunks(document, chunks); err != nil {
+		return err
+	}
+
+	document.Properties = normalizeJSON(document.Properties)
+	document.Ref = normalizeJSON(document.Ref)
+
+	normalized := make([]Chunk, len(chunks))
+
+	for i, chunk := range chunks {
+		chunk.Position = normalizeJSON(chunk.Position)
+		normalized[i] = chunk
+	}
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	m.state.documents[memKey{service: document.Service, id: document.ID}] = document
+	m.state.chunks = slices.DeleteFunc(m.state.chunks, func(chunk Chunk) bool {
+		return chunk.Service == document.Service && chunk.ID == document.ID
+	})
+	m.state.chunks = append(m.state.chunks, normalized...)
+
+	return nil
+}
+
+// Delete implements Store.
+func (m *Mem) Delete(_ context.Context, service Service, id string) (err error) {
+	start := time.Now()
+	defer func() { m.metrics.observeOperation(metricsOperationDelete, start, err) }()
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	delete(m.state.documents, memKey{service: service, id: id})
+	m.state.chunks = slices.DeleteFunc(m.state.chunks, func(chunk Chunk) bool {
+		return chunk.Service == service && chunk.ID == id
+	})
+
+	return nil
+}
+
 // Ping implements Store.
 func (m *Mem) Ping(_ context.Context) error {
 	return nil

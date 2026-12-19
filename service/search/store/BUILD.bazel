@@ -17,6 +17,7 @@ go_library(
     deps = [
         "//lib/observability",
         "//lib/run",
+        "@com_github_jackc_pgx_v5//:pgx",
         "@com_github_jackc_pgx_v5//pgxpool",
         "@com_github_jackc_pgx_v5//stdlib",
         "@com_github_prometheus_client_golang//prometheus",

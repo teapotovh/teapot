@@ -15,6 +15,10 @@ import (
 var (
 	// ErrInvalidBackend reports an unknown store backend.
 	ErrInvalidBackend = errors.New("invalid backend")
+	// ErrInvalidChunk reports a chunk that does not belong to its document.
+	ErrInvalidChunk = errors.New("invalid chunk")
+	// ErrNotFound reports a missing document.
+	ErrNotFound = errors.New("document not found")
 )
 
 // StoreConfig is the configuration for the search store.
@@ -43,6 +47,22 @@ type Store interface {
 		properties json.RawMessage,
 		limit, offset int,
 	) ([]Hit, error)
+	// Version returns the version of a document. It returns ErrNotFound if the document is missing.
+	Version(ctx context.Context, service Service, id string) (string, error)
+	// Put stores a document and replaces its chunks in one transaction.
+	Put(ctx context.Context, document Document, chunks []Chunk) error
+	// Delete removes one document of service.
+	Delete(ctx context.Context, service Service, id string) error
+}
+
+func validateChunks(document Document, chunks []Chunk) error {
+	for _, chunk := range chunks {
+		if chunk.Service != document.Service || chunk.ID != document.ID {
+			return fmt.Errorf("chunk %d of document %q: %w", chunk.Ordinal, document.ID, ErrInvalidChunk)
+		}
+	}
+
+	return nil
 }
 
 // NewStore creates a store from its configuration.

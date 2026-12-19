@@ -1,0 +1,82 @@
+syntax = "proto3";
+
+package search;
+option go_package = "github.com/teapotovh/teapot/proto/search;search";
+
+import "google/protobuf/struct.proto";
+import "proto/search/search.proto";
+
+// Indexer is the search index write API.
+service Indexer {
+  // Version returns the version of a document.
+  rpc Version (VersionRequest) returns (VersionResponse) {}
+
+  // Put stores a document and replaces its chunks.
+  rpc Put (PutRequest) returns (PutResponse) {}
+
+  // Delete removes a document.
+  rpc Delete (DeleteRequest) returns (DeleteResponse) {}
+}
+
+// Document is one searchable document.
+message Document {
+  // Version is the document version.
+  string version = 1;
+
+  // Properties are the document properties.
+  google.protobuf.Struct properties = 2;
+
+  // Ref is the opaque service reference of the document.
+  google.protobuf.Struct ref = 3;
+}
+
+// Chunk is one searchable part of a document.
+message Chunk {
+  // Ordinal is the position of the chunk in the document.
+  int32 ordinal = 1;
+
+  // Text is the full text of the chunk.
+  string text = 2;
+
+  // Embedding is the vector of the chunk.
+  repeated float embedding = 3;
+
+  // Position is the service-defined position of the text in the source document.
+  google.protobuf.Struct position = 4;
+}
+
+// VersionRequest asks for the version of a document.
+message VersionRequest {
+  // Identifier identifies the document.
+  Identifier identifier = 1;
+}
+
+// VersionResponse carries the document version.
+message VersionResponse {
+  // Version is the document version.
+  string version = 1;
+}
+
+// PutRequest stores a document and replaces its chunks.
+message PutRequest {
+  // Identifier identifies the document.
+  Identifier identifier = 1;
+
+  // Document is the document metadata.
+  Document document = 2;
+
+  // Chunks are the document chunks.
+  repeated Chunk chunks = 3;
+}
+
+// PutResponse is the response to a document write.
+message PutResponse {}
+
+// DeleteRequest removes a document.
+message DeleteRequest {
+  // Identifier identifies the document.
+  Identifier identifier = 1;
+}
+
+// DeleteResponse is the response to a document delete.
+message DeleteResponse {}
