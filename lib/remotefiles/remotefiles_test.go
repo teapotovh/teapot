@@ -178,6 +178,18 @@ func TestOpenErrors(t *testing.T) {
 	if _, err := fs.Open(context.Background(), "/f"); err == nil {
 		t.Fatal("Open(/f) error = nil, want a blob error")
 	}
+
+	notFound := &fakeClient{
+		stat: func(_ context.Context, _ *filespb.StatRequest) (*filespb.Inode, error) {
+			return nil, status.Error(codes.NotFound, "missing")
+		},
+	}
+
+	fs = newFiles(t, notFound, fakeBlobs{}).For(testUID)
+
+	if _, err := fs.Open(context.Background(), "/missing"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("Open(/missing) error = %v, want %v", err, ErrNotFound)
+	}
 }
 
 func newFiles(t *testing.T, client filespb.FilesClient, blobs s3.Reader) *RemoteFiles {

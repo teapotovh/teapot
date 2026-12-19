@@ -9,7 +9,11 @@ import (
 	"path"
 	"strings"
 
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+
 	"github.com/teapotovh/teapot/lib/fs"
+	"github.com/teapotovh/teapot/lib/grpcerror"
 	"github.com/teapotovh/teapot/lib/remotefiles"
 )
 
@@ -37,8 +41,6 @@ const (
 
 // FileSystem is the read-only file system view of one user.
 type FileSystem interface {
-	// Stat returns the inode at path.
-	Stat(ctx context.Context, path string) (remotefiles.Inode, error)
 	// Open opens the file at path.
 	Open(ctx context.Context, path string) (remotefiles.File, error)
 }
@@ -104,6 +106,16 @@ func (s *StaticSite) handle(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := s.serveTarget(w, r, s.files.For(uid), target); err != nil {
+		if errors.Is(err, remotefiles.ErrNotFound) {
+			s.notFound(w, r)
+
+			return
+		}
+
+		if grpcerror.IsCanceled(err) {
+			return
+		}
+
 		s.logger.ErrorContext(
 			r.Context(),
 			"error while serving static site",
@@ -111,7 +123,11 @@ func (s *StaticSite) handle(w http.ResponseWriter, r *http.Request) {
 			"path", target,
 			"err", err,
 		)
-		s.notFound(w, r)
+
+		code := httpStatus(err)
+
+		w.Header().Set("Cache-Control", errorCache)
+		http.Error(w, http.StatusText(code), code)
 	}
 }
 
@@ -121,24 +137,8 @@ func (s *StaticSite) serveTarget(
 	files FileSystem,
 	target string,
 ) error {
-	inode, err := files.Stat(r.Context(), target)
-	if err != nil {
-		if errors.Is(err, remotefiles.ErrNotFound) {
-			s.notFound(w, r)
-
-			return nil
-		}
-
-		return fmt.Errorf("could not stat %q: %w", target, err)
-	}
-
-	if target == SiteRoot && inode.Kind != remotefiles.KindDirectory {
-		s.notFound(w, r)
-
-		return nil
-	}
-
-	if inode.Kind == remotefiles.KindDirectory {
+	file, err := files.Open(r.Context(), target)
+	if errors.Is(err, remotefiles.ErrIsDirectory) {
 		if !strings.HasSuffix(r.URL.Path, "/") {
 			// The path is relative and always stays on the same host.
 			http.Redirect(w, r, r.URL.EscapedPath()+"/", http.StatusFound) //nolint:gosec
@@ -148,35 +148,14 @@ func (s *StaticSite) serveTarget(
 
 		target = path.Join(target, IndexFile)
 
-		inode, err = files.Stat(r.Context(), target)
-		if err != nil {
-			if errors.Is(err, remotefiles.ErrNotFound) {
-				s.notFound(w, r)
+		file, err = files.Open(r.Context(), target)
+		if errors.Is(err, remotefiles.ErrIsDirectory) {
+			s.notFound(w, r)
 
-				return nil
-			}
-
-			return fmt.Errorf("could not stat %q: %w", target, err)
+			return nil
 		}
 	}
 
-	if inode.Kind != remotefiles.KindFile {
-		s.notFound(w, r)
-
-		return nil
-	}
-
-	return s.serveFile(w, r, files, target, inode)
-}
-
-func (s *StaticSite) serveFile(
-	w http.ResponseWriter,
-	r *http.Request,
-	files FileSystem,
-	target string,
-	inode remotefiles.Inode,
-) error {
-	file, err := files.Open(r.Context(), target)
 	if err != nil {
 		return fmt.Errorf("could not open %q: %w", target, err)
 	}
@@ -186,6 +165,26 @@ func (s *StaticSite) serveFile(
 			s.logger.ErrorContext(r.Context(), "could not close static site file", "path", target, "err", closeErr)
 		}
 	}()
+
+	if target == SiteRoot {
+		s.notFound(w, r)
+
+		return nil
+	}
+
+	return s.serveFile(w, r, file, target)
+}
+
+func (s *StaticSite) serveFile(
+	w http.ResponseWriter,
+	r *http.Request,
+	file remotefiles.File,
+	target string,
+) error {
+	inode, err := file.Stat()
+	if err != nil {
+		return fmt.Errorf("could not stat open file %q: %w", target, err)
+	}
 
 	extension := strings.ToLower(path.Ext(inode.Name))
 	html := extension == ".html" || extension == ".htm"
@@ -232,6 +231,19 @@ func sitePath(rest string) (string, error) {
 	}
 
 	return path.Join(SiteRoot, clean), nil
+}
+
+func httpStatus(err error) int {
+	switch status.Code(err) { //nolint:exhaustive // All other codes map to bad gateway.
+	case codes.OK:
+		return http.StatusOK
+	case codes.NotFound:
+		return http.StatusNotFound
+	case codes.Unavailable, codes.DeadlineExceeded:
+		return http.StatusServiceUnavailable
+	default:
+		return http.StatusBadGateway
+	}
 }
 
 func contentType(name string) string {

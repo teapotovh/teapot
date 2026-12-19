@@ -10,6 +10,9 @@ import (
 	"strings"
 	"testing"
 
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+
 	"github.com/teapotovh/teapot/lib/httplog"
 	"github.com/teapotovh/teapot/lib/remotefiles"
 )
@@ -381,6 +384,115 @@ func TestHandleMissingSite(t *testing.T) {
 	}
 }
 
+func TestHandleUsesOpenInode(t *testing.T) {
+	t.Parallel()
+
+	site := newTestSite(t, map[string]testFile{})
+
+	const target = "/site.teapot.ovh/style.css"
+
+	site.files = fakeFiles{files: map[int64]*fakeFileSystem{
+		1: {
+			files: map[string]testFile{
+				target: {kind: remotefiles.KindFile, data: "old", hash: "old"},
+			},
+			open: map[string]testFile{
+				target: {kind: remotefiles.KindFile, data: "new", hash: "new"},
+			},
+		},
+	}}
+
+	recorder := serve(t, site, http.MethodGet, "/~alice/style.css", nil)
+
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusOK)
+	}
+
+	if got := recorder.Body.String(); got != "new" {
+		t.Fatalf("body = %q, want %q", got, "new")
+	}
+
+	if got := recorder.Header().Get("ETag"); got != `"new"` {
+		t.Fatalf("ETag = %q, want %q", got, `"new"`)
+	}
+}
+
+func TestHandleStoreError(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		err  error
+		want int
+	}{
+		{
+			name: "internal",
+			err:  status.Error(codes.Internal, "store failed"),
+			want: http.StatusBadGateway,
+		},
+		{
+			name: "unavailable",
+			err:  status.Error(codes.Unavailable, "store unavailable"),
+			want: http.StatusServiceUnavailable,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			site := newTestSite(t, map[string]testFile{})
+			site.files = fakeFiles{files: map[int64]*fakeFileSystem{
+				1: {openErr: test.err},
+			}}
+
+			recorder := serve(t, site, http.MethodGet, "/~alice/", nil)
+
+			if recorder.Code != test.want {
+				t.Fatalf("status = %d, want %d", recorder.Code, test.want)
+			}
+		})
+	}
+}
+
+func TestHandleStoreCanceled(t *testing.T) {
+	t.Parallel()
+
+	var logs bytes.Buffer
+
+	site := newTestSite(t, map[string]testFile{})
+	site.logger = slog.New(slog.NewTextHandler(&logs, nil))
+	site.files = fakeFiles{files: map[int64]*fakeFileSystem{
+		1: {openErr: status.Error(codes.Canceled, "context canceled")},
+	}}
+
+	serve(t, site, http.MethodGet, "/~alice/", nil)
+
+	if strings.Contains(logs.String(), "error while serving static site") {
+		t.Fatalf("canceled request was logged as an error: %s", logs.String())
+	}
+}
+
+func TestHandleOpenNotFound(t *testing.T) {
+	t.Parallel()
+
+	site := newTestSite(t, map[string]testFile{})
+	site.files = fakeFiles{files: map[int64]*fakeFileSystem{
+		1: {
+			files: map[string]testFile{
+				"/site.teapot.ovh/style.css": {kind: remotefiles.KindFile, data: "body{}"},
+			},
+			openErr: fmt.Errorf("%w: missing", remotefiles.ErrNotFound),
+		},
+	}}
+
+	recorder := serve(t, site, http.MethodGet, "/~alice/style.css", nil)
+
+	if recorder.Code != http.StatusNotFound {
+		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusNotFound)
+	}
+}
+
 func TestHandleSiteRootIsFile(t *testing.T) {
 	t.Parallel()
 
@@ -417,6 +529,14 @@ type testFile struct {
 	hash string
 }
 
+func testInode(path string, file testFile) remotefiles.Inode {
+	return remotefiles.Inode{
+		Name: path,
+		Kind: file.kind,
+		Hash: remotefiles.Hash(file.hash),
+	}
+}
+
 type fakeUsers struct {
 	uids map[string]int64
 }
@@ -442,33 +562,33 @@ func (f fakeFiles) For(uid int64) FileSystem {
 }
 
 type fakeFileSystem struct {
-	files map[string]testFile
-}
-
-// Stat implements FileSystem.
-func (f *fakeFileSystem) Stat(_ context.Context, path string) (remotefiles.Inode, error) {
-	file, ok := f.files[path]
-	if !ok {
-		return remotefiles.Inode{}, fmt.Errorf("%w: %s", remotefiles.ErrNotFound, path)
-	}
-
-	return remotefiles.Inode{
-		Name: path,
-		Kind: file.kind,
-		Hash: remotefiles.Hash(file.hash),
-	}, nil
+	files   map[string]testFile
+	open    map[string]testFile
+	openErr error
 }
 
 // Open implements FileSystem.
 func (f *fakeFileSystem) Open(_ context.Context, path string) (remotefiles.File, error) {
+	if f.openErr != nil {
+		return nil, f.openErr
+	}
+
 	file, ok := f.files[path]
+	if opened, exists := f.open[path]; exists {
+		file, ok = opened, true
+	}
+
 	if !ok {
 		return nil, fmt.Errorf("%w: %s", remotefiles.ErrNotFound, path)
 	}
 
+	if file.kind == remotefiles.KindDirectory {
+		return nil, remotefiles.ErrIsDirectory
+	}
+
 	return &fakeFile{
 		Reader: bytes.NewReader([]byte(file.data)),
-		inode:  remotefiles.Inode{Name: path, Kind: file.kind},
+		inode:  testInode(path, file),
 	}, nil
 }
 

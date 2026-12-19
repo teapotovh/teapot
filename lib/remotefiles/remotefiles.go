@@ -138,7 +138,7 @@ func (fs *RemoteFS) List(ctx context.Context, path string, cursor *Cursor) (Page
 func (fs *RemoteFS) Open(ctx context.Context, path string) (File, error) {
 	inode, err := fs.files.client.Stat(ctx, &filespb.StatRequest{Uid: fs.uid, Path: path})
 	if err != nil {
-		return nil, err
+		return nil, wrapError(err)
 	}
 
 	if isDirectory(inode) {
