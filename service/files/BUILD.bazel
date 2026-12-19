@@ -6,6 +6,7 @@ go_library(
         "files.go",
         "flag.go",
         "metrics.go",
+        "search.go",
         "z.go",
     ],
     importpath = "github.com/teapotovh/teapot/service/files",

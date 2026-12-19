@@ -10,7 +10,7 @@ import (
 
 	flag "github.com/spf13/pflag"
 
-	liblog "github.com/teapotovh/teapot/lib/log"
+	"github.com/teapotovh/teapot/lib/log"
 	"github.com/teapotovh/teapot/lib/observability"
 	"github.com/teapotovh/teapot/lib/run"
 	"github.com/teapotovh/teapot/service/files/garbagecollector"
@@ -24,7 +24,7 @@ const (
 )
 
 func main() {
-	fs, getLogConfig := liblog.LogFlagSet()
+	fs, getLogConfig := log.LogFlagSet()
 	flag.CommandLine.AddFlagSet(fs)
 
 	fs, getObservabilityConfig := observability.ObservabilityFlagSet("files-garbagecollector")
@@ -35,7 +35,7 @@ func main() {
 
 	flag.Parse()
 
-	logger, err := liblog.NewLogger(getLogConfig())
+	logger, err := log.NewLogger(getLogConfig())
 	if err != nil {
 		// This is the only place where we use the default slog logger,
 		// as our internal one has not been setup yet.

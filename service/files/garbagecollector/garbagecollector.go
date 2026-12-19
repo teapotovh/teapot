@@ -19,7 +19,8 @@ const (
 	// DefaultGracePeriod is the default minimum age of an object before deletion.
 	DefaultGracePeriod = 10 * time.Minute
 
-	deleteBatchSize = 1000
+	deleteBatchSize    = 1000
+	metricsScrapeDelay = time.Minute
 )
 
 // Object is an S3 object.
@@ -130,11 +131,9 @@ func (c *GarbageCollector) Run(step run.Step) error {
 		"freed", humanize.IBytes(uint64(result.bytes)), //nolint:gosec // Object sizes are non-negative.
 	)
 
-	if err != nil {
-		return err
-	}
+	time.Sleep(metricsScrapeDelay)
 
-	return nil
+	return err
 }
 
 func (c *GarbageCollector) collect(ctx context.Context) (summary, error) {
