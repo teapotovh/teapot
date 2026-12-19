@@ -1,4 +1,4 @@
-package net
+package local
 
 import (
 	flag "github.com/spf13/pflag"

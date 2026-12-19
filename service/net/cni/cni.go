@@ -1,7 +1,9 @@
 package cni
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/netip"
@@ -12,17 +14,31 @@ import (
 
 	"github.com/coreos/go-iptables/iptables"
 	"github.com/vishvananda/netlink"
+	v1 "k8s.io/api/core/v1"
+	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/builder"
+	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	"github.com/teapotovh/teapot/lib/run"
 	tnet "github.com/teapotovh/teapot/service/net"
 	"github.com/teapotovh/teapot/service/net/internal"
 )
+
+// ErrInvalidAddress is returned when a network address cannot be parsed.
+var ErrInvalidAddress = errors.New("invalid address")
 
 const (
 	CNIFilename = "10-teapotnet.conflist"
 	DirPerm     = os.FileMode(0o0750)
 	CNIPerm     = os.FileMode(0o0664)
+
+	tableFilter      = "filter"
+	tableNAT         = "nat"
+	chainForward     = "FORWARD"
+	chainPostrouting = "POSTROUTING"
+	ruleComment      = "teapot-netd"
 )
+
+type unit struct{}
 
 type rule struct {
 	table string
@@ -34,20 +50,26 @@ func (r rule) String() string {
 	return fmt.Sprintf("iptables -t %s -A %s %s", r.table, r.chain, strings.Join(r.rule, " "))
 }
 
+type chain struct {
+	table string
+	chain string
+}
+
+type iptablesClient interface {
+	List(table, chain string) ([]string, error)
+	AppendUnique(table, chain string, rulespec ...string) error
+	DeleteById(table, chain string, id int) error
+}
+
+var _ iptablesClient = (*iptables.IPTables)(nil)
+
 type CNI struct {
 	logger *slog.Logger
 	net    *tnet.Net
+	device string
 
-	link      netlink.Link
-	cniConfig []byte
-	cniPath   string
-
-	iptables *iptables.IPTables
-	rules    []rule
-
-	cluster   tnet.ClusterEvent
-	local     tnet.LocalEvent
-	localNode tnet.ClusterNode
+	iptables iptablesClient
+	cniPath  string
 }
 
 type CNIConfig struct {
@@ -56,11 +78,6 @@ type CNIConfig struct {
 }
 
 func NewCNI(net *tnet.Net, config CNIConfig, logger *slog.Logger) (*CNI, error) {
-	link, err := createInterface(config.Device)
-	if err != nil {
-		return nil, fmt.Errorf("error while creating CNI interface: %w", err)
-	}
-
 	path := filepath.Clean(config.Path)
 	if err := os.MkdirAll(path, DirPerm); err != nil {
 		return nil, fmt.Errorf("error while ensuring local CNI directory exists: %w", err)
@@ -71,91 +88,98 @@ func NewCNI(net *tnet.Net, config CNIConfig, logger *slog.Logger) (*CNI, error) 
 		return nil, fmt.Errorf("error while creating iptables client: %w", err)
 	}
 
-	cniPath := filepath.Join(path, CNIFilename)
-
 	return &CNI{
 		logger: logger,
 		net:    net,
+		device: config.Device,
 
-		link:     link,
 		iptables: ipt,
-		cniPath:  cniPath,
+		cniPath:  filepath.Join(path, CNIFilename),
 	}, nil
 }
 
-// Run implements run.Runnable.
-func (c *CNI) Run(step run.Step) (err error) {
-	ctx := step.Context()
-
-	csub := c.net.Cluster().Broker().Subscribe()
-	defer csub.Unsubscribe()
-
-	lsub := c.net.Local().Broker().Subscribe()
-	defer lsub.Unsubscribe()
-
-	defer func() {
-		if cleanErr := c.cleanupIptables(); cleanErr != nil && err == nil {
-			err = fmt.Errorf("error while cleaning up iptables: %w", cleanErr)
-		}
-	}()
-	defer func() {
-		if delErr := deleteInterface(c.link); delErr != nil && err == nil {
-			err = fmt.Errorf("error while deleting interface %q: %w", c.link.Attrs().Name, delErr)
-		}
-	}()
-	defer func() {
-		if cleanErr := c.cleanupCNIFile(); cleanErr != nil && err == nil {
-			err = fmt.Errorf("error while cleaning up CNI file: %w", cleanErr)
-		}
-	}()
-
-	step.Notify()
-
-	for {
-		select {
-		case <-ctx.Done():
-			return nil
-		case cluster := <-csub.Chan():
-			c.cluster = cluster
-
-			if err := c.configureCNI("cluster"); err != nil {
-				return fmt.Errorf("error while configuring wireguard interface: %w", err)
-			}
-
-		case local := <-lsub.Chan():
-			c.local = local
-
-			if err := c.configureCNI("local"); err != nil {
-				return fmt.Errorf("error while configuring wireguard interface: %w", err)
-			}
-		}
+func (c *CNI) Register(mgr ctrl.Manager) error {
+	err := ctrl.NewControllerManagedBy(mgr).
+		Named("teapot-net-cni").
+		For(&v1.Node{}, builder.WithPredicates(tnet.NodePredicate(c.net.Node()))).
+		Complete(reconcile.AsReconciler(c.net.Manager().GetClient(), c))
+	if err != nil {
+		return fmt.Errorf("error while setting up cni controller: %w", err)
 	}
+
+	return nil
 }
 
-func (c *CNI) addCNIIP(source string) error {
-	addrs, err := netlink.AddrList(c.link, netlink.FAMILY_V4)
+// Reconcile implements reconcile.ObjectReconciler.
+func (c *CNI) Reconcile(_ context.Context, node *v1.Node) (reconcile.Result, error) {
+	cidrs, err := tnet.PodCIDRs(node)
+	if err != nil {
+		return reconcile.Result{}, fmt.Errorf("error while parsing local node %q: %w", c.net.Node(), err)
+	}
+
+	link, err := createInterface(c.device)
+	if err != nil {
+		return reconcile.Result{}, fmt.Errorf("error while creating CNI interface: %w", err)
+	}
+
+	if err := c.reconcileAddresses(link, cidrs); err != nil {
+		return reconcile.Result{}, fmt.Errorf("error while reconciling CNI interface addresses: %w", err)
+	}
+
+	if err := c.writeCNIConfig(link, cidrs); err != nil {
+		return reconcile.Result{}, fmt.Errorf("error while writing CNI configuration: %w", err)
+	}
+
+	if err := c.reconcileRules(desiredRules(cidrs)); err != nil {
+		return reconcile.Result{}, fmt.Errorf("error while reconciling CNI iptables rules: %w", err)
+	}
+
+	return reconcile.Result{}, nil
+}
+
+func (c *CNI) reconcileAddresses(link *netlink.Bridge, cidrs []netip.Prefix) error {
+	desired := make(map[netip.Prefix]unit, len(cidrs))
+	for _, cidr := range cidrs {
+		desired[netip.PrefixFrom(cidr.Addr().Next(), cidr.Bits())] = unit{}
+	}
+
+	addrs, err := netlink.AddrList(link, netlink.FAMILY_V4)
 	if err != nil {
 		return fmt.Errorf("error while listing addresses for the CNI interface: %w", err)
 	}
 
-	for _, cidr := range c.localNode.CIDRs {
-		// The CNI bridge interface always gets the first IP of the range
-		ip := cidr.Addr().Next()
+	present := make(map[netip.Prefix]unit, len(addrs))
 
-		for _, a := range addrs {
-			if a.IP.Equal(ip.AsSlice()) {
-				c.logger.Debug("CNI interface already has CIDR IP, skipping", "cidr", cidr, "source", source)
-				return nil
-			}
+	for i := range addrs {
+		prefix, err := addrPrefix(&addrs[i])
+		if err != nil {
+			return fmt.Errorf("error while parsing address %q on CNI interface: %w", addrs[i].String(), err)
 		}
 
-		nip, err := internal.PrefixToIPNet(netip.PrefixFrom(ip, cidr.Bits()))
+		if _, ok := desired[prefix]; ok {
+			present[prefix] = unit{}
+
+			continue
+		}
+
+		if err := netlink.AddrDel(link, &addrs[i]); err != nil {
+			return fmt.Errorf("error while removing stale address %q from CNI interface: %w", prefix, err)
+		}
+	}
+
+	for _, cidr := range cidrs {
+		prefix := netip.PrefixFrom(cidr.Addr().Next(), cidr.Bits())
+		if _, ok := present[prefix]; ok {
+			continue
+		}
+
+		ip, err := internal.PrefixToIPNet(prefix)
 		if err != nil {
 			return fmt.Errorf("error while computing bridge IP for CIDR %q: %w", cidr, err)
 		}
 
-		addr := &netlink.Addr{IPNet: nip}
-		if err := netlink.AddrAdd(c.link, addr); err != nil {
+		addr := &netlink.Addr{IPNet: ip}
+		if err := netlink.AddrAdd(link, addr); err != nil && !errors.Is(err, os.ErrExist) {
 			return fmt.Errorf("error while adding bridge IP for CIDR %q: %w", cidr, err)
 		}
 	}
@@ -163,119 +187,186 @@ func (c *CNI) addCNIIP(source string) error {
 	return nil
 }
 
-func (c *CNI) writeCNIConfig(source string) error {
-	config := cniConfig(c.link.Attrs().Name, c.localNode.CIDRs)
+func addrPrefix(addr *netlink.Addr) (netip.Prefix, error) {
+	if addr.IPNet == nil {
+		return netip.Prefix{}, fmt.Errorf("%w: %q has no network mask", ErrInvalidAddress, addr.IP)
+	}
 
-	// Use pretty JSON formatting for debuggability
+	ones, bits := addr.Mask.Size()
+	if bits != 32 {
+		return netip.Prefix{}, fmt.Errorf("%w: %q has an invalid network mask", ErrInvalidAddress, addr.IP)
+	}
+
+	ip, ok := netip.AddrFromSlice(addr.IP)
+	if !ok {
+		return netip.Prefix{}, fmt.Errorf("%w: cannot parse %q", ErrInvalidAddress, addr.IP)
+	}
+
+	return netip.PrefixFrom(ip.Unmap(), ones), nil
+}
+
+func (c *CNI) writeCNIConfig(link *netlink.Bridge, cidrs []netip.Prefix) error {
+	config := cniConfig(link.Attrs().Name, cidrs)
+
+	// Use pretty JSON formatting for debuggability.
 	rawConfig, err := json.MarshalIndent(config, "", "  ")
 	if err != nil {
 		return fmt.Errorf("error while marshaling CNI config: %w", err)
 	}
 
-	if slices.Equal(rawConfig, c.cniConfig) {
-		c.logger.Debug("update caused no change in cni config", "source", source)
+	current, err := os.ReadFile(c.cniPath)
+	if err == nil && slices.Equal(current, rawConfig) {
+		c.logger.Debug("update caused no change in cni config")
+
 		return nil
+	}
+
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("error while reading CNI config at %q: %w", c.cniPath, err)
+	}
+
+	if err := os.MkdirAll(filepath.Dir(c.cniPath), DirPerm); err != nil {
+		return fmt.Errorf("error while ensuring CNI directory exists: %w", err)
 	}
 
 	if err := os.WriteFile(c.cniPath, rawConfig, CNIPerm); err != nil {
 		return fmt.Errorf("error while writing CNI config at %q: %w", c.cniPath, err)
 	}
 
-	c.cniConfig = rawConfig
-
 	return nil
 }
 
-func (c *CNI) addCNIRules(source string) error {
+func desiredRules(cidrs []netip.Prefix) []rule {
 	var rules []rule
 
-	for _, cidr := range c.localNode.CIDRs {
-		rules = append(rules, rule{"filter", "FORWARD", []string{
-			"-s",
-			cidr.String(),
-			"-j",
-			"ACCEPT",
-		}})
-		rules = append(rules, rule{"filter", "FORWARD", []string{
-			"-d",
-			cidr.String(),
-			"-j",
-			"ACCEPT",
-		}})
-		rules = append(rules, rule{"nat", "POSTROUTING", []string{
-			"-s",
-			cidr.String(),
-			"!",
-			"-d",
-			cidr.String(),
-			"-j",
-			"MASQUERADE",
-		}})
+	for _, cidr := range cidrs {
+		rules = append(rules,
+			rule{tableFilter, chainForward, []string{
+				"-s",
+				cidr.String(),
+				"-m",
+				"comment",
+				"--comment",
+				ruleComment,
+				"-j",
+				"ACCEPT",
+			}},
+			rule{tableFilter, chainForward, []string{
+				"-d",
+				cidr.String(),
+				"-m",
+				"comment",
+				"--comment",
+				ruleComment,
+				"-j",
+				"ACCEPT",
+			}},
+			rule{tableNAT, chainPostrouting, []string{
+				"-s",
+				cidr.String(),
+				"!",
+				"-d",
+				cidr.String(),
+				"-m",
+				"comment",
+				"--comment",
+				ruleComment,
+				"-j",
+				"MASQUERADE",
+			}},
+		)
+	}
+
+	return rules
+}
+
+func normalizeRuleLine(line, chainName string) string {
+	prefix := "-A " + chainName + " "
+	spec := strings.TrimPrefix(line, prefix)
+
+	fields := strings.Fields(spec)
+	for i := range fields {
+		fields[i] = strings.Trim(fields[i], `"'`)
+	}
+
+	return strings.Join(fields, " ")
+}
+
+func isOwnedRule(line string) bool {
+	fields := strings.Fields(line)
+
+	for i := range fields {
+		if fields[i] == "--comment" && i+1 < len(fields) && strings.Trim(fields[i+1], `"'`) == ruleComment {
+			return true
+		}
+	}
+
+	return false
+}
+
+func (c *CNI) reconcileRules(rules []rule) error {
+	desired := make(map[chain]map[string]unit)
+
+	for _, r := range rules {
+		key := chain{r.table, r.chain}
+		if desired[key] == nil {
+			desired[key] = make(map[string]unit)
+		}
+
+		desired[key][strings.Join(r.rule, " ")] = unit{}
+	}
+
+	chains := []chain{
+		{tableFilter, chainForward},
+		{tableNAT, chainPostrouting},
+	}
+
+	for _, ch := range chains {
+		lines, err := c.iptables.List(ch.table, ch.chain)
+		if err != nil {
+			return fmt.Errorf("error while listing iptables rules in %s/%s: %w", ch.table, ch.chain, err)
+		}
+
+		var stale []int
+
+		index := 0
+
+		for _, line := range lines {
+			if !strings.HasPrefix(line, "-A "+ch.chain+" ") {
+				continue
+			}
+
+			index++
+
+			if !isOwnedRule(line) {
+				continue
+			}
+
+			if _, ok := desired[ch][normalizeRuleLine(line, ch.chain)]; ok {
+				continue
+			}
+
+			stale = append(stale, index)
+		}
+
+		slices.Sort(stale)
+
+		for _, s := range slices.Backward(stale) {
+			if err := c.iptables.DeleteById(ch.table, ch.chain, s); err != nil {
+				return fmt.Errorf(
+					"error while removing stale iptables rule %d in %s/%s: %w",
+					s,
+					ch.table,
+					ch.chain,
+					err,
+				)
+			}
+		}
 	}
 
 	for _, r := range rules {
 		if err := c.iptables.AppendUnique(r.table, r.chain, r.rule...); err != nil {
 			return fmt.Errorf("error while adding iptables rule %q: %w", r, err)
-		}
-	}
-
-	c.rules = rules
-
-	return nil
-}
-
-func (c *CNI) configureCNI(source string) error {
-	if c.local.Node == "" {
-		c.logger.Warn("ignoring update, as information for local node hasn't been fetched yet", "source", source)
-		return nil
-	}
-
-	// We need to fetch the local node from the cluster to get its CIDRs
-	found := false
-
-	for _, n := range c.cluster {
-		if n.IsLocal {
-			c.localNode = n
-			found = true
-
-			break
-		}
-	}
-
-	if !found {
-		c.logger.Warn("could not configure CNI as local node is not available in the cluster", "source", source)
-		return nil
-	}
-
-	if err := c.addCNIIP(source); err != nil {
-		return fmt.Errorf("error while adding IPs to the CNI interface: %w", err)
-	}
-
-	if err := c.writeCNIConfig(source); err != nil {
-		return fmt.Errorf("error while writing CNI configuration: %w", err)
-	}
-
-	if err := c.addCNIRules(source); err != nil {
-		return fmt.Errorf("error while adding CNI iptables rules: %w", err)
-	}
-
-	return nil
-}
-
-func (c *CNI) cleanupCNIFile() error {
-	if len(c.cniConfig) > 0 {
-		if err := os.Remove(c.cniPath); err != nil {
-			return fmt.Errorf("error while removing CNI configuration: %w", err)
-		}
-	}
-
-	return nil
-}
-
-func (c *CNI) cleanupIptables() error {
-	for _, r := range c.rules {
-		if err := c.iptables.Delete(r.table, r.chain, r.rule...); err != nil {
-			return fmt.Errorf("error while removing stale iptables rule %q: %w", r, err)
 		}
 	}
 
