@@ -14,7 +14,6 @@ import (
 	"github.com/teapotovh/teapot/lib/log"
 	"github.com/teapotovh/teapot/lib/observability"
 	"github.com/teapotovh/teapot/lib/run"
-	"github.com/teapotovh/teapot/service/embed"
 	"github.com/teapotovh/teapot/service/search"
 )
 
@@ -23,8 +22,7 @@ const (
 	CodeObservability = -2
 	CodeGRPC          = -3
 	CodeRun           = -4
-	CodeEmbed         = -5
-	CodeSearch        = -6
+	CodeSearch        = -5
 )
 
 func main() {
@@ -33,8 +31,6 @@ func main() {
 	fs, getObservabilityConfig := observability.ObservabilityFlagSet("search")
 	flag.CommandLine.AddFlagSet(fs)
 	fs, getGRPCSrvConfig := grpcsrv.GRPCSrvFlagSet()
-	flag.CommandLine.AddFlagSet(fs)
-	fs, getEmbedConfig := embed.EmbedFlagSet()
 	flag.CommandLine.AddFlagSet(fs)
 	fs, getSearchConfig := search.SearchFlagSet()
 	flag.CommandLine.AddFlagSet(fs)
@@ -70,15 +66,8 @@ func main() {
 	observability.RegisterLivez(grpcsrv)
 	observability.RegisterTracing(grpcsrv)
 
-	embedder, err := embed.NewEmbed(getEmbedConfig(), logger.With("sub", "embed"))
-	if err != nil {
-		logger.Error("error while initiating the embed subsystem", "err", err)
-		os.Exit(CodeEmbed)
-	}
-
 	searchService, err := search.NewSearch(
 		getSearchConfig(),
-		embedder,
 		logger.With("sub", "search"),
 	)
 	if err != nil {
@@ -86,7 +75,6 @@ func main() {
 		os.Exit(CodeSearch)
 	}
 
-	grpcsrv.Register("embed", embedder)
 	grpcsrv.Register("search", searchService)
 
 	observability.RegisterMetrics(searchService)
@@ -96,7 +84,6 @@ func main() {
 	defer stop()
 
 	run.Add("search", searchService, nil)
-	run.Add("embed", embedder, nil)
 	run.Add("grpcsrv", grpcsrv, nil)
 	run.Add("observability", observability, nil)
 
