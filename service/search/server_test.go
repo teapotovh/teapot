@@ -10,6 +10,7 @@ import (
 	"testing"
 	"unicode/utf8"
 
+	vtcodec "github.com/planetscale/vtprotobuf/codec/grpc"
 	grpcpkg "google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
@@ -387,7 +388,7 @@ func newTestConn(t *testing.T, st store.Store, emb *fakeEmbedder) *grpcpkg.Clien
 	service.metrics.initMetrics()
 
 	listener := bufconn.Listen(1 << 20)
-	server := grpcpkg.NewServer()
+	server := grpcpkg.NewServer(grpcpkg.ForceServerCodec(vtcodec.Codec{}))
 	service.Register(server)
 
 	go func() {
@@ -402,6 +403,7 @@ func newTestConn(t *testing.T, st store.Store, emb *fakeEmbedder) *grpcpkg.Clien
 			return listener.DialContext(ctx)
 		}),
 		grpcpkg.WithTransportCredentials(insecure.NewCredentials()),
+		grpcpkg.WithDefaultCallOptions(grpcpkg.ForceCodec(vtcodec.Codec{})),
 	)
 	if err != nil {
 		t.Fatalf("NewClient: %v", err)

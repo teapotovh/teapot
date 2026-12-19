@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 
+	vtcodec "github.com/planetscale/vtprotobuf/codec/grpc"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
@@ -64,7 +65,11 @@ func newRemoteFiles(client filespb.FilesClient, blobs s3.Reader, logger *slog.Lo
 
 // Run implements run.Runnable.
 func (r *RemoteFiles) Run(step run.Step) (err error) {
-	conn, err := grpc.NewClient(r.config.Address, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	conn, err := grpc.NewClient(
+		r.config.Address,
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithDefaultCallOptions(grpc.ForceCodec(vtcodec.Codec{})),
+	)
 	if err != nil {
 		return fmt.Errorf("could not create files gRPC client: %w", err)
 	}
