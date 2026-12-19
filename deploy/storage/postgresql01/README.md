@@ -24,3 +24,10 @@ $ echo -n <password> | kubeseal --raw --namespace storage --scope namespace-wide
 ```
 
 Then, add the relative role to `cluster.yaml`.
+
+## Search user
+
+The search role uses the sealed secret `postgresql01-user-search` in the
+`storage` namespace. This secret does not exist yet. Seal the search password
+with the kubeseal flow above, then add the `user-search` SealedSecret to
+`user.yaml`.
