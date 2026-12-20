@@ -21,7 +21,7 @@ var ErrUsage = errors.New("usage: affected <targets|matches|packages> [flags]")
 var ErrNoBase = errors.New("no base revision, pass -base")
 
 // ErrNoFilter reports that no file filter was given.
-var ErrNoFilter = errors.New("no filter, pass -filter go, build, markdown, or manifests")
+var ErrNoFilter = errors.New("no filter, pass -filter go, build, images, markdown, or manifests")
 
 // ErrUnknownFilter reports an unknown file filter.
 var ErrUnknownFilter = errors.New("unknown filter")
@@ -33,6 +33,7 @@ const (
 
 	filterBuild     = "build"
 	filterGo        = "go"
+	filterImages    = "images"
 	filterMarkdown  = "markdown"
 	filterManifests = "manifests"
 
@@ -100,7 +101,7 @@ func run(args []string) error {
 	flags := flag.NewFlagSet(command, flag.ContinueOnError)
 	base := flags.String("base", "", "git revision to compare against")
 	tag := flags.String("tag", "", "select only tests with this tag")
-	filter := flags.String("filter", "", "file filter to match: go, build, markdown, or manifests")
+	filter := flags.String("filter", "", "file filter to match: go, build, images, markdown, or manifests")
 	verbose := flags.Bool("verbose", false, "print all executed commands")
 
 	if err := flags.Parse(args[1:]); err != nil {
@@ -164,6 +165,8 @@ func run(args []string) error {
 			matcher = isGoChange
 		case filterBuild:
 			matcher = isBuildChange
+		case filterImages:
+			matcher = isImageChange
 		case filterMarkdown:
 			matcher = isMarkdownChange
 		case filterManifests:
@@ -521,6 +524,24 @@ func isBuildChange(file string) bool {
 	base := path.Base(file)
 
 	return base == "BUILD" || base == "BUILD.bazel"
+}
+
+func isImageChange(file string) bool {
+	if strings.HasPrefix(file, "images/") {
+		return true
+	}
+
+	if strings.HasPrefix(file, "bazel/") || strings.HasSuffix(file, ".bzl") {
+		return true
+	}
+
+	switch file {
+	case "MODULE.bazel", "MODULE.bazel.lock", "REPO.bazel", "WORKSPACE", "WORKSPACE.bazel",
+		".bazelrc", ".bazelversion":
+		return true
+	}
+
+	return false
 }
 
 func isMarkdownChange(file string) bool {
