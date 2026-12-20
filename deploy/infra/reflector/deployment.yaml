@@ -29,12 +29,14 @@ spec:
           readOnlyRootFilesystem: true
           runAsNonRoot: true
           runAsUser: 1000
-        image: mirror.gcr.io/emberstack/kubernetes-reflector:9.1.45
+        image: mirror.gcr.io/emberstack/kubernetes-reflector:10.0.81
         imagePullPolicy: IfNotPresent
         env:
         - name: ES_Serilog__MinimumLevel__Default
           value: "Information"
         - name: ES_Reflector__Watcher__Timeout
+          value: ""
+        - name: ES_Reflector__Watcher__ExcludedNamespaces
           value: ""
         - name: ES_Ignite__KubernetesClient__SkipTlsVerify
           value: "false"
