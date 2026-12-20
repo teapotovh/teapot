@@ -16,6 +16,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/handler"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
+	"github.com/teapotovh/teapot/lib/wideevent"
 	tnet "github.com/teapotovh/teapot/service/net"
 	"github.com/teapotovh/teapot/service/net/internal"
 	"github.com/teapotovh/teapot/service/net/wireguard"
@@ -96,7 +97,14 @@ func (r *Router) Register(mgr ctrl.Manager) error {
 }
 
 // Reconcile implements reconcile.Reconciler.
-func (r *Router) Reconcile(ctx context.Context, _ reconcile.Request) (reconcile.Result, error) {
+func (r *Router) Reconcile(ctx context.Context, _ reconcile.Request) (result reconcile.Result, err error) {
+	ctx = wideevent.WithLogger(ctx, r.logger)
+
+	ctx, we, handle := wideevent.Start[RouterWideEvent](ctx, "Router.Reconcile")
+	defer func() { handle.End(err) }()
+
+	we.Device = r.device
+
 	link, err := netlink.LinkByName(r.device)
 	if err != nil {
 		return reconcile.Result{}, fmt.Errorf("could not get network device %q: %w", r.device, err)
@@ -107,7 +115,7 @@ func (r *Router) Reconcile(ctx context.Context, _ reconcile.Request) (reconcile.
 		return reconcile.Result{}, fmt.Errorf("error while listing nodes for router: %w", err)
 	}
 
-	if err := r.configureRoutes(link, nodes); err != nil {
+	if err := r.configureRoutes(ctx, link, nodes); err != nil {
 		return reconcile.Result{}, fmt.Errorf("error while configuring routes: %w", err)
 	}
 
@@ -171,8 +179,12 @@ func netlinkRoute(target route, link netlink.Link) (*netlink.Route, error) {
 	return &nlr, nil
 }
 
-func (r *Router) addRoute(link netlink.Link, target route) error {
-	r.logger.Info("adding route", "route", target, "device", link.Attrs().Name)
+func (r *Router) addRoute(ctx context.Context, link netlink.Link, target route) (err error) {
+	_, we, handle := wideevent.Start[RouteWideEvent](ctx, "AddRoute")
+	defer func() { handle.End(err) }()
+
+	we.Device = link.Attrs().Name
+	we.Route = target.String()
 
 	nlr, err := netlinkRoute(target, link)
 	if err != nil {
@@ -186,8 +198,12 @@ func (r *Router) addRoute(link netlink.Link, target route) error {
 	return nil
 }
 
-func (r *Router) delRoute(link netlink.Link, target route) error {
-	r.logger.Info("deleting route", "route", target, "device", link.Attrs().Name)
+func (r *Router) delRoute(ctx context.Context, link netlink.Link, target route) (err error) {
+	_, we, handle := wideevent.Start[RouteWideEvent](ctx, "DeleteRoute")
+	defer func() { handle.End(err) }()
+
+	we.Device = link.Attrs().Name
+	we.Route = target.String()
 
 	nlr, err := netlinkRoute(target, link)
 	if err != nil {
@@ -286,7 +302,7 @@ func routeFromNetlink(nr netlink.Route) (route, error) {
 	}, nil
 }
 
-func (r *Router) configureRoutes(link netlink.Link, nodes []node) error {
+func (r *Router) configureRoutes(ctx context.Context, link netlink.Link, nodes []node) error {
 	desired := desiredRoutes(nodes, r.net.Node())
 
 	current, err := currentRoutes(link)
@@ -307,7 +323,7 @@ func (r *Router) configureRoutes(link netlink.Link, nodes []node) error {
 	})
 
 	for _, target := range todelete {
-		if err := r.delRoute(link, target); err != nil {
+		if err := r.delRoute(ctx, link, target); err != nil {
 			return fmt.Errorf("error while removing stale route %q: %w", target, err)
 		}
 	}
@@ -324,7 +340,7 @@ func (r *Router) configureRoutes(link netlink.Link, nodes []node) error {
 	slices.SortFunc(toadd, orderRoute)
 
 	for _, target := range toadd {
-		if err := r.addRoute(link, target); err != nil {
+		if err := r.addRoute(ctx, link, target); err != nil {
 			return fmt.Errorf("error while adding new route %q: %w", target, err)
 		}
 	}

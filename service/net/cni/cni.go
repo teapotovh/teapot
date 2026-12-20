@@ -19,6 +19,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
+	"github.com/teapotovh/teapot/lib/wideevent"
 	tnet "github.com/teapotovh/teapot/service/net"
 	"github.com/teapotovh/teapot/service/net/internal"
 )
@@ -111,10 +112,23 @@ func (c *CNI) Register(mgr ctrl.Manager) error {
 }
 
 // Reconcile implements reconcile.ObjectReconciler.
-func (c *CNI) Reconcile(_ context.Context, node *v1.Node) (reconcile.Result, error) {
+func (c *CNI) Reconcile(ctx context.Context, node *v1.Node) (result reconcile.Result, err error) {
+	ctx = wideevent.WithLogger(ctx, c.logger)
+
+	ctx, we, handle := wideevent.Start[CNIWideEvent](ctx, "CNI.Reconcile")
+	defer func() { handle.End(err) }()
+
+	we.Node = node.Name
+	we.Device = c.device
+
 	cidrs, err := tnet.PodCIDRs(node)
 	if err != nil {
 		return reconcile.Result{}, fmt.Errorf("error while parsing local node %q: %w", c.net.Node(), err)
+	}
+
+	we.CIDRs = make([]string, 0, len(cidrs))
+	for _, cidr := range cidrs {
+		we.CIDRs = append(we.CIDRs, cidr.String())
 	}
 
 	link, err := createInterface(c.device)
@@ -126,7 +140,7 @@ func (c *CNI) Reconcile(_ context.Context, node *v1.Node) (reconcile.Result, err
 		return reconcile.Result{}, fmt.Errorf("error while reconciling CNI interface addresses: %w", err)
 	}
 
-	if err := c.writeCNIConfig(link, cidrs); err != nil {
+	if err := c.writeCNIConfig(ctx, link, cidrs); err != nil {
 		return reconcile.Result{}, fmt.Errorf("error while writing CNI configuration: %w", err)
 	}
 
@@ -205,7 +219,10 @@ func addrPrefix(addr *netlink.Addr) (netip.Prefix, error) {
 	return netip.PrefixFrom(ip.Unmap(), ones), nil
 }
 
-func (c *CNI) writeCNIConfig(link *netlink.Bridge, cidrs []netip.Prefix) error {
+func (c *CNI) writeCNIConfig(ctx context.Context, link *netlink.Bridge, cidrs []netip.Prefix) (err error) {
+	_, we, handle := wideevent.Start[WriteCNIConfigWideEvent](ctx, "CNI.WriteCNIConfig")
+	defer func() { handle.End(err) }()
+
 	config := cniConfig(link.Attrs().Name, cidrs)
 
 	// Use pretty JSON formatting for debuggability.
@@ -216,8 +233,6 @@ func (c *CNI) writeCNIConfig(link *netlink.Bridge, cidrs []netip.Prefix) error {
 
 	current, err := os.ReadFile(c.cniPath)
 	if err == nil && slices.Equal(current, rawConfig) {
-		c.logger.Debug("update caused no change in cni config")
-
 		return nil
 	}
 
@@ -232,6 +247,8 @@ func (c *CNI) writeCNIConfig(link *netlink.Bridge, cidrs []netip.Prefix) error {
 	if err := os.WriteFile(c.cniPath, rawConfig, CNIPerm); err != nil {
 		return fmt.Errorf("error while writing CNI config at %q: %w", c.cniPath, err)
 	}
+
+	we.Updated = true
 
 	return nil
 }

@@ -6,11 +6,13 @@ go_library(
         "flag.go",
         "node.go",
         "util.go",
+        "wideevent.go",
         "wireguard.go",
     ],
     importpath = "github.com/teapotovh/teapot/service/net/wireguard",
     visibility = ["//visibility:public"],
     deps = [
+        "//lib/wideevent",
         "//service/net",
         "//service/net/internal",
         "@com_github_spf13_pflag//:pflag",
