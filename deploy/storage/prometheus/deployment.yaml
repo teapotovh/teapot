@@ -20,10 +20,9 @@ spec:
       #   node-role.kubernetes.io/control-plane: ""
       containers:
       - name: prometheus
-        image: mirror.gcr.io/prom/prometheus:v3.12.0-distroless
+        image: mirror.gcr.io/prom/prometheus:v3.17.0-distroless
         imagePullPolicy: IfNotPresent
         args:
-        - "--storage.tsdb.retention.time=30d"
         - "--config.file=/etc/prometheus/prometheus.yml"
         - "--storage.tsdb.path=/data/"
         - '--web.enable-lifecycle'
