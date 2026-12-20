@@ -5,11 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	vtcodec "github.com/planetscale/vtprotobuf/codec/grpc"
-	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
-
-	"github.com/teapotovh/teapot/lib/run"
+	"github.com/teapotovh/teapot/lib/grpcclnt"
 	embedpb "github.com/teapotovh/teapot/proto/embed"
 )
 
@@ -36,8 +32,7 @@ type Embedding struct {
 
 // Client calls the embed gRPC service.
 type Client struct {
-	config Config
-	client embedpb.EmbedClient
+	*grpcclnt.Client[embedpb.EmbedClient]
 }
 
 // NewClient creates an embed client.
@@ -46,36 +41,12 @@ func NewClient(config Config) (*Client, error) {
 		return nil, ErrInvalidConfig
 	}
 
-	return &Client{config: config}, nil
-}
-
-// Run implements run.Runnable.
-func (c *Client) Run(step run.Step) (err error) {
-	conn, err := grpc.NewClient(
-		c.config.Address,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
-		grpc.WithDefaultCallOptions(grpc.ForceCodec(vtcodec.Codec{})),
-	)
-	if err != nil {
-		return fmt.Errorf("could not create embed gRPC client: %w", err)
-	}
-
-	defer func() {
-		err = errors.Join(err, conn.Close())
-	}()
-
-	c.client = embedpb.NewEmbedClient(conn)
-
-	step.Notify()
-
-	<-step.Context().Done()
-
-	return nil
+	return &Client{Client: grpcclnt.NewClient(config.Address, embedpb.NewEmbedClient)}, nil
 }
 
 // EmbedPassage returns the embeddings of a passage.
 func (c *Client) EmbedPassage(ctx context.Context, text string) ([]Embedding, error) {
-	response, err := c.client.EmbedPassage(ctx, &embedpb.EmbedPassageRequest{Text: text})
+	response, err := c.API().EmbedPassage(ctx, &embedpb.EmbedPassageRequest{Text: text})
 	if err != nil {
 		return nil, fmt.Errorf("error while embedding passage: %w", err)
 	}
@@ -90,7 +61,7 @@ func (c *Client) EmbedPassage(ctx context.Context, text string) ([]Embedding, er
 
 // EmbedQuery returns the embedding of a query.
 func (c *Client) EmbedQuery(ctx context.Context, text string) (Embedding, error) {
-	response, err := c.client.EmbedQuery(ctx, &embedpb.EmbedQueryRequest{Text: text})
+	response, err := c.API().EmbedQuery(ctx, &embedpb.EmbedQueryRequest{Text: text})
 	if err != nil {
 		return Embedding{}, fmt.Errorf("error while embedding query: %w", err)
 	}
@@ -109,6 +80,3 @@ func toEmbedding(embedding *embedpb.Embedding) Embedding {
 		Text:   embedding.GetText(),
 	}
 }
-
-// Ensure *Client implements run.Runnable.
-var _ run.Runnable = (*Client)(nil)

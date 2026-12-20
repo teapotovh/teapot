@@ -14,7 +14,6 @@ import (
 
 	"github.com/teapotovh/teapot/lib/grpcerror"
 	searchpb "github.com/teapotovh/teapot/proto/search"
-	"github.com/teapotovh/teapot/service/embed"
 	"github.com/teapotovh/teapot/service/search/store"
 )
 
@@ -25,8 +24,6 @@ var (
 	ErrEmptyQuery = errors.New("query is empty")
 	// ErrInvalidService reports a service that is not supported.
 	ErrInvalidService = errors.New("invalid service")
-	// ErrUnexpectedEmbeddings reports an unexpected number of query embeddings.
-	ErrUnexpectedEmbeddings = errors.New("unexpected number of embeddings")
 )
 
 // Server implements the search gRPC service.
@@ -34,7 +31,7 @@ type Server struct {
 	service *Search
 }
 
-// Search implements search.SearchServer.
+// Search implements search.RetrieverServer.
 func (s *Server) Search(
 	ctx context.Context,
 	request *searchpb.SearchRequest,
@@ -61,7 +58,7 @@ func (s *Server) Search(
 
 	start := time.Now()
 
-	embeddings, err := s.service.embedder.Embed(ctx, embed.EmbeddingKindQuery, query)
+	embedding, err := s.service.embedder.EmbedQuery(ctx, query)
 	if err != nil {
 		s.service.metrics.observeQuery(start, err)
 
@@ -72,17 +69,10 @@ func (s *Server) Search(
 		return nil, grpcerror.Wrap(codes.Internal, err)
 	}
 
-	if len(embeddings) != 1 {
-		err := fmt.Errorf("%w: expected 1 query embedding, got %d", ErrUnexpectedEmbeddings, len(embeddings))
-		s.service.metrics.observeQuery(start, err)
-
-		return nil, grpcerror.Wrap(codes.Internal, err)
-	}
-
 	hits, err := s.service.store.Search(
 		ctx,
 		service,
-		embeddings[0].Vector,
+		embedding.Vector,
 		filterJSON,
 		bounds.Limit+1,
 		bounds.Offset,
@@ -228,5 +218,5 @@ func capText(text string) string {
 	return text[:cut]
 }
 
-// Ensure *Server implements search.SearchServer.
-var _ searchpb.SearchServer = (*Server)(nil)
+// Ensure *Server implements search.RetrieverServer.
+var _ searchpb.RetrieverServer = (*Server)(nil)

@@ -13,6 +13,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/teapotovh/teapot/lib/grpcclnt"
 	"github.com/teapotovh/teapot/lib/run"
 	"github.com/teapotovh/teapot/lib/s3"
 	filespb "github.com/teapotovh/teapot/proto/files"
@@ -192,6 +193,29 @@ func TestOpenErrors(t *testing.T) {
 	}
 }
 
+func newRemoteFiles(client filespb.FilesClient, blobs s3.Reader, logger *slog.Logger) (*RemoteFiles, error) {
+	if client == nil || blobs == nil {
+		return nil, ErrInvalidConfig
+	}
+
+	grpcClient := grpcclnt.NewClient("127.0.0.1:1", func(grpc.ClientConnInterface) filespb.FilesClient {
+		return client
+	})
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	if err := grpcClient.Run(&fakeStep{ctx: ctx}); err != nil {
+		return nil, err
+	}
+
+	return &RemoteFiles{
+		Client: grpcClient,
+		logger: logger,
+		blobs:  blobs,
+	}, nil
+}
+
 func newFiles(t *testing.T, client filespb.FilesClient, blobs s3.Reader) *RemoteFiles {
 	t.Helper()
 
@@ -212,13 +236,8 @@ func TestNewRemoteFiles(t *testing.T) {
 		t.Fatalf("NewRemoteFiles without address error = %v, want %v", err, ErrInvalidConfig)
 	}
 
-	files, err := NewRemoteFiles(Config{Address: "127.0.0.1:1"}, fakeBlobs{}, logger)
-	if err != nil {
+	if _, err := NewRemoteFiles(Config{Address: "127.0.0.1:1"}, fakeBlobs{}, logger); err != nil {
 		t.Fatalf("NewRemoteFiles: %v", err)
-	}
-
-	if files.config.Address != "127.0.0.1:1" {
-		t.Fatalf("Address = %q, want %q", files.config.Address, "127.0.0.1:1")
 	}
 }
 
@@ -247,7 +266,7 @@ func TestRun(t *testing.T) {
 		t.Fatalf("Run: %v", err)
 	}
 
-	if files.client == nil {
+	if files.API() == nil {
 		t.Fatal("Run did not create the files client")
 	}
 }
