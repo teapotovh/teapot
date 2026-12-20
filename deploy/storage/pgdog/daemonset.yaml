@@ -22,7 +22,7 @@ spec:
             topologyKey: kubernetes.io/hostname
       containers:
       - name: pgdog
-        image: ghcr.io/pgdogdev/pgdog:v0.1.66
+        image: ghcr.io/pgdogdev/pgdog:v0.1.69
         command:
         - /usr/local/bin/pgdog
         args:
