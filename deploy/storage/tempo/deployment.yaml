@@ -20,7 +20,7 @@ spec:
       #   node-role.kubernetes.io/control-plane: ""
       containers:
       - name: prometheus
-        image: mirror.gcr.io/grafana/tempo:3.0.2
+        image: mirror.gcr.io/grafana/tempo:3.1.2
         args:
         - -config.file=/etc/tempo/tempo.yaml
         ports:
