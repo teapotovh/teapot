@@ -40,14 +40,11 @@ metadata:
   name: cainjector:leaderelection
   namespace: kube-system
 rules:
-# Used for leader election by the controller
-# cert-manager-cainjector-leader-election is used by the CertificateBased injector controller
-#   see cmd/cainjector/start.go#L113
-# cert-manager-cainjector-leader-election-core is used by the SecretBased injector controller
-#   see cmd/cainjector/start.go#L137
+# Used for leader election by the cainjector manager.
+# See LeaderElectionID in cmd/cainjector/app/controller.go.
 - apiGroups: ["coordination.k8s.io"]
   resources: ["leases"]
-  resourceNames: ["cert-manager-cainjector-leader-election", "cert-manager-cainjector-leader-election-core"]
+  resourceNames: ["cert-manager-cainjector-leader-election"]
   verbs: ["get", "update", "patch"]
 - apiGroups: ["coordination.k8s.io"]
   resources: ["leases"]

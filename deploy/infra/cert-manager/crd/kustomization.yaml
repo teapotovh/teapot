@@ -8,9 +8,9 @@ labels:
     app.kubernetes.io/managed-by: kustomize
 
 resources:
-- https://github.com/cert-manager/cert-manager/raw/refs/tags/v1.17.0/deploy/crds/crd-certificaterequests.yaml
-- https://github.com/cert-manager/cert-manager/raw/refs/tags/v1.17.0/deploy/crds/crd-certificates.yaml
-- https://github.com/cert-manager/cert-manager/raw/refs/tags/v1.17.0/deploy/crds/crd-challenges.yaml
-- https://github.com/cert-manager/cert-manager/raw/refs/tags/v1.17.0/deploy/crds/crd-clusterissuers.yaml
-- https://github.com/cert-manager/cert-manager/raw/refs/tags/v1.17.0/deploy/crds/crd-issuers.yaml
-- https://github.com/cert-manager/cert-manager/raw/refs/tags/v1.17.0/deploy/crds/crd-orders.yaml
+- https://github.com/cert-manager/cert-manager/raw/refs/tags/v1.22.0/deploy/crds/cert-manager.io_certificaterequests.yaml
+- https://github.com/cert-manager/cert-manager/raw/refs/tags/v1.22.0/deploy/crds/cert-manager.io_certificates.yaml
+- https://github.com/cert-manager/cert-manager/raw/refs/tags/v1.22.0/deploy/crds/acme.cert-manager.io_challenges.yaml
+- https://github.com/cert-manager/cert-manager/raw/refs/tags/v1.22.0/deploy/crds/cert-manager.io_clusterissuers.yaml
+- https://github.com/cert-manager/cert-manager/raw/refs/tags/v1.22.0/deploy/crds/cert-manager.io_issuers.yaml
+- https://github.com/cert-manager/cert-manager/raw/refs/tags/v1.22.0/deploy/crds/acme.cert-manager.io_orders.yaml

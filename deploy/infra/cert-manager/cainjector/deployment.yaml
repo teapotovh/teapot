@@ -6,6 +6,10 @@ metadata:
 spec:
   replicas: 1
   template:
+    metadata:
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9402"
     spec:
       # tolerations:
       # - key: node-role.kubernetes.io/control-plane
@@ -22,12 +26,15 @@ spec:
           type: RuntimeDefault
       containers:
       - name: cert-manager-cainjector
-        image: quay.io/jetstack/cert-manager-cainjector:v1.17.0
+        image: quay.io/jetstack/cert-manager-cainjector:v1.22.0
         imagePullPolicy: IfNotPresent
         args:
         - --v=2
         - --leader-election-namespace=$(POD_NAMESPACE)
-        - --metrics-listen-address=0
+        ports:
+        - containerPort: 9402
+          name: http-metrics
+          protocol: TCP
         env:
         - name: POD_NAMESPACE
           valueFrom:
