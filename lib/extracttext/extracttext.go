@@ -33,6 +33,10 @@ type Passage struct {
 	Page int
 	// Rect is the bounding box in PDF points, or zero when it is not known.
 	Rect Rect
+	// Start is the byte offset in the source file where the passage starts.
+	Start int
+	// End is the byte offset in the source file where the passage ends.
+	End int
 }
 
 // Rect is a bounding box in PDF points with its origin at the top left.
@@ -115,11 +119,11 @@ func normalizeText(value string) string {
 	return strings.Join(strings.Fields(value), " ")
 }
 
-func addPassage(passages []Passage, value string) []Passage {
+func addPassage(passages []Passage, value string, start, end int) []Passage {
 	value = normalizeText(value)
 	if value == "" {
 		return passages
 	}
 
-	return append(passages, Passage{Text: value})
+	return append(passages, Passage{Text: value, Start: start, End: end})
 }

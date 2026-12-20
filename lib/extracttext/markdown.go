@@ -15,15 +15,17 @@ import (
 const markdownFenceMin = 3
 
 type markdownState struct {
-	passages  []Passage
-	block     strings.Builder
-	inFence   bool
-	fenceChar byte
+	passages   []Passage
+	block      strings.Builder
+	blockStart int
+	inFence    bool
+	fenceChar  byte
 }
 
 func extractMarkdown(reader io.Reader) ([]Passage, error) {
 	buffered := bufio.NewReader(reader)
 	state := markdownState{passages: make([]Passage, 0)}
+	offset := 0
 
 	for {
 		line, err := buffered.ReadString('\n')
@@ -32,9 +34,11 @@ func extractMarkdown(reader io.Reader) ([]Passage, error) {
 		}
 
 		if len(line) > 0 {
-			if err := state.handleLine(line); err != nil {
+			if err := state.handleLine(line, offset); err != nil {
 				return nil, err
 			}
+
+			offset += len(line)
 		}
 
 		if errors.Is(err, io.EOF) {
@@ -49,14 +53,14 @@ func extractMarkdown(reader io.Reader) ([]Passage, error) {
 	return state.passages, nil
 }
 
-func (s *markdownState) handleLine(line string) error {
+func (s *markdownState) handleLine(line string, offset int) error {
 	trimmed := strings.TrimSpace(line)
 
 	char, count := markdownFence(trimmed)
 	fence := count >= markdownFenceMin
 
 	if s.inFence {
-		s.block.WriteString(line)
+		s.writeLine(line, offset)
 
 		if fence && char == s.fenceChar && trimmed[count:] == "" {
 			s.inFence = false
@@ -73,7 +77,7 @@ func (s *markdownState) handleLine(line string) error {
 
 		s.inFence = true
 		s.fenceChar = char
-		s.block.WriteString(line)
+		s.writeLine(line, offset)
 
 		return nil
 	}
@@ -82,9 +86,17 @@ func (s *markdownState) handleLine(line string) error {
 		return s.flush()
 	}
 
-	s.block.WriteString(line)
+	s.writeLine(line, offset)
 
 	return nil
+}
+
+func (s *markdownState) writeLine(line string, offset int) {
+	if s.block.Len() == 0 {
+		s.blockStart = offset
+	}
+
+	s.block.WriteString(line)
 }
 
 func (s *markdownState) flush() error {
@@ -92,9 +104,12 @@ func (s *markdownState) flush() error {
 		return nil
 	}
 
-	blockPassages, err := extractMarkdownBlock([]byte(s.block.String()))
+	block := []byte(s.block.String())
+	base := s.blockStart
 	s.block.Reset()
+	s.blockStart = 0
 
+	blockPassages, err := extractMarkdownBlock(block, base)
 	if err != nil {
 		return err
 	}
@@ -122,7 +137,7 @@ func markdownFence(trimmed string) (byte, int) {
 	return char, count
 }
 
-func extractMarkdownBlock(data []byte) ([]Passage, error) {
+func extractMarkdownBlock(data []byte, base int) ([]Passage, error) {
 	document := goldmark.DefaultParser().Parse(text.NewReader(data))
 	passages := make([]Passage, 0)
 
@@ -135,13 +150,19 @@ func extractMarkdownBlock(data []byte) ([]Passage, error) {
 		case *ast.Image, *ast.HTMLBlock, *ast.RawHTML:
 			return ast.WalkSkipChildren, nil
 		case *ast.CodeBlock:
-			passages = addPassage(passages, linesText(node.Lines(), data))
+			start, end := nodeRange(node, base)
+			passages = addPassage(passages, linesText(node.Lines(), data), start, end)
+
 			return ast.WalkSkipChildren, nil
 		case *ast.FencedCodeBlock:
-			passages = addPassage(passages, linesText(node.Lines(), data))
+			start, end := nodeRange(node, base)
+			passages = addPassage(passages, linesText(node.Lines(), data), start, end)
+
 			return ast.WalkSkipChildren, nil
 		case *ast.Paragraph, *ast.TextBlock, *ast.Heading:
-			passages = addPassage(passages, inlineText(node, data))
+			start, end := nodeRange(node, base)
+			passages = addPassage(passages, inlineText(node, data), start, end)
+
 			return ast.WalkSkipChildren, nil
 		}
 
@@ -152,6 +173,15 @@ func extractMarkdownBlock(data []byte) ([]Passage, error) {
 	}
 
 	return passages, nil
+}
+
+func nodeRange(node ast.Node, base int) (int, int) {
+	lines := node.Lines()
+	if lines.Len() == 0 {
+		return 0, 0
+	}
+
+	return base + lines.At(0).Start, base + lines.At(lines.Len()-1).Stop
 }
 
 func linesText(lines *text.Segments, source []byte) string {

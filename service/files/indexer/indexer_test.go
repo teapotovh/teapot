@@ -20,51 +20,41 @@ func TestNewIndexerRejectsInvalidMaxFileSize(t *testing.T) {
 func TestChunkPosition(t *testing.T) {
 	t.Parallel()
 
-	text := "alpha beta gamma alpha"
-	offset := 0
-	passage := extracttext.Passage{Text: text}
+	start := 3
+	end := 8
 
-	cases := []struct {
-		chunk string
-		want  string
-	}{
-		{chunk: "alpha", want: `{"passage":0,"start":0,"end":5}`},
-		{chunk: "beta", want: `{"passage":0,"start":6,"end":10}`},
-		{chunk: "gamma", want: `{"passage":0,"start":11,"end":16}`},
-		{chunk: "missing", want: `{}`},
-		{chunk: "alpha", want: `{"passage":0,"start":17,"end":22}`},
-	}
+	passage := extracttext.Passage{Text: "alpha", Start: start, End: end}
 
-	for _, tc := range cases {
-		position, err := chunkPosition(0, passage, tc.chunk, &offset)
-		if err != nil {
-			t.Fatalf("chunkPosition(%q): %v", tc.chunk, err)
-		}
-
-		got := string(position)
-		if got != tc.want {
-			t.Fatalf("chunkPosition(%q) = %s, want %s", tc.chunk, got, tc.want)
-		}
-	}
-
-	offset = 0
-	passage = extracttext.Passage{Text: "abcdef"}
-
-	position, err := chunkPosition(0, passage, "abcd", &offset)
+	position, err := chunkPosition(passage)
 	if err != nil {
-		t.Fatalf("first overlapping chunk position: %v", err)
+		t.Fatalf("chunkPosition: %v", err)
 	}
 
-	if got := string(position); got != `{"passage":0,"start":0,"end":4}` {
-		t.Fatalf("first overlapping chunk position = %s", got)
+	if got := string(position); got != `{"bytes":{"start":3,"end":8}}` {
+		t.Fatalf("chunkPosition = %s", got)
 	}
 
-	position, err = chunkPosition(0, passage, "cdef", &offset)
+	passage = extracttext.Passage{
+		Text: "pdf text",
+		Page: 2,
+		Rect: extracttext.Rect{XMin: 1, YMin: 2, XMax: 3, YMax: 4},
+	}
+
+	position, err = chunkPosition(passage)
 	if err != nil {
-		t.Fatalf("second overlapping chunk position: %v", err)
+		t.Fatalf("pdf chunkPosition: %v", err)
 	}
 
-	if got := string(position); got != `{"passage":0,"start":2,"end":6}` {
-		t.Fatalf("second overlapping chunk position = %s", got)
+	if got := string(position); got != `{"pdf":{"page":2,"rect":{"xMin":1,"yMin":2,"xMax":3,"yMax":4}}}` {
+		t.Fatalf("pdf chunkPosition = %s", got)
+	}
+
+	position, err = chunkPosition(extracttext.Passage{Text: "text"})
+	if err != nil {
+		t.Fatalf("none chunkPosition: %v", err)
+	}
+
+	if got := string(position); got != `{}` {
+		t.Fatalf("none chunkPosition = %s", got)
 	}
 }
