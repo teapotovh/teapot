@@ -46,7 +46,7 @@ spec:
 
       containers:
       - name: spamassassin
-        image: ghcr.io/teapotovh/spamassassin:v0.0.16
+        image: ghcr.io/teapotovh/spamassassin:latest
         ports:
         - name: spamd
           containerPort: 783

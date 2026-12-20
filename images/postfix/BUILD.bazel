@@ -1,0 +1,47 @@
+load("@rules_buildx//buildx:defs.bzl", "buildx_build", "buildx_context_local")
+load("@rules_img//img:convert.bzl", "image_flatten")
+load("@rules_img//img:load.bzl", "image_load")
+load("@rules_img//img:push.bzl", "image_push")
+
+buildx_context_local(
+    name = "context",
+    srcs = glob(["services/**"]),
+)
+
+buildx_build(
+    name = "oci",
+    srcs = [":context"],
+    buildx_flags = ["--provenance=false"],
+    dockerfile = "Dockerfile",
+    platforms = ["linux/amd64"],
+)
+
+image_flatten(
+    name = "image",
+    src = ":oci",
+    architecture = "amd64",
+    os = "linux",
+)
+
+image_load(
+    name = "load",
+    image = ":image",
+    tag = "ghcr.io/teapotovh/postfix:latest",
+)
+
+image_push(
+    name = "push",
+    image = ":image",
+    registry = "ghcr.io",
+    repository = "teapotovh/postfix",
+    stamp = "disabled",
+    tag_file = "//bazel:version_file_latest",
+)
+
+image_push(
+    name = "push_ttl",
+    image = ":image",
+    registry = "ocihub.com",
+    repository = "teapotovh_postfix",
+    tag = "1h",
+)

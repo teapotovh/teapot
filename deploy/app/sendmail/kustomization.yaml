@@ -13,3 +13,6 @@ resources:
 - dkim
 - postfix
 - dnsendpoint.yaml
+
+components:
+- ../../versions

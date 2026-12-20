@@ -71,7 +71,7 @@ spec:
           mountPath: /etc/sora
       containers:
       - name: sora
-        image: ghcr.io/teapotovh/sora:v0.0.32
+        image: ghcr.io/teapotovh/sora:latest
         args:
         - -config
         - /etc/sora/config.toml

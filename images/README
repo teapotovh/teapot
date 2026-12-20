@@ -1,0 +1,10 @@
+Custom images for third-party software used in teapot.ovh deployments.
+
+The `netbase` and `pdfbase` images are built in this repository with
+`rules_img`. Images in `cmd/` use them directly with Bazel labels, so base
+image changes apply to the dependent images in the same build.
+
+Images with a Dockerfile use `rules_buildx` to build an OCI layout and import it
+into `rules_img`. These builds need a Docker runtime and network access. Every
+image has an `image_push` target, so the release workflow pushes all images with
+the same tag as the binaries in `cmd/`.
