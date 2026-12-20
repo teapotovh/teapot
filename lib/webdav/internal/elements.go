@@ -39,6 +39,8 @@ var (
 
 	SupportedReportSetName = xml.Name{Space: Namespace, Local: "supported-report-set"}
 	SupportedReportName    = xml.Name{Space: Namespace, Local: "supported-report"}
+
+	PropFindFiniteDepthName = xml.Name{Space: Namespace, Local: "propfind-finite-depth"}
 )
 
 type Status struct {

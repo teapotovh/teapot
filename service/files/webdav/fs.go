@@ -15,6 +15,8 @@ import (
 	"github.com/teapotovh/teapot/service/files/store"
 )
 
+const defaultType = "application/octet-stream"
+
 type fileSystem struct {
 	fs *store.FS
 }
@@ -54,16 +56,11 @@ func (f *fileSystem) Stat(ctx context.Context, name string) (info *libwebdav.Fil
 }
 
 // ReadDir implements webdav.FileSystem.
-func (f *fileSystem) ReadDir(
-	ctx context.Context,
-	name string,
-	recursive bool,
-) (infos []libwebdav.FileInfo, err error) {
+func (f *fileSystem) ReadDir(ctx context.Context, name string) (infos []libwebdav.FileInfo, err error) {
 	ctx, we, handle := wideevent.Start[ReadDirWideEvent](ctx, "ReadDir")
 	defer func() { handle.End(err) }()
 
 	we.Path = name
-	we.Recursive = recursive
 
 	root, err := f.Stat(ctx, name)
 	if err != nil {
@@ -71,9 +68,25 @@ func (f *fileSystem) ReadDir(
 	}
 
 	infos = []libwebdav.FileInfo{*root}
+	name = path.Clean(name)
 
-	if err := f.readDir(ctx, path.Clean(name), recursive, &infos); err != nil {
-		return nil, err
+	var cursor *store.Cursor
+
+	for {
+		page, err := f.fs.List(ctx, name, cursor)
+		if err != nil {
+			return nil, storeError(err)
+		}
+
+		for _, inode := range page.Inodes {
+			infos = append(infos, *fileInfo(inode, path.Join(name, inode.Name)))
+		}
+
+		if page.Cursor == nil {
+			break
+		}
+
+		cursor = page.Cursor
 	}
 
 	we.Entries = len(infos)
@@ -272,39 +285,6 @@ func (f *fileSystem) Move(
 	return created, nil
 }
 
-func (f *fileSystem) readDir(
-	ctx context.Context,
-	name string,
-	recursive bool,
-	infos *[]libwebdav.FileInfo,
-) error {
-	var cursor *store.Cursor
-
-	for {
-		page, err := f.fs.List(ctx, name, cursor)
-		if err != nil {
-			return storeError(err)
-		}
-
-		for _, inode := range page.Inodes {
-			child := path.Join(name, inode.Name)
-			*infos = append(*infos, *fileInfo(inode, child))
-
-			if recursive && inode.Kind == store.KindDirectory {
-				if err := f.readDir(ctx, child, recursive, infos); err != nil {
-					return err
-				}
-			}
-		}
-
-		if page.Cursor == nil {
-			return nil
-		}
-
-		cursor = page.Cursor
-	}
-}
-
 func (f *fileSystem) removeAll(ctx context.Context, name string) error {
 	inode, err := f.fs.Stat(ctx, name)
 	if err != nil {
@@ -420,6 +400,10 @@ func fileInfo(inode store.Inode, name string) *libwebdav.FileInfo {
 
 	if inode.Kind == store.KindFile {
 		info.MIMEType = mime.TypeByExtension(path.Ext(inode.Name))
+		if info.MIMEType == "" {
+			info.MIMEType = defaultType
+		}
+
 		info.ETag = string(inode.Hash)
 	}
 

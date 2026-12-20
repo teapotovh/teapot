@@ -21,9 +21,8 @@ func (e *StatWideEvent) Fields() wideevent.Fields { return wideevent.ExtractFiel
 type ReadDirWideEvent struct {
 	wideevent.AlwaysEmit
 
-	Path      string
-	Recursive bool
-	Entries   int
+	Path    string
+	Entries int
 }
 
 func (e *ReadDirWideEvent) Fields() wideevent.Fields { return wideevent.ExtractFields(e) }
