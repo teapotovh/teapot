@@ -16,6 +16,9 @@ const (
 	OptimalMTU = 1380
 )
 
+// ErrNotWireguardInterface is returned when a network device is not a WireGuard interface.
+var ErrNotWireguardInterface = errors.New("network device is not a wireguard interface")
+
 func addrPortToUDPAddr(ap netip.AddrPort) (*net.UDPAddr, error) {
 	if !ap.IsValid() {
 		return nil, net.InvalidAddrError("invalid AddrPort")
@@ -36,15 +39,18 @@ func addrPortToUDPAddr(ap netip.AddrPort) (*net.UDPAddr, error) {
 func createInterface(name string) (*netlink.Wireguard, error) {
 	prev, err := netlink.LinkByName(name)
 	if err == nil {
-		// remove the previous interface
-		if err := netlink.LinkDel(prev); err != nil {
-			return nil, fmt.Errorf("error while removing the previous interface: %w", err)
+		// The existing mesh interface must be a WireGuard interface.
+		link, ok := prev.(*netlink.Wireguard)
+		if !ok {
+			return nil, fmt.Errorf("%w: %q", ErrNotWireguardInterface, name)
 		}
+
+		if err := netlink.LinkSetUp(link); err != nil {
+			return nil, fmt.Errorf("failed to bring up the wireguard device: %w", err)
+		}
+
+		return link, nil
 	}
-	// NOTE: it would be nice to nice to have a branch like
-	// 	 elif !errors.Is(err, <not found error>) { ..
-	//   return nil, fmt.Errorf("error while checking if link previously existed: %w", err)
-	// but the library doesn't support reliable not found checks.
 
 	link := &netlink.Wireguard{
 		Name: name,
@@ -59,10 +65,6 @@ func createInterface(name string) (*netlink.Wireguard, error) {
 	}
 
 	return link, nil
-}
-
-func deleteInterface(link netlink.Link) error {
-	return netlink.LinkDel(link)
 }
 
 func comparePeerConfig(a, b wgtypes.PeerConfig) bool {

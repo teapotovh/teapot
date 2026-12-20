@@ -11,25 +11,13 @@ func NetFlagSet() (*flag.FlagSet, func() NetConfig) {
 
 	node := fs.String("net-node", "", "the name of the kubernetes node where netd is running on")
 
-	kubeCilentFS, getKubeCilentConfig := kubeclient.KubeClientFlagSet()
-	fs.AddFlagSet(kubeCilentFS)
-
-	localFS, getLocalConfig := LocalFlagSet()
-	fs.AddFlagSet(localFS)
+	kubeClientFS, getKubeClientConfig := kubeclient.KubeClientFlagSet()
+	fs.AddFlagSet(kubeClientFS)
 
 	return fs, func() NetConfig {
-		local := getLocalConfig()
-		local.LocalNode = *node
-
-		cluster := ClusterConfig{
-			LocalNode: *node,
-		}
-
 		return NetConfig{
-			KubeClient: getKubeCilentConfig(),
+			KubeClient: getKubeClientConfig(),
 			Node:       *node,
-			Local:      local,
-			Cluster:    cluster,
 		}
 	}
 }
