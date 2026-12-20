@@ -2,11 +2,13 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"text/template"
 
@@ -20,12 +22,16 @@ import (
 // ErrNoTag reports that no tag was given.
 var ErrNoTag = errors.New("no tag given, pass -tag or set GITHUB_REF_NAME")
 
-// ErrNoPush reports that no ghcr.io image_push target exists.
-var ErrNoPush = errors.New("no ghcr.io image_push targets found")
+// ErrNoDigests reports that no image digests were provided.
+var ErrNoDigests = errors.New("no image digests found, pass -digests")
+
+// ErrBadDigest reports that an image digest does not use sha256.
+var ErrBadDigest = errors.New("image digest is not a sha256 digest")
 
 var (
-	tag     = flag.String("tag", os.Getenv("GITHUB_REF_NAME"), "release tag")
-	verbose = flag.Bool("verbose", false, "print all executed commands")
+	tag         = flag.String("tag", os.Getenv("GITHUB_REF_NAME"), "release tag")
+	digestsFile = flag.String("digests", "", "JSON file with image digests by image name")
+	verbose     = flag.Bool("verbose", false, "print all executed commands")
 )
 
 const (
@@ -33,7 +39,7 @@ const (
 	versionsFile      = "deploy/versions/kustomization.yaml"
 	branchPrefix      = "release/"
 	commitPrefix      = "release "
-	registry          = "ghcr.io"
+	digestPrefix      = "sha256:"
 	gitRepositoryName = "teapot"
 	gitRepositoryNS   = "flux"
 	botName           = "github-actions[bot]"
@@ -46,19 +52,6 @@ var gitRepositoryTemplate []byte
 type releaseData struct {
 	Repo   string
 	Branch string
-}
-
-type queryAttr struct {
-	Name  string `xml:"name,attr"`
-	Value string `xml:"value,attr"`
-}
-
-type queryRule struct {
-	Attrs []queryAttr `xml:"string"`
-}
-
-type queryResult struct {
-	Rules []queryRule `xml:"rule"`
 }
 
 func main() {
@@ -89,16 +82,16 @@ func branch() error {
 		return err
 	}
 
-	util.Phase("querying pushed images")
+	util.Phase("reading image digests")
 
-	images, err := pushedImages()
+	digests, err := readDigests(*digestsFile)
 	if err != nil {
 		return err
 	}
 
 	util.Phase("writing versions for " + *tag)
 
-	if err := writeVersions(root, images); err != nil {
+	if err := writeVersions(root, digests); err != nil {
 		return err
 	}
 
@@ -111,62 +104,54 @@ func branch() error {
 	return commit()
 }
 
-func pushedImages() ([]string, error) {
-	query, err := util.Query[queryResult]("kind(\"image_push\", //...)")
+func readDigests(path string) (map[string]string, error) {
+	if path == "" {
+		return nil, ErrNoDigests
+	}
+
+	data, err := os.ReadFile(path) //nolint:gosec
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("reading digests %s: %w", path, err)
 	}
 
-	seen := make(map[string]bool)
+	return parseDigests(data)
+}
 
-	var images []string
+func parseDigests(data []byte) (map[string]string, error) {
+	var digests map[string]string
 
-	for _, rule := range query.Rules {
-		image, ok := pushImage(rule)
-		if ok && !seen[image] {
-			seen[image] = true
-			images = append(images, image)
+	if err := json.Unmarshal(data, &digests); err != nil {
+		return nil, fmt.Errorf("could not parse digests: %w", err)
+	}
+
+	if len(digests) == 0 {
+		return nil, ErrNoDigests
+	}
+
+	for image, digest := range digests {
+		if !strings.HasPrefix(digest, digestPrefix) {
+			return nil, fmt.Errorf("%w for %s: %q", ErrBadDigest, image, digest)
 		}
 	}
 
-	if len(images) == 0 {
-		return nil, ErrNoPush
-	}
-
-	return images, nil
+	return digests, nil
 }
 
-func pushImage(rule queryRule) (string, bool) {
-	var repo string
-
-	for _, attr := range rule.Attrs {
-		switch attr.Name {
-		case "registry":
-			if attr.Value != registry {
-				return "", false
-			}
-		case "repository":
-			repo = attr.Value
-		}
-	}
-
-	if repo == "" {
-		return "", false
-	}
-
-	return registry + "/" + repo, true
-}
-
-// writeVersions writes the version component that kustomize uses to set the
-// tag of every image pushed by this release.
-func writeVersions(root string, images []string) error {
+func writeVersions(root string, digests map[string]string) error {
 	component := kustomization{
 		APIVersion: componentAPIVersion,
 		Kind:       componentKind,
 	}
 
-	for _, image := range images {
-		component.Images = append(component.Images, kustomizeImage{Name: image, NewTag: *tag})
+	names := make([]string, 0, len(digests))
+	for name := range digests {
+		names = append(names, name)
+	}
+
+	sort.Strings(names)
+
+	for _, name := range names {
+		component.Images = append(component.Images, kustomizeImage{Name: name, Digest: digests[name]})
 	}
 
 	data, err := yaml.Marshal(component)

@@ -15,5 +15,5 @@ type kustomization struct {
 
 type kustomizeImage struct {
 	Name   string `json:"name"`
-	NewTag string `json:"newTag,omitempty"`
+	Digest string `json:"digest"`
 }
