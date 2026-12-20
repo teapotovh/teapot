@@ -174,6 +174,28 @@ func TestIsGoChange(t *testing.T) {
 	}
 }
 
+func TestIsImageChange(t *testing.T) {
+	t.Parallel()
+
+	tests := map[string]bool{
+		"images/postfix/Dockerfile":          true,
+		"images/netbase/BUILD.bazel":         true,
+		"MODULE.bazel":                       true,
+		"bazel/multitool.lock.json":          true,
+		"lib/httpauth/jwt.go":                false,
+		"cmd/alertd/BUILD.bazel":             false,
+		"deploy/app/mail/kustomization.yaml": false,
+		"go.mod":                             false,
+		"README":                             false,
+	}
+
+	for file, want := range tests {
+		if got := isImageChange(file); got != want {
+			t.Errorf("isImageChange(%q) = %v, want %v", file, got, want)
+		}
+	}
+}
+
 func TestIsMarkdownChange(t *testing.T) {
 	t.Parallel()
 
