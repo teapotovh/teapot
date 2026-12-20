@@ -24,7 +24,7 @@ spec:
         command:
         - controller
         env: []
-        image: mirror.gcr.io/bitnami/sealed-secrets-controller:0.29.0
+        image: mirror.gcr.io/bitnami/sealed-secrets-controller:0.41.2
         imagePullPolicy: IfNotPresent
         livenessProbe:
           httpGet:

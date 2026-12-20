@@ -8,4 +8,4 @@ labels:
     app.kubernetes.io/managed-by: kustomize
 
 resources:
-- https://github.com/bitnami-labs/sealed-secrets/raw/refs/tags/v0.34.0/helm/sealed-secrets/crds/bitnami.com_sealedsecrets.yaml
+- https://github.com/bitnami-labs/sealed-secrets/raw/refs/tags/v0.41.2/helm/sealed-secrets/crds/bitnami.com_sealedsecrets.yaml
