@@ -1,0 +1,11 @@
+metadataTest:
+  envVars:
+  - key: PATH
+    value: /usr/bin:/bin
+fileExistenceTests:
+- name: pdftotext
+  path: /usr/bin/pdftotext
+  shouldExist: true
+- name: lib64
+  path: /lib64
+  shouldExist: true

@@ -1,0 +1,17 @@
+metadataTest:
+  envVars:
+  - key: PATH
+    value: /usr/sbin:/usr/bin:/sbin:/bin
+fileExistenceTests:
+- name: iptables
+  path: /usr/sbin/iptables
+  shouldExist: true
+- name: iptables-nft
+  path: /usr/sbin/iptables-nft
+  shouldExist: true
+- name: ip6tables
+  path: /usr/sbin/ip6tables
+  shouldExist: true
+- name: lib64
+  path: /lib64
+  shouldExist: true
