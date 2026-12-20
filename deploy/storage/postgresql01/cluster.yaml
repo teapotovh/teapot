@@ -105,3 +105,13 @@ spec:
       - pg_signal_backend
       passwordSecret:
         name: postgresql01-user-files
+    - name: search
+      ensure: present
+      comment: Access user for the search db
+      login: true
+      superuser: false
+      inRoles:
+      - pg_monitor
+      - pg_signal_backend
+      passwordSecret:
+        name: postgresql01-user-search
