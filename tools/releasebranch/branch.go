@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -14,6 +13,7 @@ import (
 
 	"sigs.k8s.io/yaml"
 
+	"github.com/teapotovh/teapot/tools/release/version"
 	"github.com/teapotovh/teapot/tools/util"
 
 	_ "embed"
@@ -37,7 +37,6 @@ var (
 const (
 	gitRepositoryFile = "deploy/release.yaml"
 	versionsFile      = "deploy/versions/kustomization.yaml"
-	branchPrefix      = "release/"
 	commitPrefix      = "release "
 	digestPrefix      = "sha256:"
 	gitRepositoryName = "teapot"
@@ -99,45 +98,43 @@ func branch() error {
 		return err
 	}
 
-	util.Phase("committing branch " + branchPrefix + *tag)
+	util.Phase("committing branch " + version.Branch(*tag))
 
 	return commit()
 }
 
-func readDigests(path string) (map[string]string, error) {
+func readDigests(path string) (util.Digests, error) {
 	if path == "" {
 		return nil, ErrNoDigests
 	}
 
-	data, err := os.ReadFile(path) //nolint:gosec
+	data, err := util.ReadJSON[util.Digests](path)
 	if err != nil {
-		return nil, fmt.Errorf("reading digests %s: %w", path, err)
+		return nil, fmt.Errorf("reading digests: %w", err)
 	}
 
-	return parseDigests(data)
+	if err := validateDigests(data); err != nil {
+		return nil, err
+	}
+
+	return data, nil
 }
 
-func parseDigests(data []byte) (map[string]string, error) {
-	var digests map[string]string
-
-	if err := json.Unmarshal(data, &digests); err != nil {
-		return nil, fmt.Errorf("could not parse digests: %w", err)
+func validateDigests(data util.Digests) error {
+	if len(data) == 0 {
+		return ErrNoDigests
 	}
 
-	if len(digests) == 0 {
-		return nil, ErrNoDigests
-	}
-
-	for image, digest := range digests {
+	for image, digest := range data {
 		if !strings.HasPrefix(digest, digestPrefix) {
-			return nil, fmt.Errorf("%w for %s: %q", ErrBadDigest, image, digest)
+			return fmt.Errorf("%w for %s: %q", ErrBadDigest, image, digest)
 		}
 	}
 
-	return digests, nil
+	return nil
 }
 
-func writeVersions(root string, digests map[string]string) error {
+func writeVersions(root string, digests util.Digests) error {
 	component := kustomization{
 		APIVersion: componentAPIVersion,
 		Kind:       componentKind,
@@ -165,7 +162,7 @@ func writeVersions(root string, digests map[string]string) error {
 func writeGitRepository(root, repo string) error {
 	data, err := render(gitRepositoryTemplate, gitRepositoryFile, releaseData{
 		Repo:   repo,
-		Branch: branchPrefix + *tag,
+		Branch: version.Branch(*tag),
 	})
 	if err != nil {
 		return err
@@ -206,7 +203,7 @@ func write(root, name string, data []byte) error {
 // commit creates the release branch at HEAD, stages every tracked change and
 // pushes it. CI checkout leaves the push credentials in place.
 func commit() error {
-	branch := branchPrefix + *tag
+	branch := version.Branch(*tag)
 
 	if _, err := util.GitRun(nil, "config", "user.name", botName); err != nil {
 		return err

@@ -2,6 +2,7 @@ package util
 
 import (
 	"bytes"
+	"encoding/json"
 	"encoding/xml"
 	"errors"
 	"fmt"
@@ -67,6 +68,22 @@ func Run(stdin io.Reader, command string, args ...string) (*bytes.Buffer, *bytes
 	}
 
 	return &stdout, &stderr, cmd.Run()
+}
+
+// ReadJSON reads a JSON file into a T.
+func ReadJSON[T any](path string) (T, error) {
+	var value T
+
+	data, err := os.ReadFile(path) //nolint:gosec
+	if err != nil {
+		return value, fmt.Errorf("could not read %s: %w", path, err)
+	}
+
+	if err := json.Unmarshal(data, &value); err != nil {
+		return value, fmt.Errorf("could not parse %s: %w", path, err)
+	}
+
+	return value, nil
 }
 
 // RunfileString returns the trimmed content of a runfiles data file.

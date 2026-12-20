@@ -6,6 +6,7 @@ go_library(
     importpath = "github.com/teapotovh/teapot/tools/release",
     visibility = ["//visibility:private"],
     deps = [
+        "//tools/release/version",
         "//tools/util",
         "@rules_go//go/runfiles",
     ],

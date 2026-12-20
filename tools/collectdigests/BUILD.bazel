@@ -1,0 +1,21 @@
+load("@rules_go//go:def.bzl", "go_binary", "go_library", "go_test")
+
+go_library(
+    name = "collectdigests_lib",
+    srcs = ["collect.go"],
+    importpath = "github.com/teapotovh/teapot/tools/collectdigests",
+    visibility = ["//visibility:private"],
+    deps = ["//tools/util"],
+)
+
+go_binary(
+    name = "collectdigests",
+    embed = [":collectdigests_lib"],
+    visibility = ["//visibility:public"],
+)
+
+go_test(
+    name = "collectdigests_test",
+    srcs = ["collect_test.go"],
+    embed = [":collectdigests_lib"],
+)
