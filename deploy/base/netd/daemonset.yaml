@@ -3,16 +3,23 @@ kind: DaemonSet
 metadata:
   name: daemonset
 spec:
+  updateStrategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+      maxSurge: 0
   template:
     spec:
       serviceAccountName: serviceaccount
       hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      priorityClassName: system-node-critical
       tolerations:
       - operator: Exists
       containers:
       - name: netd
-        image: ghcr.io/teapotovh/netd:latest
-        imagePullPolicy: Always
+        image: ghcr.io/teapotovh/netd:v0.0.0-20261220121510-247bdeeef603
+        imagePullPolicy: IfNotPresent
         args:
         - --log-format=json
         - --net-node=$(KUBERNETES_NODE)
