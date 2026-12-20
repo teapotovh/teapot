@@ -34,9 +34,15 @@ spec:
           mountPath: /etc/prometheus/
         - name: data
           mountPath: /data/
+        env:
+        - name: GOMEMLIMIT
+          valueFrom:
+            resourceFieldRef:
+              divisor: "1"
+              resource: requests.memory
         resources:
           requests:
-            memory: 256Mi
+            memory: 384Mi
             cpu: 300m
           limits:
             memory: 512Mi
