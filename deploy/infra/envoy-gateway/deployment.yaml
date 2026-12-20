@@ -44,7 +44,7 @@ spec:
           value: envoy-gateway
         - name: KUBERNETES_CLUSTER_DOMAIN
           value: prod.teapot.local
-        image: mirror.gcr.io/envoyproxy/gateway:v1.10.0
+        image: mirror.gcr.io/envoyproxy/gateway:v1.10.1
         imagePullPolicy: IfNotPresent
         startupProbe:
           failureThreshold: 30
