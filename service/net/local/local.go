@@ -14,6 +14,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
+	"github.com/teapotovh/teapot/lib/wideevent"
 	tnet "github.com/teapotovh/teapot/service/net"
 )
 
@@ -63,13 +64,21 @@ func (l *Local) Register(mgr ctrl.Manager) error {
 }
 
 // Reconcile implements reconcile.ObjectReconciler.
-func (l *Local) Reconcile(ctx context.Context, node *v1.Node) (reconcile.Result, error) {
+func (l *Local) Reconcile(ctx context.Context, node *v1.Node) (result reconcile.Result, err error) {
+	ctx = wideevent.WithLogger(ctx, l.logger)
+
+	ctx, we, handle := wideevent.Start[LocalWideEvent](ctx, "Local.Reconcile")
+	defer func() { handle.End(err) }()
+
 	publicKey := l.key.PublicKey().String()
+	we.Node = node.Name
+	we.PublicKey = publicKey
+
 	if node.Annotations[tnet.AnnotationPublicKey] == publicKey {
 		return reconcile.Result{}, nil
 	}
 
-	l.logger.Warn("kubernetes wireguard key differs from local, updating", "node", node.Name)
+	we.KeyDiffers = true
 
 	patch := client.MergeFrom(node.DeepCopy())
 	if node.Annotations == nil {
@@ -86,12 +95,19 @@ func (l *Local) Reconcile(ctx context.Context, node *v1.Node) (reconcile.Result,
 		)
 	}
 
-	l.logger.Info("updated public key", "node", node.Name, "public_key", publicKey)
+	we.KeyUpdated = true
 
 	return reconcile.Result{}, nil
 }
 
-func loadKey(path, node string, logger *slog.Logger) (wgtypes.Key, error) {
+func loadKey(path, node string, logger *slog.Logger) (key wgtypes.Key, err error) {
+	ctx := wideevent.WithLogger(context.Background(), logger)
+
+	_, we, handle := wideevent.Start[LoadKeyWideEvent](ctx, "LoadKey")
+	defer func() { handle.End(err) }()
+
+	we.Node = node
+
 	path = filepath.Clean(path)
 	if err := os.MkdirAll(path, DirPerm); err != nil {
 		return wgtypes.Key{}, fmt.Errorf("error while ensuring local state directory exists: %w", err)
@@ -99,9 +115,10 @@ func loadKey(path, node string, logger *slog.Logger) (wgtypes.Key, error) {
 
 	keyPath := filepath.Join(path, KeyFilename)
 
-	key, err := getKey(keyPath)
-	if err != nil {
-		logger.Warn("error while loading previous wireguard key, generating a new one", "err", err)
+	key, loadErr := getKey(keyPath)
+	if loadErr != nil {
+		we.KeyGenerated = true
+		we.LoadError = loadErr.Error()
 
 		key, err = wgtypes.GeneratePrivateKey()
 		if err != nil {
@@ -113,7 +130,7 @@ func loadKey(path, node string, logger *slog.Logger) (wgtypes.Key, error) {
 		}
 	}
 
-	logger.Info("loaded wireguard key", "public_key", key.PublicKey(), "node", node)
+	we.PublicKey = key.PublicKey().String()
 
 	return key, nil
 }

@@ -5,10 +5,12 @@ go_library(
     srcs = [
         "flag.go",
         "router.go",
+        "wideevent.go",
     ],
     importpath = "github.com/teapotovh/teapot/service/net/router",
     visibility = ["//visibility:public"],
     deps = [
+        "//lib/wideevent",
         "//service/net",
         "//service/net/internal",
         "//service/net/wireguard",

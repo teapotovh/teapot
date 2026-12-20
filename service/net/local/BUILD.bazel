@@ -5,10 +5,12 @@ go_library(
     srcs = [
         "local.go",
         "local_flag.go",
+        "wideevent.go",
     ],
     importpath = "github.com/teapotovh/teapot/service/net/local",
     visibility = ["//visibility:public"],
     deps = [
+        "//lib/wideevent",
         "//service/net",
         "@com_github_spf13_pflag//:pflag",
         "@com_zx2c4_golang_wireguard_wgctrl//wgtypes",

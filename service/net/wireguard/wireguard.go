@@ -21,6 +21,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/handler"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
+	"github.com/teapotovh/teapot/lib/wideevent"
 	tnet "github.com/teapotovh/teapot/service/net"
 	"github.com/teapotovh/teapot/service/net/internal"
 )
@@ -75,7 +76,14 @@ func (w *Wireguard) Register(mgr ctrl.Manager) error {
 }
 
 // Reconcile implements reconcile.Reconciler.
-func (w *Wireguard) Reconcile(ctx context.Context, _ reconcile.Request) (reconcile.Result, error) {
+func (w *Wireguard) Reconcile(ctx context.Context, _ reconcile.Request) (result reconcile.Result, err error) {
+	ctx = wideevent.WithLogger(ctx, w.logger)
+
+	ctx, we, handle := wideevent.Start[WireguardWideEvent](ctx, "Wireguard.Reconcile")
+	defer func() { handle.End(err) }()
+
+	we.Node = w.net.Node()
+
 	var list v1.NodeList
 	if err := w.net.Manager().GetClient().List(ctx, &list); err != nil {
 		return reconcile.Result{}, fmt.Errorf("error while listing kubernetes nodes: %w", err)
@@ -106,33 +114,42 @@ func (w *Wireguard) Reconcile(ctx context.Context, _ reconcile.Request) (reconci
 	}
 
 	if local == nil {
-		w.logger.Warn("could not configure wireguard as local node is not available in the cluster")
-
 		return reconcile.Result{RequeueAfter: LocalNodeRequeueInterval}, nil
 	}
+
+	we.LocalIP = local.internalAddress.String()
 
 	link, err := createInterface(w.device)
 	if err != nil {
 		return reconcile.Result{}, fmt.Errorf("error while creating wireguard interface: %w", err)
 	}
 
-	if err := w.addWireguardIP(link, *local); err != nil {
+	if err := w.addWireguardIP(ctx, link, *local); err != nil {
 		return reconcile.Result{}, fmt.Errorf("error while adding local node IP to wireguard interface: %w", err)
 	}
 
-	peers, err := w.desiredPeers(nodes)
+	peers, ignored, err := w.desiredPeers(nodes)
+	we.IgnoredNodes = ignored
+
 	if err != nil {
 		return reconcile.Result{}, err
 	}
 
-	if err := w.configure(link, *local, peers); err != nil {
+	we.Peers = peerWideEvents(peers)
+
+	if err := w.configure(ctx, link, *local, peers); err != nil {
 		return reconcile.Result{}, fmt.Errorf("error while configuring wireguard interface: %w", err)
 	}
 
 	return reconcile.Result{}, nil
 }
 
-func (w *Wireguard) addWireguardIP(link *netlink.Wireguard, local node) error {
+func (w *Wireguard) addWireguardIP(ctx context.Context, link *netlink.Wireguard, local node) (err error) {
+	_, we, handle := wideevent.Start[AddWireguardIPWideEvent](ctx, "Wireguard.AddWireguardIP")
+	defer func() { handle.End(err) }()
+
+	we.IP = local.internalAddress.String()
+
 	addrs, err := netlink.AddrList(link, netlink.FAMILY_V4)
 	if err != nil {
 		return fmt.Errorf("error while listing addresses for the wireguard interface: %w", err)
@@ -140,7 +157,7 @@ func (w *Wireguard) addWireguardIP(link *netlink.Wireguard, local node) error {
 
 	for _, a := range addrs {
 		if a.IP.Equal(local.internalAddress.AsSlice()) {
-			w.logger.Debug("wireguard interface already has local IP, skipping", "ip", local.internalAddress)
+			we.Outcome = OutcomePresent
 
 			return nil
 		}
@@ -152,17 +169,28 @@ func (w *Wireguard) addWireguardIP(link *netlink.Wireguard, local node) error {
 	}
 
 	addr := &netlink.Addr{IPNet: ip}
-	if err := netlink.AddrAdd(link, addr); err != nil && !errors.Is(err, os.ErrExist) {
+	if err := netlink.AddrAdd(link, addr); err != nil {
+		if errors.Is(err, os.ErrExist) {
+			we.Outcome = OutcomePresent
+
+			return nil
+		}
+
 		return fmt.Errorf("error while adding local node IP: %w", err)
 	}
+
+	we.Outcome = OutcomeAdded
 
 	return nil
 }
 
-func (w *Wireguard) desiredPeers(nodes []node) ([]wgtypes.PeerConfig, error) {
+func (w *Wireguard) desiredPeers(nodes []node) ([]wgtypes.PeerConfig, []string, error) {
 	interval := WireguardKeepaliveInterval
 
-	var peers []wgtypes.PeerConfig
+	var (
+		peers   []wgtypes.PeerConfig
+		ignored []string
+	)
 
 	for _, node := range nodes {
 		if node.name == w.net.Node() {
@@ -170,19 +198,19 @@ func (w *Wireguard) desiredPeers(nodes []node) ([]wgtypes.PeerConfig, error) {
 		}
 
 		if node.publicKey == nil || !node.externalAddress.Addr().IsValid() {
-			w.logger.Warn("ignoring node, as no wireguard key or endpoint are specified", "node", node.name)
+			ignored = append(ignored, node.name)
 
 			continue
 		}
 
 		endpoint, err := addrPortToUDPAddr(node.externalAddress)
 		if err != nil {
-			return nil, fmt.Errorf("error while computing endpoint for node %q: %w", node.name, err)
+			return nil, ignored, fmt.Errorf("error while computing endpoint for node %q: %w", node.name, err)
 		}
 
 		ip, err := internal.PrefixToIPNet(netip.PrefixFrom(node.internalAddress, NodePrefix))
 		if err != nil {
-			return nil, fmt.Errorf("error while computing allowed IP for node %q: %w", node.name, err)
+			return nil, ignored, fmt.Errorf("error while computing allowed IP for node %q: %w", node.name, err)
 		}
 
 		ips := []net.IPNet{*ip}
@@ -190,7 +218,7 @@ func (w *Wireguard) desiredPeers(nodes []node) ([]wgtypes.PeerConfig, error) {
 		for _, c := range node.cidrs {
 			cidr, err := internal.PrefixToIPNet(c)
 			if err != nil {
-				return nil, fmt.Errorf(
+				return nil, ignored, fmt.Errorf(
 					"error while computing allowed IP for node %q from CIDR %q: %w",
 					node.name,
 					c,
@@ -214,15 +242,21 @@ func (w *Wireguard) desiredPeers(nodes []node) ([]wgtypes.PeerConfig, error) {
 		return bytes.Compare(a.PublicKey[:], b.PublicKey[:])
 	})
 
-	return peers, nil
+	return peers, ignored, nil
 }
 
-func (w *Wireguard) configure(link *netlink.Wireguard, local node, peers []wgtypes.PeerConfig) (err error) {
+func (w *Wireguard) configure(
+	ctx context.Context,
+	link *netlink.Wireguard,
+	local node,
+	peers []wgtypes.PeerConfig,
+) (err error) {
+	_, we, handle := wideevent.Start[ConfigureWideEvent](ctx, "Wireguard.Configure")
+	defer func() { handle.End(err) }()
+
 	port := local.externalAddress.Port()
 
 	if w.applied && slices.EqualFunc(peers, w.peers, comparePeerConfig) && w.port == port {
-		w.logger.Debug("update caused no change in wireguard config")
-
 		return nil
 	}
 
@@ -239,8 +273,6 @@ func (w *Wireguard) configure(link *netlink.Wireguard, local node, peers []wgtyp
 
 	intPort := int(port)
 
-	w.logger.Debug("applying peers", "peers", peers)
-
 	err = client.ConfigureDevice(link.Attrs().Name, wgtypes.Config{
 		PrivateKey:   &w.key,
 		ListenPort:   &intPort,
@@ -255,7 +287,7 @@ func (w *Wireguard) configure(link *netlink.Wireguard, local node, peers []wgtyp
 	w.port = port
 	w.applied = true
 
-	w.logger.Info("updated wireguard with new information")
+	we.Updated = true
 
 	return nil
 }

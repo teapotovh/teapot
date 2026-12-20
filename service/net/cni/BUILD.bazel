@@ -6,10 +6,12 @@ go_library(
         "cni.go",
         "flag.go",
         "util.go",
+        "wideevent.go",
     ],
     importpath = "github.com/teapotovh/teapot/service/net/cni",
     visibility = ["//visibility:public"],
     deps = [
+        "//lib/wideevent",
         "//service/net",
         "//service/net/internal",
         "//service/net/wireguard",
