@@ -1,16 +1,7 @@
-load("@gazelle//:def.bzl", "gazelle", "gazelle_binary")
-
-gazelle_binary(
-    name = "gazelle_multilang",
-    languages = [
-        "@gazelle//language/go",
-        "@gazelle//language/proto",
-    ],
-)
+load("@gazelle//:def.bzl", "gazelle")
 
 gazelle(
     name = "gazelle",
-    gazelle = ":gazelle_multilang",
     visibility = ["//visibility:public"],
 )
 

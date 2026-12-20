@@ -1,9 +1,15 @@
 version: 2
 updates:
+  - package-ecosystem: "bazel"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 10
+
   - package-ecosystem: "gomod"
     directory: "/"
     schedule:
-      interval: "monthly"
+      interval: "weekly"
     open-pull-requests-limit: 10
     ignore:
       # Only accept patch updates to k8s packages, as they are breaking.
@@ -11,9 +17,3 @@ updates:
         update-types:
           - version-update:semver-minor
           - version-update:semver-major
-
-  - package-ecosystem: "pip"
-    directory: "/"
-    schedule:
-      interval: "monthly"
-    open-pull-requests-limit: 10
