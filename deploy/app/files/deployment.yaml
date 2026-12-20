@@ -125,7 +125,7 @@ spec:
           volumeClaimTemplate:
             spec:
               accessModes: ["ReadWriteOnce"]
-              storageClassName: "local-path-storageclass"
+              storageClassName: "local-path-ephemeral-storageclass"
               resources:
                 requests:
                   storage: "8Gi"
