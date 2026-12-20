@@ -5,13 +5,12 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"regexp"
-	"sort"
 	"strings"
 	"time"
 
 	"github.com/bazelbuild/rules_go/go/runfiles"
 
+	"github.com/teapotovh/teapot/tools/release/version"
 	"github.com/teapotovh/teapot/tools/util"
 )
 
@@ -36,11 +35,6 @@ var (
 		"proto", "tools",
 	}
 )
-
-// tagPattern matches tags produced by this tool: v0.0.0-<14 digit UTC
-// timestamp>-<12 hex char short sha>. Kept intentionally narrow so that
-// unrelated tags in the repo are never picked up as "the last release".
-var tagPattern = regexp.MustCompile(`^v0\.0\.0-\d{14}-[0-9a-f]{12}$`)
 
 func main() {
 	flag.Parse()
@@ -101,7 +95,7 @@ func release() (err error) {
 		return fmt.Errorf("resolving short HEAD: %w", err)
 	}
 
-	newTag := fmt.Sprintf("v0.0.0-%s-%s", time.Now().UTC().Format("20060102150405"), headShort)
+	newTag := version.New(time.Now(), headShort).Tag()
 	util.Phase("(info) minting release: " + newTag)
 
 	util.Phase("(check) bazel mod tidy")
@@ -227,7 +221,7 @@ func release() (err error) {
 func printCommands(repo, releaseTag string) {
 	fmt.Fprintln(os.Stderr, "git push origin "+releaseTag)
 
-	releaseBranch := "release/" + releaseTag
+	releaseBranch := version.Branch(releaseTag)
 	path := strings.TrimPrefix(repo, "github.com/")
 	url := "https://raw.githubusercontent.com/" + path + "/" + releaseBranch + "/" + gitRepositoryFile
 
@@ -235,32 +229,20 @@ func printCommands(repo, releaseTag string) {
 	fmt.Fprintln(os.Stderr, "kubectl apply -f \""+url+"\"")
 }
 
-// lastRelease finds the most recent tag matching tagPattern. Because the
-// pattern is a zero-padded, fixed-width timestamp, lexicographic sort order
-// matches chronological order, so no extra commit-date lookups are needed.
-// Returns "" if this is the first release.
+// lastRelease finds the most recent release tag. Returns "" if this is the
+// first release.
 func lastRelease() (string, error) {
 	out, err := util.GitRun(nil, "tag", "--list")
 	if err != nil {
 		return "", err
 	}
 
-	var names []string
-
-	for line := range strings.SplitSeq(out, "\n") {
-		line = strings.TrimSpace(line)
-		if tagPattern.MatchString(line) {
-			names = append(names, line)
-		}
-	}
-
-	if len(names) == 0 {
+	latest, ok := version.LatestTag(strings.Fields(out))
+	if !ok {
 		return "", ErrFirstRelease
 	}
 
-	sort.Strings(names)
-
-	return names[len(names)-1], nil
+	return latest.Tag(), nil
 }
 
 // commitsSince returns the subject line of every commit reachable from HEAD

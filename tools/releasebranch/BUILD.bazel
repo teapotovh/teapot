@@ -10,6 +10,7 @@ go_library(
     importpath = "github.com/teapotovh/teapot/tools/releasebranch",
     visibility = ["//visibility:private"],
     deps = [
+        "//tools/release/version",
         "//tools/util",
         "@io_k8s_sigs_yaml//:yaml",
     ],
@@ -26,5 +27,8 @@ go_test(
     name = "releasebranch_test",
     srcs = ["branch_test.go"],
     embed = [":releasebranch_lib"],
-    deps = ["@io_k8s_sigs_yaml//:yaml"],
+    deps = [
+        "//tools/util",
+        "@io_k8s_sigs_yaml//:yaml",
+    ],
 )

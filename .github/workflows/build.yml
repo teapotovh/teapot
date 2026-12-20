@@ -39,19 +39,7 @@ jobs:
             xargs -P "$(nproc)" -n 1 env
 
       - name: Collect image digests
-        run: |
-          set -euo pipefail
-          digests="${RUNNER_TEMP}/digests.json"
-          echo '{}' > "${digests}"
-          for metadata in $(bazel cquery 'filter(":push$", kind("image_push", //...))' \
-            --output=files --output_groups=deploy_manifest); do
-            config="${metadata%.json}.configuration.json"
-            image=$(jq -r '"\(.registry)/\(.repository)"' "${config}")
-            digest=$(jq -r '.operations[0].root.digest' "${metadata}")
-            jq --arg image "${image}" --arg digest "${digest}" \
-              '.[$image] = $digest' "${digests}" > "${digests}.tmp"
-            mv "${digests}.tmp" "${digests}"
-          done
+        run: bazel run //tools/collectdigests -- -output "${RUNNER_TEMP}/digests.json"
 
       - uses: actions/upload-artifact@v4
         with:

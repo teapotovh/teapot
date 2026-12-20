@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"sigs.k8s.io/yaml"
+
+	"github.com/teapotovh/teapot/tools/util"
 )
 
 func TestWriteVersions(t *testing.T) {
@@ -56,25 +58,21 @@ func TestWriteVersions(t *testing.T) {
 	}
 }
 
-func TestParseDigests(t *testing.T) {
+func TestValidateDigests(t *testing.T) {
 	t.Parallel()
 
 	const digest = "sha256:b44bf58881d723504fa632c25aa27bb3eb6b6d28cbc02e9dfe08d8766c8f6367"
 
-	digests, err := parseDigests([]byte(`{"ghcr.io/teapotovh/netd":"` + digest + `"}`))
-	if err != nil {
+	valid := util.Digests{"ghcr.io/teapotovh/netd": digest}
+	if err := validateDigests(valid); err != nil {
 		t.Fatal(err)
 	}
 
-	if digests["ghcr.io/teapotovh/netd"] != digest {
-		t.Errorf("expected %s, got %s", digest, digests["ghcr.io/teapotovh/netd"])
-	}
-
-	if _, err := parseDigests([]byte(`{}`)); !errors.Is(err, ErrNoDigests) {
+	if err := validateDigests(util.Digests{}); !errors.Is(err, ErrNoDigests) {
 		t.Errorf("expected %v, got %v", ErrNoDigests, err)
 	}
 
-	if _, err := parseDigests([]byte(`{"ghcr.io/teapotovh/netd":"bad"}`)); !errors.Is(err, ErrBadDigest) {
+	if err := validateDigests(util.Digests{"ghcr.io/teapotovh/netd": "bad"}); !errors.Is(err, ErrBadDigest) {
 		t.Errorf("expected %v, got %v", ErrBadDigest, err)
 	}
 }
