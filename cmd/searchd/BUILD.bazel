@@ -39,7 +39,7 @@ image_manifest(
     base = "@distroless_cc_debian13",
     entrypoint = ["/searchd"],
     layers = [":binary_layer"],
-    platform = "@zig_sdk//libc_aware/platform:linux_amd64_gnu.2.28",
+    platform = "//images:platform",
 )
 
 image_load(

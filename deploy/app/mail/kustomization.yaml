@@ -20,3 +20,6 @@ resources:
 
 - dnsendpoint-teapot.yaml
 - dnsendpoint-cappuccino.yaml
+
+components:
+- ../../versions

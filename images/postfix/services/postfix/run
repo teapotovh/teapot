@@ -1,0 +1,5 @@
+#!/command/with-contenv sh
+
+postfix set-permissions
+
+exec postfix -c /etc/postfix start-fg 2>/dev/null

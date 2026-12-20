@@ -1,0 +1,2 @@
+#!/command/with-contenv sh
+exec openarc -c /etc/openarc.conf -f

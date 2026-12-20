@@ -1,0 +1,19 @@
+load("@rules_img//img:image.bzl", "image_manifest")
+load("@rules_img//img:layer.bzl", "layer_from_tar")
+
+layer_from_tar(
+    name = "rootfs",
+    src = "@netbase//:flat",
+    compress = "zstd",
+)
+
+image_manifest(
+    name = "image",
+    base = "@distroless_static_debian13",
+    env = {
+        "PATH": "/usr/sbin:/usr/bin:/sbin:/bin",
+    },
+    layers = [":rootfs"],
+    platform = "//images:platform",
+    visibility = ["//visibility:public"],
+)

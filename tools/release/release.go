@@ -32,7 +32,7 @@ const gitRepositoryFile = "deploy/release.yaml"
 
 var (
 	directories = []string{
-		"cmd", "lib", "service",
+		"cmd", "images", "lib", "service",
 		"proto", "tools",
 	}
 )

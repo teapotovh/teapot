@@ -38,7 +38,7 @@ spec:
                 - kube04.prod.infra.teapot.ovh
       containers:
       - name: postfix
-        image: ghcr.io/teapotovh/postfix:v0.0.16
+        image: ghcr.io/teapotovh/postfix:latest
         ports:
         - name: smtp
           containerPort: 25

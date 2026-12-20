@@ -27,3 +27,13 @@ images:
   newTag: latest
 - name: ghcr.io/teapotovh/staticsited
   newTag: latest
+- name: ghcr.io/teapotovh/external-dns
+  newTag: latest
+- name: ghcr.io/teapotovh/openarc
+  newTag: latest
+- name: ghcr.io/teapotovh/postfix
+  newTag: latest
+- name: ghcr.io/teapotovh/sora
+  newTag: latest
+- name: ghcr.io/teapotovh/spamassassin
+  newTag: latest

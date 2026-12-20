@@ -17,3 +17,6 @@ resources:
 - secret.yaml
 - deployment.yaml
 - service.yaml
+
+components:
+- ../../versions

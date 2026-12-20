@@ -22,7 +22,7 @@ spec:
           matchLabels: {}
       containers:
       - name: openarc
-        image: ghcr.io/teapotovh/openarc:v0.0.16
+        image: ghcr.io/teapotovh/openarc:latest
         ports:
         - name: milter
           containerPort: 8893
