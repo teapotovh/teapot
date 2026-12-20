@@ -21,6 +21,9 @@ var ErrNoOperations = errors.New("manifest has no push operations")
 // ErrNoDigest reports that a push manifest has no root digest.
 var ErrNoDigest = errors.New("manifest has no root digest")
 
+// ErrNoManifest reports that an image_push target has no deploy manifest.
+var ErrNoManifest = errors.New("image_push target has no deploy manifest")
+
 var (
 	output  = flag.String("output", "", "path of the digests JSON file")
 	verbose = flag.Bool("verbose", false, "print all executed commands")
@@ -28,9 +31,23 @@ var (
 
 const pushQuery = `filter(":push$", kind("image_push", //...))`
 
-type imageConfiguration struct {
-	Registry   string `json:"registry"`
-	Repository string `json:"repository"`
+type queryAttr struct {
+	Name  string `xml:"name,attr"`
+	Value string `xml:"value,attr"`
+}
+
+type queryRule struct {
+	Name  string      `xml:"name,attr"`
+	Attrs []queryAttr `xml:"string"`
+}
+
+type queryResult struct {
+	Rules []queryRule `xml:"rule"`
+}
+
+type manifestFile struct {
+	image string
+	path  string
 }
 
 type pushManifest struct {
@@ -90,41 +107,76 @@ func collectRun() error {
 	return nil
 }
 
-func queryManifests() ([]string, error) {
-	stdout, stderr, err := util.Run(
-		nil,
-		"bazel",
-		"cquery",
-		pushQuery,
-		"--output=files",
-		"--output_groups=deploy_manifest",
-	)
+func queryManifests() ([]manifestFile, error) {
+	query, err := util.Query[queryResult](pushQuery)
 	if err != nil {
-		return nil, fmt.Errorf("bazel cquery failed: %w, %s", err, stderr.String())
+		return nil, err
 	}
 
-	var manifests []string
+	manifests := make([]manifestFile, 0, len(query.Rules))
 
-	for line := range strings.SplitSeq(strings.TrimSpace(stdout.String()), "\n") {
-		if line != "" {
-			manifests = append(manifests, line)
+	for _, rule := range query.Rules {
+		image, ok := imageName(rule)
+		if !ok {
+			continue
 		}
+
+		path, err := queryManifest(rule.Name)
+		if err != nil {
+			return nil, err
+		}
+
+		manifests = append(manifests, manifestFile{image: image, path: path})
 	}
 
 	return manifests, nil
 }
 
-func collect(root string, manifests []string) (util.Digests, error) {
+func imageName(rule queryRule) (string, bool) {
+	var registry, repository string
+
+	for _, attr := range rule.Attrs {
+		switch attr.Name {
+		case "registry":
+			registry = attr.Value
+		case "repository":
+			repository = attr.Value
+		}
+	}
+
+	if registry == "" || repository == "" {
+		return "", false
+	}
+
+	return registry + "/" + repository, true
+}
+
+func queryManifest(target string) (string, error) {
+	stdout, stderr, err := util.Run(
+		nil,
+		"bazel",
+		"cquery",
+		target,
+		"--output=files",
+		"--output_groups=deploy_manifest",
+	)
+	if err != nil {
+		return "", fmt.Errorf("bazel cquery %s failed: %w, %s", target, err, stderr.String())
+	}
+
+	path := strings.TrimSpace(stdout.String())
+	if path == "" {
+		return "", fmt.Errorf("%w: %s", ErrNoManifest, target)
+	}
+
+	return path, nil
+}
+
+func collect(root string, manifests []manifestFile) (util.Digests, error) {
 	collected := make(util.Digests, len(manifests))
 
 	for _, manifest := range manifests {
-		path := filepath.Join(root, manifest)
-		configPath := filepath.Join(root, strings.TrimSuffix(manifest, ".json")+".configuration.json")
-
-		config, err := util.ReadJSON[imageConfiguration](configPath)
-		if err != nil {
-			return nil, fmt.Errorf("reading configuration: %w", err)
-		}
+		path := filepath.Join(root, manifest.path)
 
 		push, err := util.ReadJSON[pushManifest](path)
 		if err != nil {
@@ -140,8 +192,7 @@ func collect(root string, manifests []string) (util.Digests, error) {
 			return nil, fmt.Errorf("%w: %s", ErrNoDigest, path)
 		}
 
-		image := config.Registry + "/" + config.Repository
-		collected[image] = digest
+		collected[manifest.image] = digest
 	}
 
 	return collected, nil

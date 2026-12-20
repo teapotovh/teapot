@@ -29,7 +29,7 @@ jobs:
       - name: Build OCI images
         run: |
           targets=$(bazel query 'filter(":push$", kind("image_push", //...))')
-          bazel build $targets
+          bazel build --output_groups=+deploy_manifest $targets
 
       - name: Push OCI images
         run: |
