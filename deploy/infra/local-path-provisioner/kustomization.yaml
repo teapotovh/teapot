@@ -16,3 +16,4 @@ resources:
 - configmap.yaml
 - deployment.yaml
 - storageclass.yaml
+- ephemeral-storageclass.yaml
