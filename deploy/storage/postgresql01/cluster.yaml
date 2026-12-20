@@ -3,7 +3,7 @@ kind: Cluster
 metadata:
   name: cluster
 spec:
-  imageName: ghcr.io/cloudnative-pg/postgresql:17.11-standard-bullseye
+  imageName: ghcr.io/cloudnative-pg/postgresql:17.11-standard-trixie
   inheritedMetadata:
     annotations:
       prometheus.io/scrape: "true"
