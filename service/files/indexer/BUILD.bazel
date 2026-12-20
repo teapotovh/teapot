@@ -1,0 +1,36 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "indexer",
+    srcs = [
+        "flag.go",
+        "indexer.go",
+        "metrics.go",
+        "tally.go",
+        "wideevent.go",
+    ],
+    importpath = "github.com/teapotovh/teapot/service/files/indexer",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//lib/embed",
+        "//lib/extracttext",
+        "//lib/ldap",
+        "//lib/ldap/users",
+        "//lib/remotefiles",
+        "//lib/run",
+        "//lib/s3",
+        "//lib/search",
+        "//lib/wideevent",
+        "//service/files",
+        "@com_github_gammazero_workerpool//:workerpool",
+        "@com_github_prometheus_client_golang//prometheus",
+        "@com_github_spf13_pflag//:pflag",
+    ],
+)
+
+go_test(
+    name = "indexer_test",
+    srcs = ["indexer_test.go"],
+    embed = [":indexer"],
+    deps = ["//lib/extracttext"],
+)
