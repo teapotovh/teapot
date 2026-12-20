@@ -10,6 +10,10 @@ spec:
     port: 80
     protocol: TCP
     targetPort: http
+  - name: https
+    port: 443
+    protocol: TCP
+    targetPort: http
   type: ClusterIP
 ---
 apiVersion: v1
@@ -22,6 +26,10 @@ spec:
   ports:
   - name: http
     port: 80
+    protocol: TCP
+    targetPort: http-webhook
+  - name: https
+    port: 443
     protocol: TCP
     targetPort: http-webhook
   type: ClusterIP
