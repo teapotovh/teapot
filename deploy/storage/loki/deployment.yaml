@@ -20,7 +20,7 @@ spec:
         node-role.kubernetes.io/control-plane: ""
       containers:
       - name: prometheus
-        image: mirror.gcr.io/grafana/loki:3.7.2
+        image: mirror.gcr.io/grafana/loki:3.7.11
         args:
         - -config.file=/etc/loki/loki.yaml
         ports:
