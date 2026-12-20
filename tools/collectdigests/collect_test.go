@@ -25,37 +25,22 @@ func TestCollect(t *testing.T) {
   ]
 }`)
 
-	writeTestFile(t, root, "images/postfix/push.json", `{
-  "operations": [
-    {
-      "root": {
-        "digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
-      }
-    }
-  ]
-}`)
-
-	got, err := collect(root, []manifestFile{
-		{image: "ghcr.io/teapotovh/netd", path: "cmd/netd/push.json"},
-		{image: "ghcr.io/teapotovh/postfix", path: "images/postfix/push.json"},
+	got, err := collect(root, manifestFile{
+		image: "ghcr.io/teapotovh/netd",
+		path:  "cmd/netd/push.json",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	want := map[string]string{
-		"ghcr.io/teapotovh/netd":    "sha256:fa89522d3f98e20e723a41de3ab21971295fe0a4187e68fb7689e64dc263300b",
-		"ghcr.io/teapotovh/postfix": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+	const want = "sha256:fa89522d3f98e20e723a41de3ab21971295fe0a4187e68fb7689e64dc263300b"
+
+	if len(got) != 1 {
+		t.Fatalf("expected 1 digest, got %d", len(got))
 	}
 
-	if len(got) != len(want) {
-		t.Fatalf("expected %d digests, got %d", len(want), len(got))
-	}
-
-	for image, digest := range want {
-		if got[image] != digest {
-			t.Errorf("expected %s for %s, got %s", digest, image, got[image])
-		}
+	if got["ghcr.io/teapotovh/netd"] != want {
+		t.Errorf("expected %s, got %s", want, got["ghcr.io/teapotovh/netd"])
 	}
 }
 
@@ -84,7 +69,7 @@ func TestCollectRejectsEmptyOperations(t *testing.T) {
 	root := t.TempDir()
 	writeTestFile(t, root, "push.json", `{"operations":[]}`)
 
-	_, err := collect(root, []manifestFile{{image: "ghcr.io/teapotovh/netd", path: "push.json"}})
+	_, err := collect(root, manifestFile{image: "ghcr.io/teapotovh/netd", path: "push.json"})
 	if !errors.Is(err, ErrNoOperations) {
 		t.Errorf("expected %v, got %v", ErrNoOperations, err)
 	}
@@ -96,7 +81,7 @@ func TestCollectRejectsEmptyDigest(t *testing.T) {
 	root := t.TempDir()
 	writeTestFile(t, root, "push.json", `{"operations":[{"root":{}}]}`)
 
-	_, err := collect(root, []manifestFile{{image: "ghcr.io/teapotovh/netd", path: "push.json"}})
+	_, err := collect(root, manifestFile{image: "ghcr.io/teapotovh/netd", path: "push.json"})
 	if !errors.Is(err, ErrNoDigest) {
 		t.Errorf("expected %v, got %v", ErrNoDigest, err)
 	}
