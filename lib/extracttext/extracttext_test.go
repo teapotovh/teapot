@@ -74,3 +74,15 @@ func (r *countingReader) Read(buffer []byte) (int, error) {
 
 	return count, nil
 }
+
+func assertPassages(t *testing.T, expected, actual []Passage) {
+	t.Helper()
+
+	require.Len(t, actual, len(expected))
+
+	for i := range expected {
+		assert.Equal(t, expected[i].Text, actual[i].Text)
+		assert.Equal(t, expected[i].Page, actual[i].Page)
+		assert.Equal(t, expected[i].Rect, actual[i].Rect)
+	}
+}

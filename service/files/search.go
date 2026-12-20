@@ -20,11 +20,14 @@ type ChunkRect struct {
 	YMax float64 `json:"yMax"`
 }
 
-// ChunkRange locates a chunk in an extracted passage.
+// ChunkRange locates a chunk in a file.
 type ChunkRange struct {
-	Passage int        `json:"passage"`
-	Start   int        `json:"start"`
-	End     int        `json:"end"`
-	Page    int        `json:"page,omitempty"`
-	Rect    *ChunkRect `json:"rect,omitempty"`
+	// Start is the byte offset in the file where the chunk starts.
+	Start *int `json:"start,omitempty"`
+	// End is the byte offset in the file where the chunk ends.
+	End *int `json:"end,omitempty"`
+	// Page is the 1-based PDF page number.
+	Page int `json:"page,omitempty"`
+	// Rect is the bounding box of the PDF passage in PDF points.
+	Rect *ChunkRect `json:"rect,omitempty"`
 }

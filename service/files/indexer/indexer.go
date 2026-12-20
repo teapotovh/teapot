@@ -324,7 +324,7 @@ func (i *Indexer) buildChunks(
 	chunks := make([]search.Chunk, 0)
 	ordinal := 0
 
-	for passageIndex, passage := range passages {
+	for _, passage := range passages {
 		embeddings, err := i.embedder.EmbedPassage(ctx, passage.Text)
 		if err != nil {
 			return nil, fmt.Errorf("error while embedding %q: %w", identifier.ID, err)
@@ -333,7 +333,7 @@ func (i *Indexer) buildChunks(
 		offset := 0
 
 		for _, embedding := range embeddings {
-			position, err := chunkPosition(passageIndex, passage, embedding.Text, &offset)
+			position, err := chunkPosition(passage, embedding.Text, &offset)
 			if err != nil {
 				return nil, fmt.Errorf("error while encoding chunk position for %q: %w", identifier.ID, err)
 			}
@@ -374,7 +374,6 @@ func newDocument(uid int64, inode remotefiles.Inode, nodePath string) (search.Do
 }
 
 func chunkPosition(
-	passageIndex int,
 	passage extracttext.Passage,
 	chunk string,
 	offset *int,
@@ -392,14 +391,15 @@ func chunkPosition(
 	end := start + len(chunk)
 	*offset = start
 
-	position := files.ChunkRange{
-		Passage: passageIndex,
-		Start:   start,
-		End:     end,
-		Page:    passage.Page,
+	position := files.ChunkRange{}
+
+	if sourceStart, sourceEnd, ok := passage.SourceRange(start, end); ok {
+		position.Start = &sourceStart
+		position.End = &sourceEnd
 	}
 
 	if passage.Page > 0 {
+		position.Page = passage.Page
 		position.Rect = &files.ChunkRect{
 			XMin: passage.Rect.XMin,
 			YMin: passage.Rect.YMin,

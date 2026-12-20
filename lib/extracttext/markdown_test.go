@@ -2,6 +2,7 @@ package extracttext
 
 import (
 	"bytes"
+	"strings"
 	"testing"
 	"testing/iotest"
 
@@ -22,7 +23,7 @@ func TestExtractMarkdown(t *testing.T) {
 
 	passages, err := extractMarkdown(iotest.OneByteReader(bytes.NewBufferString(input)))
 	require.NoError(t, err)
-	assert.Equal(t, []Passage{
+	assertPassages(t, []Passage{
 		{Text: "Title"},
 		{Text: "First paragraph with and a link."},
 		{Text: "item one"},
@@ -30,6 +31,49 @@ func TestExtractMarkdown(t *testing.T) {
 		{Text: "quoted text"},
 		{Text: "fmt.Println(\"hi\") fmt.Println(\"bye\")"},
 	}, passages)
+
+	ranges := []struct {
+		passage   int
+		chunk     string
+		wantStart int
+		wantEnd   int
+	}{
+		{
+			passage:   1,
+			chunk:     "paragraph",
+			wantStart: strings.Index(input, "paragraph"),
+			wantEnd:   strings.Index(input, "paragraph") + len("paragraph"),
+		},
+		{
+			passage:   1,
+			chunk:     "First paragraph",
+			wantStart: strings.Index(input, "First"),
+			wantEnd:   strings.Index(input, "paragraph") + len("paragraph"),
+		},
+		{
+			passage:   1,
+			chunk:     "a link",
+			wantStart: strings.Index(input, "a link"),
+			wantEnd:   strings.Index(input, "a link") + len("a link"),
+		},
+		{
+			passage:   5,
+			chunk:     "fmt.Println(\"bye\")",
+			wantStart: strings.Index(input, "fmt.Println(\"bye\")"),
+			wantEnd:   strings.Index(input, "fmt.Println(\"bye\")") + len("fmt.Println(\"bye\")"),
+		},
+	}
+
+	for _, tc := range ranges {
+		passage := passages[tc.passage]
+		start := strings.Index(passage.Text, tc.chunk)
+		require.GreaterOrEqual(t, start, 0)
+
+		sourceStart, sourceEnd, ok := passage.SourceRange(start, start+len(tc.chunk))
+		require.True(t, ok)
+		assert.Equal(t, tc.wantStart, sourceStart)
+		assert.Equal(t, tc.wantEnd, sourceEnd)
+	}
 }
 
 func TestExtractMarkdownUnclosedFence(t *testing.T) {
@@ -37,5 +81,5 @@ func TestExtractMarkdownUnclosedFence(t *testing.T) {
 
 	passages, err := extractMarkdown(bytes.NewBufferString("```\ncode at eof\n"))
 	require.NoError(t, err)
-	assert.Equal(t, []Passage{{Text: "code at eof"}}, passages)
+	assertPassages(t, []Passage{{Text: "code at eof"}}, passages)
 }

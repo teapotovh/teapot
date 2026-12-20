@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"strings"
 
 	"golang.org/x/net/html"
 )
@@ -74,13 +73,14 @@ var htmlTags = map[string]htmlTag{
 
 type htmlState struct {
 	passages  []Passage
-	builder   strings.Builder
+	builder   passageBuilder
 	skipDepth int
 }
 
 func extractHTML(reader io.Reader) ([]Passage, error) {
 	tokenizer := html.NewTokenizer(reader)
 	state := htmlState{passages: make([]Passage, 0)}
+	offset := 0
 
 	for {
 		tokenType := tokenizer.Next()
@@ -94,27 +94,34 @@ func extractHTML(reader io.Reader) ([]Passage, error) {
 			return nil, fmt.Errorf("could not parse html: %w", err)
 		}
 
-		state.handleToken(tokenizer, tokenType)
+		raw := tokenizer.Raw()
+		state.handleToken(tokenizer, tokenType, offset, raw)
+		offset += len(raw)
 	}
 }
 
-func (s *htmlState) handleToken(tokenizer *html.Tokenizer, tokenType html.TokenType) {
+func (s *htmlState) handleToken(
+	tokenizer *html.Tokenizer,
+	tokenType html.TokenType,
+	offset int,
+	raw []byte,
+) {
 	switch tokenType {
 	case html.TextToken:
 		if s.skipDepth == 0 {
-			s.builder.Write(tokenizer.Text())
+			s.builder.writeHTML(raw, offset)
 		}
 	case html.StartTagToken:
-		s.handleStartTag(tokenizer.Token(), false)
+		s.handleStartTag(tokenizer.Token(), false, offset, offset+len(raw))
 	case html.SelfClosingTagToken:
-		s.handleStartTag(tokenizer.Token(), true)
+		s.handleStartTag(tokenizer.Token(), true, offset, offset+len(raw))
 	case html.EndTagToken:
 		s.handleEndTag(tokenizer.Token())
 	case html.CommentToken, html.DoctypeToken, html.ErrorToken:
 	}
 }
 
-func (s *htmlState) handleStartTag(token html.Token, selfClosing bool) {
+func (s *htmlState) handleStartTag(token html.Token, selfClosing bool, start, end int) {
 	name := token.Data
 	tag := htmlTags[name]
 
@@ -135,7 +142,7 @@ func (s *htmlState) handleStartTag(token html.Token, selfClosing bool) {
 	}
 
 	if name == htmlBreakTag {
-		s.builder.WriteByte(' ')
+		s.builder.addSpace(start, end)
 		return
 	}
 
@@ -156,6 +163,5 @@ func (s *htmlState) handleEndTag(token html.Token) {
 }
 
 func (s *htmlState) flush() {
-	s.passages = addPassage(s.passages, s.builder.String())
-	s.builder.Reset()
+	s.passages = addMappedPassage(s.passages, &s.builder)
 }
