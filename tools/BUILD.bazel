@@ -16,6 +16,11 @@ alias(
 )
 
 alias(
+    name = "docs",
+    actual = "//tools/docs:docs",
+)
+
+alias(
     name = "collectdigests",
     actual = "//tools/collectdigests:collectdigests",
 )
