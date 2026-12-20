@@ -2,6 +2,8 @@ ARG ALPINE_VERSION="3.23"
 
 FROM alpine:${ALPINE_VERSION} AS builder
 
+ARG SPAMASS_MILTER_COMMIT="32e769e54905f34b2e94b938cf9abce84ad92524"
+
 RUN apk add --no-cache \
     build-base \
     autoconf \
@@ -15,6 +17,7 @@ WORKDIR /build
 
 RUN mkdir /dest
 RUN git clone https://github.com/andybalholm/spamass-milter.git . && \
+    git checkout ${SPAMASS_MILTER_COMMIT} && \
     ./autogen.sh && \
     ./configure --prefix=/usr && \
     make && \

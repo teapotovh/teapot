@@ -1,0 +1,12 @@
+diff --git a/buildx/private/buildx_build.bzl b/buildx/private/buildx_build.bzl
+--- a/buildx/private/buildx_build.bzl
++++ b/buildx/private/buildx_build.bzl
+@@ -23,7 +23,7 @@ def _output_arg(ctx, outputs):
+     if ctx.attr.output_type == "oci":
+         if len(outputs) != 1:
+             fail("output_type = \"oci\" expects exactly one output")
+-        return "--output=type=oci,tar=false,dest={}".format(outputs[0].path)
++        return "--output=type=oci,tar=false,rewrite-timestamp=true,dest={}".format(outputs[0].path)
+ 
+     if ctx.attr.output_type == "local":
+         if not outputs:
