@@ -10,8 +10,33 @@ permissions:
   packages: write
 
 jobs:
+  targets:
+    name: List Images
+    runs-on: ubuntu-latest
+    outputs:
+      targets: ${{ steps.targets.outputs.targets }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: bazel-contrib/setup-bazel@0.19.0
+        with:
+          bazelisk-cache: true
+          disk-cache: ${{ github.workflow }}-targets
+          repository-cache: true
+
+      - name: Query image targets
+        id: targets
+        run: |
+          targets=$(bazel query 'filter(":push$", kind("image_push", //...))' |
+            jq -R . | jq -cs .)
+          echo "targets=${targets}" >> "${GITHUB_OUTPUT}"
+
   build-and-push:
-    name: Publish Release
+    name: Publish ${{ matrix.target }}
+    needs: targets
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(needs.targets.outputs.targets) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -26,25 +51,26 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build OCI images
-        run: |
-          targets=$(bazel query 'filter(":push$", kind("image_push", //...))')
-          bazel build --output_groups=+deploy_manifest $targets
+      - name: Build OCI image
+        run: bazel build --output_groups=+deploy_manifest "${{ matrix.target }}"
 
-      - name: Push OCI images
+      - name: Push OCI image
         run: |
           set -euo pipefail
-          bazel cquery 'filter(":push$", kind("image_push", //...))' --output=files |
+          bazel cquery "${{ matrix.target }}" --output=files |
             sed 's|^|./|' |
-            xargs -P "$(nproc)" -n 1 env
+            xargs -n 1 env
 
-      - name: Collect image digests
-        run: bazel run //tools/collectdigests -- -output "${RUNNER_TEMP}/digests.json"
+      - name: Collect image digest
+        run: |
+          bazel run //tools/collectdigests -- \
+            -target "${{ matrix.target }}" \
+            -output "${RUNNER_TEMP}/digests-${{ strategy.job-index }}.json"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: image-digests
-          path: ${{ runner.temp }}/digests.json
+          name: image-digest-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/digests-${{ strategy.job-index }}.json
 
   release-branch:
     name: Release Branch
@@ -62,8 +88,12 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: image-digests
-          path: ${{ runner.temp }}
+          pattern: image-digest-*
+          path: ${{ runner.temp }}/digests
+          merge-multiple: true
+
+      - name: Merge image digests
+        run: jq -s add "${RUNNER_TEMP}"/digests/digests-*.json > "${RUNNER_TEMP}/digests.json"
 
       - name: Create release branch
         run: bazel run //tools:releasebranch -- -digests "${RUNNER_TEMP}/digests.json"

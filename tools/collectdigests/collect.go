@@ -15,6 +15,9 @@ import (
 // ErrNoOutput reports that no output path was given.
 var ErrNoOutput = errors.New("no output path given, pass -output")
 
+// ErrNoTarget reports that no image_push target was given.
+var ErrNoTarget = errors.New("no target given, pass -target")
+
 // ErrNoOperations reports that a push manifest has no operations.
 var ErrNoOperations = errors.New("manifest has no push operations")
 
@@ -26,10 +29,9 @@ var ErrNoManifest = errors.New("image_push target has no deploy manifest")
 
 var (
 	output  = flag.String("output", "", "path of the digests JSON file")
+	target  = flag.String("target", "", "image_push target to collect")
 	verbose = flag.Bool("verbose", false, "print all executed commands")
 )
-
-const pushQuery = `filter(":push$", kind("image_push", //...))`
 
 type queryAttr struct {
 	Name  string `xml:"name,attr"`
@@ -76,6 +78,10 @@ func collectRun() error {
 		return ErrNoOutput
 	}
 
+	if *target == "" {
+		return ErrNoTarget
+	}
+
 	util.SetVerbose(*verbose)
 
 	root, err := util.WorkspaceRoot()
@@ -85,12 +91,12 @@ func collectRun() error {
 
 	util.SetRoot(root)
 
-	manifests, err := queryManifests()
+	manifest, err := queryManifest(*target)
 	if err != nil {
 		return err
 	}
 
-	collected, err := collect(root, manifests)
+	collected, err := collect(root, manifest)
 	if err != nil {
 		return err
 	}
@@ -107,29 +113,27 @@ func collectRun() error {
 	return nil
 }
 
-func queryManifests() ([]manifestFile, error) {
-	query, err := util.Query[queryResult](pushQuery)
+func queryManifest(target string) (manifestFile, error) {
+	query, err := util.Query[queryResult](target)
 	if err != nil {
-		return nil, err
+		return manifestFile{}, err
 	}
 
-	manifests := make([]manifestFile, 0, len(query.Rules))
-
-	for _, rule := range query.Rules {
-		image, ok := imageName(rule)
-		if !ok {
-			continue
-		}
-
-		path, err := queryManifest(rule.Name)
-		if err != nil {
-			return nil, err
-		}
-
-		manifests = append(manifests, manifestFile{image: image, path: path})
+	if len(query.Rules) != 1 {
+		return manifestFile{}, fmt.Errorf("%w: %s", ErrNoManifest, target)
 	}
 
-	return manifests, nil
+	image, ok := imageName(query.Rules[0])
+	if !ok {
+		return manifestFile{}, fmt.Errorf("%w: %s", ErrNoManifest, target)
+	}
+
+	path, err := queryManifestPath(target)
+	if err != nil {
+		return manifestFile{}, err
+	}
+
+	return manifestFile{image: image, path: path}, nil
 }
 
 func imageName(rule queryRule) (string, bool) {
@@ -151,7 +155,7 @@ func imageName(rule queryRule) (string, bool) {
 	return registry + "/" + repository, true
 }
 
-func queryManifest(target string) (string, error) {
+func queryManifestPath(target string) (string, error) {
 	stdout, stderr, err := util.Run(
 		nil,
 		"bazel",
@@ -172,28 +176,22 @@ func queryManifest(target string) (string, error) {
 	return path, nil
 }
 
-func collect(root string, manifests []manifestFile) (util.Digests, error) {
-	collected := make(util.Digests, len(manifests))
+func collect(root string, manifest manifestFile) (util.Digests, error) {
+	path := filepath.Join(root, manifest.path)
 
-	for _, manifest := range manifests {
-		path := filepath.Join(root, manifest.path)
-
-		push, err := util.ReadJSON[pushManifest](path)
-		if err != nil {
-			return nil, fmt.Errorf("reading manifest: %w", err)
-		}
-
-		if len(push.Operations) == 0 {
-			return nil, fmt.Errorf("%w: %s", ErrNoOperations, path)
-		}
-
-		digest := push.Operations[0].Root.Digest
-		if digest == "" {
-			return nil, fmt.Errorf("%w: %s", ErrNoDigest, path)
-		}
-
-		collected[manifest.image] = digest
+	push, err := util.ReadJSON[pushManifest](path)
+	if err != nil {
+		return nil, fmt.Errorf("reading manifest: %w", err)
 	}
 
-	return collected, nil
+	if len(push.Operations) == 0 {
+		return nil, fmt.Errorf("%w: %s", ErrNoOperations, path)
+	}
+
+	digest := push.Operations[0].Root.Digest
+	if digest == "" {
+		return nil, fmt.Errorf("%w: %s", ErrNoDigest, path)
+	}
+
+	return util.Digests{manifest.image: digest}, nil
 }
