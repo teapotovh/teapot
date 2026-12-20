@@ -15,4 +15,5 @@ resources:
 - garage.yaml
 - fluent-bit.yaml
 - loadbalancerd.yaml
+- kube-proxy.yaml
 - netd.yaml

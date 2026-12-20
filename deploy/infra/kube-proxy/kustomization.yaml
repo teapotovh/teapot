@@ -1,0 +1,13 @@
+namespace: kube-system
+
+labels:
+- includeSelectors: true
+  pairs:
+    app: kube-proxy
+    app.kubernetes.io/instance: kube-proxy
+    app.kubernetes.io/name: kube-proxy
+    app.kubernetes.io/part-of: kube-proxy
+    app.kubernetes.io/managed-by: kustomize
+
+resources:
+- configmap.yaml

@@ -70,7 +70,7 @@ func (lb *LoadBalancer) Reconcile(ctx context.Context, req reconcile.Request) (r
 					seen[addr.Address] = unit{}
 					ingresses = append(ingresses, corev1.LoadBalancerIngress{
 						IP:     addr.Address,
-						IPMode: ptr(corev1.LoadBalancerIPModeProxy),
+						IPMode: ptr(corev1.LoadBalancerIPModeVIP),
 					})
 				}
 			}
