@@ -16,6 +16,11 @@ bazel_dep(name = "aspect_bazel_lib", version = "2.22.5")
 bazel_dep(name = "hermetic_cc_toolchain", version = "4.3.0")
 bazel_dep(name = "rules_distroless", version = "0.9.4")
 bazel_dep(name = "rules_buildx", version = "0.4.2")
+single_version_override(
+    module_name = "rules_buildx",
+    patch_strip = 1,
+    patches = ["//bazel/patches:rules_buildx.patch"],
+)
 
 # --- CC Configuration ---
 hermetic_cc = use_extension("@hermetic_cc_toolchain//toolchain:ext.bzl", "toolchains")
