@@ -22,7 +22,7 @@ spec:
           matchLabels: {}
       containers:
       - name: unbound
-        image: mirror.gcr.io/klutchell/unbound:v1.26.2
+        image: mirror.gcr.io/klutchell/unbound:v1.26.3
         ports:
         - name: dns-udp
           containerPort: 53
