@@ -11,5 +11,12 @@ let
 in pkgs.mkShell {
   buildInputs = with pkgs; [
     bazel
+
+    kubectl
+    k9s
+    kubeseal
+
+    # only useful to vendor-in some helm charts into our kustomize setup
+    kubernetes-helm
   ];
 }
