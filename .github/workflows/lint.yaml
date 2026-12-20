@@ -15,7 +15,7 @@ jobs:
     name: Lint
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -24,6 +24,7 @@ jobs:
           bazelisk-cache: true
           disk-cache: ${{ github.workflow }}
           repository-cache: true
+          external-cache: true
           cache-save: ${{ github.event_name != 'pull_request' }}
 
       - name: Select packages
@@ -47,7 +48,7 @@ jobs:
       - name: Restore golangci-lint cache
         if: steps.packages.outputs.changed == 'true'
         id: cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: |
             ~/.cache/golangci-lint
@@ -67,7 +68,7 @@ jobs:
 
       - name: Save golangci-lint cache
         if: always() && github.event_name != 'pull_request' && steps.cache.outputs.cache-hit != 'true' && steps.packages.outputs.changed == 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: |
             ~/.cache/golangci-lint
@@ -79,7 +80,7 @@ jobs:
     name: Markdown
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -88,6 +89,7 @@ jobs:
           bazelisk-cache: true
           disk-cache: ${{ github.workflow }}-markdown
           repository-cache: true
+          external-cache: true
           cache-save: ${{ github.event_name != 'pull_request' }}
 
       - name: Check changes
