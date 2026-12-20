@@ -12,12 +12,6 @@ func TestCollect(t *testing.T) {
 
 	root := t.TempDir()
 
-	writeTestFile(t, root, "cmd/netd/push.configuration.json", `{
-  "registry": "ghcr.io",
-  "repository": "teapotovh/netd",
-  "tags": ["latest"]
-}`)
-
 	writeTestFile(t, root, "cmd/netd/push.json", `{
   "operations": [
     {
@@ -31,12 +25,6 @@ func TestCollect(t *testing.T) {
   ]
 }`)
 
-	writeTestFile(t, root, "images/postfix/push.configuration.json", `{
-  "registry": "ghcr.io",
-  "repository": "teapotovh/postfix",
-  "tags": ["latest"]
-}`)
-
 	writeTestFile(t, root, "images/postfix/push.json", `{
   "operations": [
     {
@@ -47,9 +35,9 @@ func TestCollect(t *testing.T) {
   ]
 }`)
 
-	got, err := collect(root, []string{
-		"cmd/netd/push.json",
-		"images/postfix/push.json",
+	got, err := collect(root, []manifestFile{
+		{image: "ghcr.io/teapotovh/netd", path: "cmd/netd/push.json"},
+		{image: "ghcr.io/teapotovh/postfix", path: "images/postfix/push.json"},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -71,14 +59,32 @@ func TestCollect(t *testing.T) {
 	}
 }
 
+func TestImageName(t *testing.T) {
+	t.Parallel()
+
+	image, ok := imageName(queryRule{
+		Name: "//cmd/netd:push",
+		Attrs: []queryAttr{
+			{Name: "registry", Value: "ghcr.io"},
+			{Name: "repository", Value: "teapotovh/netd"},
+		},
+	})
+	if !ok {
+		t.Fatal("expected image name")
+	}
+
+	if image != "ghcr.io/teapotovh/netd" {
+		t.Errorf("expected ghcr.io/teapotovh/netd, got %s", image)
+	}
+}
+
 func TestCollectRejectsEmptyOperations(t *testing.T) {
 	t.Parallel()
 
 	root := t.TempDir()
-	writeTestFile(t, root, "push.configuration.json", `{"registry":"ghcr.io","repository":"teapotovh/netd"}`)
 	writeTestFile(t, root, "push.json", `{"operations":[]}`)
 
-	_, err := collect(root, []string{"push.json"})
+	_, err := collect(root, []manifestFile{{image: "ghcr.io/teapotovh/netd", path: "push.json"}})
 	if !errors.Is(err, ErrNoOperations) {
 		t.Errorf("expected %v, got %v", ErrNoOperations, err)
 	}
@@ -88,10 +94,9 @@ func TestCollectRejectsEmptyDigest(t *testing.T) {
 	t.Parallel()
 
 	root := t.TempDir()
-	writeTestFile(t, root, "push.configuration.json", `{"registry":"ghcr.io","repository":"teapotovh/netd"}`)
 	writeTestFile(t, root, "push.json", `{"operations":[{"root":{}}]}`)
 
-	_, err := collect(root, []string{"push.json"})
+	_, err := collect(root, []manifestFile{{image: "ghcr.io/teapotovh/netd", path: "push.json"}})
 	if !errors.Is(err, ErrNoDigest) {
 		t.Errorf("expected %v, got %v", ErrNoDigest, err)
 	}
