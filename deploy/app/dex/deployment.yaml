@@ -22,7 +22,7 @@ spec:
           matchLabels: {}
       containers:
       - name: dex
-        image: ghcr.io/dexidp/dex:v2.45.1
+        image: ghcr.io/dexidp/dex:v2.46.1
         ports:
         - name: http
           containerPort: 8080
