@@ -1,0 +1,11 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: netd
+spec:
+  interval: 1h
+  path: deploy/base/netd
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: teapot

@@ -6,6 +6,3 @@ resources:
 - namespace.yaml
 - ccmd
 - netd
-
-components:
-- ../versions
