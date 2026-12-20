@@ -5,6 +5,10 @@ metadata:
 spec:
   replicas: 1
   template:
+    metadata:
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9402"
     spec:
       # tolerations:
       # - key: node-role.kubernetes.io/control-plane
@@ -21,7 +25,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: cert-manager-webhook
-        image: quay.io/jetstack/cert-manager-webhook:v1.17.0
+        image: quay.io/jetstack/cert-manager-webhook:v1.22.0
         imagePullPolicy: IfNotPresent
         args:
         - --v=2
@@ -31,8 +35,6 @@ spec:
         - --dynamic-serving-dns-names=cert-manager-webhook
         - --dynamic-serving-dns-names=cert-manager-webhook.$(POD_NAMESPACE)
         - --dynamic-serving-dns-names=cert-manager-webhook.$(POD_NAMESPACE).svc
-
-        - --metrics-listen-address=0
         ports:
         - name: https
           protocol: TCP
@@ -40,13 +42,16 @@ spec:
         - name: healthcheck
           protocol: TCP
           containerPort: 6080
+        - containerPort: 9402
+          name: http-metrics
+          protocol: TCP
         livenessProbe:
           httpGet:
             path: /livez
-            port: 6080
+            port: healthcheck
             scheme: HTTP
           initialDelaySeconds: 60
-          periodSeconds: 30
+          periodSeconds: 10
           timeoutSeconds: 1
           successThreshold: 1
           failureThreshold: 3
@@ -60,7 +65,7 @@ spec:
         readinessProbe:
           httpGet:
             path: /healthz
-            port: 6080
+            port: healthcheck
             scheme: HTTP
           initialDelaySeconds: 5
           periodSeconds: 5
