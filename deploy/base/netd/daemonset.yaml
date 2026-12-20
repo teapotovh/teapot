@@ -18,7 +18,7 @@ spec:
       - operator: Exists
       containers:
       - name: netd
-        image: ghcr.io/teapotovh/netd:v0.0.0-20261220121510-247bdeeef603
+        image: ghcr.io/teapotovh/netd:latest
         imagePullPolicy: IfNotPresent
         args:
         - --log-format=json

@@ -10,9 +10,10 @@ them by hand.
 The GitRepository is not in this folder. Each release branch holds it in
 deploy/release.yaml, so this folder never changes at release time.
 
-On main, the images built in this repo use the latest tag, except netd which
-is pinned so releases do not roll it. A release branch has the real tags for
-the other images.
+On main, the images built in this repo use the latest tag. A release branch
+pins every image, including netd, to its digest in deploy/versions. An image
+whose content does not change keeps the same digest, so its workload does not
+roll out.
 
 New cluster? Run in this order:
 
