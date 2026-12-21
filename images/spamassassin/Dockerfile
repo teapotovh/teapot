@@ -59,7 +59,8 @@ RUN mkdir -p /etc/s6-overlay/s6-rc.d/user/contents.d && \
     touch /etc/s6-overlay/s6-rc.d/user/contents.d/syslogd && \
     touch /etc/s6-overlay/s6-rc.d/user/contents.d/spamd && \
     touch /etc/s6-overlay/s6-rc.d/user/contents.d/spamass-milter && \
-    touch /etc/s6-overlay/s6-rc.d/user/contents.d/cron
+    touch /etc/s6-overlay/s6-rc.d/user/contents.d/cron && \
+    rm -f /var/log/apk.log
 
 # Have sa-update run every day at 4AM
 RUN echo "0 4 * * * sa-update && s6-svc -h /run/service/spamd" > /etc/crontabs/root
