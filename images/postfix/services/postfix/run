@@ -1,5 +1,6 @@
 #!/command/with-contenv sh
 
 postfix set-permissions
+postalias /etc/aliases
 
 exec postfix -c /etc/postfix start-fg 2>/dev/null

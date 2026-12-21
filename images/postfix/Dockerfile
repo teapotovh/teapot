@@ -12,7 +12,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libsasl2-modules-ldap \
     xz-utils \
     ca-certificates \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf \
+        /var/lib/apt/lists/* \
+        /var/log/apt \
+        /var/log/alternatives.log \
+        /var/log/dpkg.log \
+        /var/cache/ldconfig/aux-cache \
+        /etc/aliases.db \
+        /etc/sasldb2 \
+    && sed -i 's/^myhostname = .*/myhostname = localhost/' /etc/postfix/main.cf
 
 RUN usermod -aG sasl postfix
 RUN mkdir -p /var/run/saslauthd && chown root:sasl /var/run/saslauthd && chmod 710 /var/run/saslauthd

@@ -48,7 +48,8 @@ COPY services/ /etc/s6-overlay/s6-rc.d/
 # Make the user bundle depend on spamd and cron
 RUN mkdir -p /etc/s6-overlay/s6-rc.d/user/contents.d && \
     touch /etc/s6-overlay/s6-rc.d/user/contents.d/syslogd && \
-    touch /etc/s6-overlay/s6-rc.d/user/contents.d/openarc
+    touch /etc/s6-overlay/s6-rc.d/user/contents.d/openarc && \
+    rm -f /var/log/apk.log
 
 EXPOSE 8892
 ENTRYPOINT ["/init"]
