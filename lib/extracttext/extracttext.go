@@ -33,6 +33,14 @@ type Passage struct {
 	Page int
 	// Rect is the bounding box in PDF points, or zero when it is not known.
 	Rect Rect
+
+	source sourceMap
+}
+
+// SourceRange maps a byte range in Text to a byte range in the source file.
+// It returns false when the passage has no source coordinates.
+func (p Passage) SourceRange(start, end int) (int, int, bool) {
+	return p.source.rangeOf(start, end)
 }
 
 // Rect is a bounding box in PDF points with its origin at the top left.

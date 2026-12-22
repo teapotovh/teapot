@@ -3,6 +3,7 @@ package indexer
 import (
 	"errors"
 	"log/slog"
+	"strings"
 	"testing"
 
 	"github.com/teapotovh/teapot/lib/extracttext"
@@ -20,23 +21,33 @@ func TestNewIndexerRejectsInvalidMaxFileSize(t *testing.T) {
 func TestChunkPosition(t *testing.T) {
 	t.Parallel()
 
-	text := "alpha beta gamma alpha"
+	passages, err := extracttext.NewExtractText().Extract(
+		strings.NewReader("alpha beta gamma alpha"),
+	)
+	if err != nil {
+		t.Fatalf("Extract error = %v", err)
+	}
+
+	if len(passages) != 1 {
+		t.Fatalf("passages = %d, want 1", len(passages))
+	}
+
+	passage := passages[0]
 	offset := 0
-	passage := extracttext.Passage{Text: text}
 
 	cases := []struct {
 		chunk string
 		want  string
 	}{
-		{chunk: "alpha", want: `{"passage":0,"start":0,"end":5}`},
-		{chunk: "beta", want: `{"passage":0,"start":6,"end":10}`},
-		{chunk: "gamma", want: `{"passage":0,"start":11,"end":16}`},
+		{chunk: "alpha", want: `{"start":0,"end":5}`},
+		{chunk: "beta", want: `{"start":6,"end":10}`},
+		{chunk: "gamma", want: `{"start":11,"end":16}`},
 		{chunk: "missing", want: `{}`},
-		{chunk: "alpha", want: `{"passage":0,"start":17,"end":22}`},
+		{chunk: "alpha", want: `{"start":17,"end":22}`},
 	}
 
 	for _, tc := range cases {
-		position, err := chunkPosition(0, passage, tc.chunk, &offset)
+		position, err := chunkPosition(passage, tc.chunk, &offset)
 		if err != nil {
 			t.Fatalf("chunkPosition(%q): %v", tc.chunk, err)
 		}
@@ -47,24 +58,49 @@ func TestChunkPosition(t *testing.T) {
 		}
 	}
 
-	offset = 0
-	passage = extracttext.Passage{Text: "abcdef"}
+	passages, err = extracttext.NewExtractText().Extract(strings.NewReader("abcdef"))
+	if err != nil {
+		t.Fatalf("Extract error = %v", err)
+	}
 
-	position, err := chunkPosition(0, passage, "abcd", &offset)
+	if len(passages) != 1 {
+		t.Fatalf("passages = %d, want 1", len(passages))
+	}
+
+	passage = passages[0]
+	offset = 0
+
+	position, err := chunkPosition(passage, "abcd", &offset)
 	if err != nil {
 		t.Fatalf("first overlapping chunk position: %v", err)
 	}
 
-	if got := string(position); got != `{"passage":0,"start":0,"end":4}` {
+	if got := string(position); got != `{"start":0,"end":4}` {
 		t.Fatalf("first overlapping chunk position = %s", got)
 	}
 
-	position, err = chunkPosition(0, passage, "cdef", &offset)
+	position, err = chunkPosition(passage, "cdef", &offset)
 	if err != nil {
 		t.Fatalf("second overlapping chunk position: %v", err)
 	}
 
-	if got := string(position); got != `{"passage":0,"start":2,"end":6}` {
+	if got := string(position); got != `{"start":2,"end":6}` {
 		t.Fatalf("second overlapping chunk position = %s", got)
+	}
+
+	passage = extracttext.Passage{
+		Text: "pdf text",
+		Page: 2,
+		Rect: extracttext.Rect{XMin: 1, YMin: 2, XMax: 3, YMax: 4},
+	}
+	offset = 0
+
+	position, err = chunkPosition(passage, "text", &offset)
+	if err != nil {
+		t.Fatalf("pdf chunk position: %v", err)
+	}
+
+	if got := string(position); got != `{"page":2,"rect":{"xMin":1,"yMin":2,"xMax":3,"yMax":4}}` {
+		t.Fatalf("pdf chunk position = %s", got)
 	}
 }

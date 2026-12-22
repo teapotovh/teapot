@@ -8,6 +8,7 @@ go_library(
         "html.go",
         "markdown.go",
         "pdf.go",
+        "source.go",
     ],
     importpath = "github.com/teapotovh/teapot/lib/extracttext",
     visibility = ["//visibility:public"],

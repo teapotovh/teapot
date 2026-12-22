@@ -2,6 +2,7 @@ package extracttext
 
 import (
 	"bufio"
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -15,15 +16,17 @@ import (
 const markdownFenceMin = 3
 
 type markdownState struct {
-	passages  []Passage
-	block     strings.Builder
-	inFence   bool
-	fenceChar byte
+	passages   []Passage
+	block      strings.Builder
+	blockStart int
+	inFence    bool
+	fenceChar  byte
 }
 
 func extractMarkdown(reader io.Reader) ([]Passage, error) {
 	buffered := bufio.NewReader(reader)
 	state := markdownState{passages: make([]Passage, 0)}
+	offset := 0
 
 	for {
 		line, err := buffered.ReadString('\n')
@@ -32,9 +35,11 @@ func extractMarkdown(reader io.Reader) ([]Passage, error) {
 		}
 
 		if len(line) > 0 {
-			if err := state.handleLine(line); err != nil {
+			if err := state.handleLine(line, offset); err != nil {
 				return nil, err
 			}
+
+			offset += len(line)
 		}
 
 		if errors.Is(err, io.EOF) {
@@ -49,14 +54,14 @@ func extractMarkdown(reader io.Reader) ([]Passage, error) {
 	return state.passages, nil
 }
 
-func (s *markdownState) handleLine(line string) error {
+func (s *markdownState) handleLine(line string, offset int) error {
 	trimmed := strings.TrimSpace(line)
 
 	char, count := markdownFence(trimmed)
 	fence := count >= markdownFenceMin
 
 	if s.inFence {
-		s.block.WriteString(line)
+		s.writeLine(line, offset)
 
 		if fence && char == s.fenceChar && trimmed[count:] == "" {
 			s.inFence = false
@@ -73,7 +78,7 @@ func (s *markdownState) handleLine(line string) error {
 
 		s.inFence = true
 		s.fenceChar = char
-		s.block.WriteString(line)
+		s.writeLine(line, offset)
 
 		return nil
 	}
@@ -82,9 +87,17 @@ func (s *markdownState) handleLine(line string) error {
 		return s.flush()
 	}
 
-	s.block.WriteString(line)
+	s.writeLine(line, offset)
 
 	return nil
+}
+
+func (s *markdownState) writeLine(line string, offset int) {
+	if s.block.Len() == 0 {
+		s.blockStart = offset
+	}
+
+	s.block.WriteString(line)
 }
 
 func (s *markdownState) flush() error {
@@ -92,9 +105,12 @@ func (s *markdownState) flush() error {
 		return nil
 	}
 
-	blockPassages, err := extractMarkdownBlock([]byte(s.block.String()))
+	block := []byte(s.block.String())
+	base := s.blockStart
 	s.block.Reset()
+	s.blockStart = 0
 
+	blockPassages, err := extractMarkdownBlock(block, base)
 	if err != nil {
 		return err
 	}
@@ -122,7 +138,7 @@ func markdownFence(trimmed string) (byte, int) {
 	return char, count
 }
 
-func extractMarkdownBlock(data []byte) ([]Passage, error) {
+func extractMarkdownBlock(data []byte, base int) ([]Passage, error) {
 	document := goldmark.DefaultParser().Parse(text.NewReader(data))
 	passages := make([]Passage, 0)
 
@@ -134,14 +150,19 @@ func extractMarkdownBlock(data []byte) ([]Passage, error) {
 		switch node := node.(type) {
 		case *ast.Image, *ast.HTMLBlock, *ast.RawHTML:
 			return ast.WalkSkipChildren, nil
-		case *ast.CodeBlock:
-			passages = addPassage(passages, linesText(node.Lines(), data))
-			return ast.WalkSkipChildren, nil
-		case *ast.FencedCodeBlock:
-			passages = addPassage(passages, linesText(node.Lines(), data))
+		case *ast.CodeBlock, *ast.FencedCodeBlock:
+			var builder passageBuilder
+
+			writeLines(&builder, node.Lines(), data, base)
+			passages = addMappedPassage(passages, &builder)
+
 			return ast.WalkSkipChildren, nil
 		case *ast.Paragraph, *ast.TextBlock, *ast.Heading:
-			passages = addPassage(passages, inlineText(node, data))
+			var builder passageBuilder
+
+			writeInline(&builder, node, data, base)
+			passages = addMappedPassage(passages, &builder)
+
 			return ast.WalkSkipChildren, nil
 		}
 
@@ -154,37 +175,62 @@ func extractMarkdownBlock(data []byte) ([]Passage, error) {
 	return passages, nil
 }
 
-func linesText(lines *text.Segments, source []byte) string {
-	var builder strings.Builder
-
+func writeLines(builder *passageBuilder, lines *text.Segments, source []byte, base int) {
 	for index := range lines.Len() {
 		segment := lines.At(index)
-		builder.Write(segment.Value(source))
-	}
+		for range segment.Padding {
+			builder.addSpace(base+segment.Start, base+segment.Start)
+		}
 
-	return builder.String()
+		raw := source[segment.Start:segment.Stop]
+		builder.writeRaw(raw, base+segment.Start)
+
+		if segment.ForceNewline && len(raw) > 0 && raw[len(raw)-1] != '\n' {
+			builder.addSpace(base+segment.Stop, base+segment.Stop)
+		}
+	}
 }
 
-func inlineText(node ast.Node, source []byte) string {
-	var builder strings.Builder
-
+func writeInline(builder *passageBuilder, node ast.Node, source []byte, base int) {
 	var walk func(ast.Node)
 
 	walk = func(current ast.Node) {
 		switch current := current.(type) {
 		case *ast.Text:
-			builder.Write(current.Value(source))
+			segment := current.Segment
+			for range segment.Padding {
+				builder.addSpace(base+segment.Start, base+segment.Start)
+			}
+
+			builder.writeRaw(source[segment.Start:segment.Stop], base+segment.Start)
 
 			if current.SoftLineBreak() || current.HardLineBreak() {
-				builder.WriteByte(' ')
+				builder.addSpace(base+segment.Stop, base+segment.Stop)
 			}
 
 			return
 		case *ast.String:
-			builder.Write(current.Value)
+			value := current.Value
+
+			offset := max(bytes.Index(source, value), 0)
+
+			length := len(value)
+			if offset < len(source) && source[offset] == '&' {
+				if end := bytes.IndexByte(source[offset:], ';'); end > 0 && end <= htmlEntityMaxLen {
+					length = end + 1
+				}
+			}
+
+			builder.writeText(string(value), base+offset, base+offset+length)
+
 			return
 		case *ast.AutoLink:
-			builder.Write(current.Label(source))
+			label := current.Label(source)
+
+			offset := max(bytes.Index(source, label), 0)
+
+			builder.writeRaw(label, base+offset)
+
 			return
 		case *ast.Image, *ast.RawHTML:
 			return
@@ -196,6 +242,4 @@ func inlineText(node ast.Node, source []byte) string {
 	}
 
 	walk(node)
-
-	return builder.String()
 }
