@@ -88,6 +88,7 @@ data:
     smtpd_sender_login_maps = ldap:/etc/postfix/ldap_sender_map.cf
 
     virtual_transport = lmtp:inet:mail-sora-lmtp:24
+    lmtp_destination_recipient_limit = 1
     lmtp_host_lookup = dns, native
     address_verify_negative_cache = yes
     address_verify_negative_expire_time = 1h
@@ -124,7 +125,7 @@ data:
 
     smtp_tls_security_level = may
     smtp_tls_note_starttls_offer = yes
-    smtp_tls_session_cache_database = lmdb:${${escape}data_directory}/smtp_scache
+    smtp_tls_session_cache_database = btree:${${escape}data_directory}/smtp_scache
 
     smtpd_tls_security_level = encrypt
     smtpd_tls_auth_only = yes

@@ -3,6 +3,22 @@ kind: ConfigMap
 metadata:
   name: config
 data:
+  "default.sieve": |-
+    require ["variables", "fileinto", "envelope", "subaddress", "mailbox"];
+
+    if anyof(
+      header :matches "X-Spam-Status" "Yes,*",
+      header :contains "X-Spam" "Yes"
+    ) {
+      fileinto "Junk";
+      stop;
+    }
+
+    if envelope :matches :detail "to" "*" {
+      set :lower :upperfirst "category" "${1}";
+      fileinto :create "Sorted/${category}";
+    }
+
   "config.toml": |-
     [logging]
     output = "stderr"
@@ -54,6 +70,9 @@ data:
 
     [cleanup]
     wake_interval = "1h"
+
+    [sieve]
+    default_script_file = "/etc/sora/default.sieve"
 
     [servers]
     trusted_networks = ["10.42.0.0/16", "100.64.0.0/10"]

@@ -2,7 +2,7 @@
 
 FROM golang:1.26-alpine AS builder
 
-ARG SORA_VERSION="b2ebf6617a6c21261beb2efa59e1cbea5139e3c2"
+ARG SORA_VERSION="5977a038861d9f4f0c7de56f69583079a66239d5"
 
 RUN apk add --no-cache git ca-certificates
 
