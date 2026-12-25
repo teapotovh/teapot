@@ -3,6 +3,7 @@ namespace: flux
 resources:
 - app.yaml
 - gateway.yaml
+- alert.yaml
 
 - sendmail.yaml
 - mail.yaml
