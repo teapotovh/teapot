@@ -11,6 +11,26 @@ spec:
     recordType: MX
     targets:
     - "10 smtp.teapot.ovh."
+  - dnsName: _imaps._tcp.cappuccino.ovh
+    recordTTL: 300
+    recordType: SRV
+    targets:
+    - "0 1 993 imap.teapot.ovh."
+  - dnsName: _submission._tcp.cappuccino.ovh
+    recordTTL: 300
+    recordType: SRV
+    targets:
+    - "0 1 587 smtp.teapot.ovh."
+  - dnsName: _submissions._tcp.cappuccino.ovh
+    recordTTL: 300
+    recordType: SRV
+    targets:
+    - "0 1 465 smtp.teapot.ovh."
+  - dnsName: _sieve._tcp.cappuccino.ovh
+    recordTTL: 300
+    recordType: SRV
+    targets:
+    - "0 1 4190 managesieve.teapot.ovh."
   - dnsName: cappuccino.ovh
     recordTTL: 300
     recordType: TXT

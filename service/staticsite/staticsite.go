@@ -2,6 +2,7 @@ package staticsite
 
 import (
 	"encoding/json"
+	"encoding/xml"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -27,6 +28,36 @@ type WellKnownConfig struct {
 	MatrixURL string
 	// MatrixServer is the Matrix server endpoint.
 	MatrixServer string
+	// MailDomain is the mail domain for client autoconfiguration.
+	MailDomain string
+	// MailIMAP is the IMAP hostname for client autoconfiguration.
+	MailIMAP string
+	// MailSMTP is the SMTP hostname for client autoconfiguration.
+	MailSMTP string
+}
+
+type mailAutoconfig struct {
+	XMLName  xml.Name             `xml:"clientConfig"`
+	Version  string               `xml:"version,attr"`
+	Provider mailAutoconfigTarget `xml:"emailProvider"`
+}
+
+type mailAutoconfigTarget struct {
+	ID               string               `xml:"id,attr"`
+	Domain           string               `xml:"domain"`
+	DisplayName      string               `xml:"displayName"`
+	DisplayShortName string               `xml:"displayShortName"`
+	Incoming         mailAutoconfigServer `xml:"incomingServer"`
+	Outgoing         mailAutoconfigServer `xml:"outgoingServer"`
+}
+
+type mailAutoconfigServer struct {
+	Type           string `xml:"type,attr"`
+	Hostname       string `xml:"hostname"`
+	Port           int    `xml:"port"`
+	SocketType     string `xml:"socketType"`
+	Username       string `xml:"username"`
+	Authentication string `xml:"authentication"`
 }
 
 type matrixServerTarget struct {
@@ -143,11 +174,41 @@ func newWellKnown(config WellKnownConfig) (wellknown.WellKnown, error) {
 		return nil, fmt.Errorf("could not encode matrix client target: %w", err)
 	}
 
+	autoconfig, err := xml.MarshalIndent(mailAutoconfig{
+		Version: "1.1",
+		Provider: mailAutoconfigTarget{
+			ID:               config.MailDomain,
+			Domain:           config.MailDomain,
+			DisplayName:      "Teapot Mail",
+			DisplayShortName: "Teapot",
+			Incoming: mailAutoconfigServer{
+				Type:           "imap",
+				Hostname:       config.MailIMAP,
+				Port:           993,
+				SocketType:     "SSL",
+				Username:       "%EMAILLOCALPART%",
+				Authentication: "password-cleartext",
+			},
+			Outgoing: mailAutoconfigServer{
+				Type:           "smtp",
+				Hostname:       config.MailSMTP,
+				Port:           465,
+				SocketType:     "SSL",
+				Username:       "%EMAILLOCALPART%",
+				Authentication: "password-cleartext",
+			},
+		},
+	}, "", "  ")
+	if err != nil {
+		return nil, fmt.Errorf("could not encode mail autoconfig target: %w", err)
+	}
+
 	return wellknown.WellKnown{
-		wellknown.Caldav:       wellknown.ResolverEndpoint(config.CalendarURL),
-		wellknown.Webdav:       wellknown.ResolverEndpoint(config.WebDavURL),
-		wellknown.MatrixServer: wellknown.ResolverJSON(json.RawMessage(server)),
-		wellknown.MatrixClient: wellknown.ResolverJSON(json.RawMessage(client)),
+		wellknown.Caldav:         wellknown.ResolverEndpoint(config.CalendarURL),
+		wellknown.Webdav:         wellknown.ResolverEndpoint(config.WebDavURL),
+		wellknown.MatrixServer:   wellknown.ResolverJSON(json.RawMessage(server)),
+		wellknown.MatrixClient:   wellknown.ResolverJSON(json.RawMessage(client)),
+		wellknown.AutoconfigMail: wellknown.ResolverXML(autoconfig),
 	}, nil
 }
 

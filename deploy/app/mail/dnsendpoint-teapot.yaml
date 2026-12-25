@@ -11,6 +11,26 @@ spec:
     recordType: MX
     targets:
     - "10 smtp"
+  - dnsName: _imaps._tcp.teapot.ovh
+    recordTTL: 300
+    recordType: SRV
+    targets:
+    - "0 1 993 imap.teapot.ovh."
+  - dnsName: _submission._tcp.teapot.ovh
+    recordTTL: 300
+    recordType: SRV
+    targets:
+    - "0 1 587 smtp.teapot.ovh."
+  - dnsName: _submissions._tcp.teapot.ovh
+    recordTTL: 300
+    recordType: SRV
+    targets:
+    - "0 1 465 smtp.teapot.ovh."
+  - dnsName: _sieve._tcp.teapot.ovh
+    recordTTL: 300
+    recordType: SRV
+    targets:
+    - "0 1 4190 managesieve.teapot.ovh."
   - dnsName: smtp.teapot.ovh
     recordTTL: 300
     recordType: TXT
