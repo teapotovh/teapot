@@ -2,11 +2,13 @@
 
 FROM golang:1.26-alpine AS builder
 
-ARG SORA_VERSION="v1.1.1"
+ARG SORA_VERSION="b2ebf6617a6c21261beb2efa59e1cbea5139e3c2"
 
 RUN apk add --no-cache git ca-certificates
 
-RUN git clone --depth 1 --branch ${SORA_VERSION} https://github.com/teapotovh/sora /sora
+RUN git clone https://github.com/teapotovh/sora /sora && \
+    cd /sora && \
+    git checkout "${SORA_VERSION}"
 
 WORKDIR /sora
 
