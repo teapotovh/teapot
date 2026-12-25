@@ -24,9 +24,10 @@ data:
     bind_password = "${LDAP_BIND_PASSWORD}"
     base_dn = "ou=users,dc=teapot,dc=ovh"
     user_filter = "(&(objectClass=posixAccount)(memberOf=cn=mail,ou=accesses,dc=teapot,dc=ovh)(cn=%s))"
-    recipient_filter = "(&(objectClass=posixAccount)(memberOf=cn=mail,ou=accesses,dc=teapot,dc=ovh)(mail=%s))"
+    recipient_filter = "(&(objectClass=posixAccount)(memberOf=cn=mail,ou=accesses,dc=teapot,dc=ovh)(|(mail=%s)(mailAlternateAddress=%s)))"
     id_attribute = "entryuuid"
     mail_attribute = "mail"
+    alias_attribute = "mailAlternateAddress"
     quota_attribute = "diskQuota"
     connections = 2
     timeout = "5s"

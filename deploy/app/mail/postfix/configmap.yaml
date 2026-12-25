@@ -166,7 +166,7 @@ data:
     bind_dn = ${LDAP_BIND_DN}
     bind_pw = ${LDAP_BIND_PASSWORD}
 
-    search_base = ou=alises,dc=teapot,dc=ovh
+    search_base = ou=aliases,dc=teapot,dc=ovh
     scope = sub
     query_filter = (|(mail=%s)(&(cn=%u)(objectClass=nisMailAlias)))
     result_attribute = rfc822MailMember, mail

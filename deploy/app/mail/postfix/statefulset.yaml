@@ -26,16 +26,14 @@ spec:
         labelSelector:
           matchLabels: {}
       affinity:
-
         nodeAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
             nodeSelectorTerms:
             - matchExpressions:
               - key: kubernetes.io/hostname
-                operator: NotIn
+                operator: In
                 values:
-                - kube02.prod.infra.teapot.ovh # (rn01) already running an SMTP server
-                - kube03.prod.infra.teapot.ovh # (bo01) blacklisted
+                - kube02.prod.infra.teapot.ovh
       initContainers:
       - name: configure-postfix
         image: mirror.gcr.io/dibi/envsubst
