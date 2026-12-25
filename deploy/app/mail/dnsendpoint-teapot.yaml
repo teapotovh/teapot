@@ -6,16 +6,11 @@ metadata:
     external-dns.teapot.ovh/instance: teapot.ovh
 spec:
   endpoints:
-  # - dnsName: teapot.ovh
-  #   recordTTL: 300
-  #   recordType: MX
-  #   targets:
-  #   - "10 smtp.teapot.ovh."
   - dnsName: teapot.ovh
     recordTTL: 300
     recordType: MX
     targets:
-    - "10 mail"
+    - "10 smtp"
   - dnsName: smtp.teapot.ovh
     recordTTL: 300
     recordType: TXT
