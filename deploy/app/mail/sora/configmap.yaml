@@ -45,7 +45,7 @@ data:
 
     [local_cache]
     path = "/var/cache/sora/cache"
-    capacity = "1gb"
+    capacity = "4gb"
     enable_warmup = true
 
     [uploader]

@@ -120,16 +120,15 @@ spec:
       - name: tls
         secret:
           secretName: mail-sora-certificate
-      - name: cache
-        ephemeral:
-          volumeClaimTemplate:
-            spec:
-              accessModes: ["ReadWriteOnce"]
-              storageClassName: "local-path-storageclass"
-              resources:
-                requests:
-                  storage: 1Gi
   volumeClaimTemplates:
+  - metadata:
+      name: cache
+    spec:
+      accessModes: ["ReadWriteOnce"]
+      storageClassName: "local-path-storageclass"
+      resources:
+        requests:
+          storage: 4Gi
   - metadata:
       name: spool
     spec:
