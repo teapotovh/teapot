@@ -30,12 +30,25 @@ func AlertFlagSet() (*flag.FlagSet, func() AlertConfig) {
 		"maximum number of retries to open a GitHub issue",
 	)
 
+	ntfyURL := fs.String(
+		"alert-ntfy-url",
+		"https://ntfy.sh",
+		"the base URL of the ntfy server",
+	)
+	ntfyTopic := fs.String(
+		"alert-ntfy-topic",
+		"",
+		"the ntfy topic to publish alert notifications to",
+	)
+
 	return fs, func() AlertConfig {
 		return AlertConfig{
 			Token:     *token,
 			Owner:     *owner,
 			Repo:      *repo,
 			Assignees: *assignees,
+			NtfyURL:   *ntfyURL,
+			NtfyTopic: *ntfyTopic,
 
 			MaxRetries: *maxRetries,
 		}
