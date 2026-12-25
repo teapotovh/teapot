@@ -11,6 +11,7 @@ import (
 	"github.com/prometheus/alertmanager/template"
 
 	"github.com/teapotovh/teapot/lib/httphandler"
+	"github.com/teapotovh/teapot/lib/wideevent"
 	"github.com/teapotovh/teapot/service/alert"
 )
 
@@ -27,6 +28,9 @@ const (
 )
 
 func (am *AlertManager) Webhook(w http.ResponseWriter, r *http.Request) (err error) {
+	_, we, handle := wideevent.Start[WebhookWideEvent](r.Context(), "AlertManagerWebhook")
+	defer func() { handle.End(err) }()
+
 	defer func() {
 		status := metricsStatusSuccess
 		if err != nil {
@@ -36,35 +40,23 @@ func (am *AlertManager) Webhook(w http.ResponseWriter, r *http.Request) (err err
 		am.metrics.incTotal(status)
 	}()
 
+	we.withRequest(r.Method, r.URL.Path)
+
 	var data template.Data
 	if err := json.NewDecoder(r.Body).Decode(&data); err != nil {
 		return fmt.Errorf("could not parse webhook data: %w", errors.Join(err, httphandler.ErrBadRequest))
 	}
 
-	am.logger.DebugContext(
-		r.Context(),
-		"received webhook call",
-		"receiver",
+	we.withData(
 		data.Receiver,
-		"status",
 		data.Status,
-		"group_labels",
 		data.GroupLabels,
-		"common_labels",
 		data.CommonLabels,
-		"common_annotations",
 		data.CommonAnnotations,
 	)
 
 	for _, a := range data.Alerts {
 		am.metrics.incAlerts(a.Status)
-		am.logger.DebugContext(r.Context(), "received alert", "alert", a)
-
-		if a.Status != StatusFiring && a.Status != StatusResolved {
-			am.logger.InfoContext(r.Context(), "ignoring alert", "alert", a)
-
-			continue
-		}
 
 		name, ok := a.Labels[LabelAlertName]
 		if !ok {
@@ -76,6 +68,20 @@ func (am *AlertManager) Webhook(w http.ResponseWriter, r *http.Request) (err err
 			severity = UnknownSeverity
 		}
 
+		entry := WebhookAlertWideEvent{
+			Name:        name,
+			Fingerprint: a.Fingerprint,
+			Status:      a.Status,
+			Severity:    severity,
+		}
+
+		if a.Status != StatusFiring && a.Status != StatusResolved {
+			entry.Outcome = WebhookOutcomeIgnored
+			we.addAlert(entry)
+
+			continue
+		}
+
 		resolved := a.Status == StatusResolved
 
 		eventTime := a.StartsAt
@@ -83,7 +89,10 @@ func (am *AlertManager) Webhook(w http.ResponseWriter, r *http.Request) (err err
 			eventTime = a.EndsAt
 		}
 
-		am.logger.InfoContext(r.Context(), "forwarding alert", "alert", a.Fingerprint, "resolved", resolved)
+		entry.Resolved = resolved
+		entry.Outcome = WebhookOutcomeForwarded
+		we.addAlert(entry)
+
 		am.alert.Fire(alert.AlertData{
 			ID:          a.Fingerprint,
 			Title:       "alertmanager: " + name,

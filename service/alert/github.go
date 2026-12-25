@@ -4,16 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"strings"
 	"time"
 
-	"github.com/cenkalti/backoff/v5"
 	"github.com/google/go-github/v81/github"
 )
 
 const (
-	GitHubTimeout        = 10 * time.Second
+	GitHubTimeout        = 30 * time.Second
 	issueResolvedComment = "Alert resolved."
 
 	githubIssueStateClosed = "closed"
@@ -33,56 +31,29 @@ type trackedIssue struct {
 	URL    string
 }
 
-func retryGitHub[T any](
-	ctx context.Context,
-	maxRetries uint64,
-	logger *slog.Logger,
-	operation func(*RateLimitBackOff) (T, error),
-) (T, error) {
-	rlb := NewRateLimitBackOff(logger)
-
-	return backoff.Retry(
-		ctx,
-		func() (T, error) {
-			return operation(&rlb)
-		},
-		backoff.WithMaxTries(uint(maxRetries)),
-		backoff.WithBackOff(&rlb),
-	)
-}
-
-func checkRateLimit(resp *github.Response, rlb *RateLimitBackOff) error {
-	if resp == nil || resp.Rate.Used < resp.Rate.Limit {
-		return nil
-	}
-
-	rlb.ReleaseAt(resp.Rate.Reset.Time)
-
-	return ErrRateLimitExceeded
-}
-
-func githubError(message string, resp *github.Response, rlb *RateLimitBackOff, err error) error {
-	if rlErr := checkRateLimit(resp, rlb); rlErr != nil {
-		return fmt.Errorf("%s: %w", message, errors.Join(err, rlErr))
+func githubError(message string, resp *github.Response, err error) error {
+	if resp != nil && resp.Rate.Limit > 0 && resp.Rate.Used >= resp.Rate.Limit {
+		return fmt.Errorf("%s: %w", message, errors.Join(err, ErrRateLimitExceeded))
 	}
 
 	return fmt.Errorf("%s: %w", message, err)
 }
 
-func (a *Alert) ensureGitHubIssue(ctx context.Context, alert AlertData) (string, error) {
+func (a *Alert) ensureGitHubIssue(ctx context.Context, alert AlertData) (trackedIssue, bool, error) {
 	ctx, cancel := context.WithTimeout(ctx, GitHubTimeout)
 	defer cancel()
 
 	issue, found, err := a.findOpenIssue(ctx, alert.ID)
-	if err != nil {
-		a.logger.Warn("could not search for an existing GitHub issue", "err", err)
-	} else if found {
-		a.logger.Info("found existing GitHub issue for alert", "issue", issue.Number)
-
-		return issue.URL, nil
+	if err == nil && found {
+		return issue, false, nil
 	}
 
-	return a.createGitHubIssue(ctx, alert)
+	issue, err = a.createGitHubIssue(ctx, alert)
+	if err != nil {
+		return trackedIssue{}, false, err
+	}
+
+	return issue, true, nil
 }
 
 func (a *Alert) findOpenIssue(ctx context.Context, fingerprint string) (trackedIssue, bool, error) {
@@ -93,19 +64,14 @@ func (a *Alert) findOpenIssue(ctx context.Context, fingerprint string) (trackedI
 	query := fmt.Sprintf("repo:%s/%s is:issue is:open in:body %q", a.owner, a.repo, fingerprint)
 	opts := &github.SearchOptions{PerPage: 10}
 
-	result, err := retryGitHub(
-		ctx,
-		a.maxRetries,
-		a.logger,
-		func(rlb *RateLimitBackOff) (*github.IssuesSearchResult, error) {
-			result, resp, err := a.client.Search.Issues(ctx, query, opts)
-			if err != nil {
-				return nil, githubError("error while searching issues", resp, rlb, err)
-			}
+	result, err := retry(ctx, a.maxRetries, func() (*github.IssuesSearchResult, error) {
+		result, resp, err := a.client.Search.Issues(ctx, query, opts)
+		if err != nil {
+			return nil, githubError("error while searching issues", resp, err)
+		}
 
-			return result, nil
-		},
-	)
+		return result, nil
+	})
 	if err != nil {
 		return trackedIssue{}, false, err
 	}
@@ -121,9 +87,9 @@ func (a *Alert) findOpenIssue(ctx context.Context, fingerprint string) (trackedI
 	return trackedIssue{}, false, nil
 }
 
-func (a *Alert) createGitHubIssue(ctx context.Context, alert AlertData) (string, error) {
+func (a *Alert) createGitHubIssue(ctx context.Context, alert AlertData) (trackedIssue, error) {
 	if a.owner == "" || a.repo == "" {
-		return "", ErrMissingRepository
+		return trackedIssue{}, ErrMissingRepository
 	}
 
 	body := issueBody(alert)
@@ -141,74 +107,56 @@ func (a *Alert) createGitHubIssue(ctx context.Context, alert AlertData) (string,
 		issueRequest.Assignees = new(a.assignees)
 	}
 
-	issue, err := retryGitHub(
-		ctx,
-		a.maxRetries,
-		a.logger,
-		func(rlb *RateLimitBackOff) (*github.Issue, error) {
-			issue, resp, err := a.client.Issues.Create(ctx, a.owner, a.repo, issueRequest)
-			if err != nil {
-				return nil, githubError("error while creating issue", resp, rlb, err)
-			}
+	issue, err := retry(ctx, a.maxRetries, func() (*github.Issue, error) {
+		issue, resp, err := a.client.Issues.Create(ctx, a.owner, a.repo, issueRequest)
+		if err != nil {
+			return nil, githubError("error while creating issue", resp, err)
+		}
 
-			return issue, nil
-		},
-	)
+		return issue, nil
+	})
 	if err != nil {
-		return "", err
+		return trackedIssue{}, err
 	}
 
 	if issue == nil || issue.Number == nil {
-		return "", ErrNoIssueNumber
+		return trackedIssue{}, ErrNoIssueNumber
 	}
 
-	return issue.GetHTMLURL(), nil
+	return trackedIssue{Number: issue.GetNumber(), URL: issue.GetHTMLURL()}, nil
 }
 
-func (a *Alert) resolveGitHubIssue(ctx context.Context, alert AlertData) error {
+func (a *Alert) resolveGitHubIssue(ctx context.Context, alert AlertData) (trackedIssue, bool, error) {
 	ctx, cancel := context.WithTimeout(ctx, GitHubTimeout)
 	defer cancel()
 
 	issue, found, err := a.findOpenIssue(ctx, alert.ID)
-	if err != nil {
-		return err
-	}
-
-	if !found {
-		a.logger.Info("no open GitHub issue found for resolved alert")
-
-		return nil
+	if err != nil || !found {
+		return trackedIssue{}, false, err
 	}
 
 	if err := a.commentGitHubIssue(ctx, issue.Number); err != nil {
-		return err
+		return issue, true, err
 	}
 
 	if err := a.closeGitHubIssue(ctx, issue.Number); err != nil {
-		return err
+		return issue, true, err
 	}
 
-	a.logger.Info("closed GitHub issue for resolved alert", "issue", issue.Number, "url", issue.URL)
-
-	return nil
+	return issue, true, nil
 }
 
 func (a *Alert) commentGitHubIssue(ctx context.Context, number int) error {
 	comment := &github.IssueComment{Body: new(issueResolvedComment)}
 
-	_, err := retryGitHub(
-		ctx,
-		a.maxRetries,
-		a.logger,
-		func(rlb *RateLimitBackOff) (*github.IssueComment, error) {
-			comment, resp, err := a.client.Issues.CreateComment(ctx, a.owner, a.repo, number, comment)
-			if err != nil {
-				return nil, githubError("error while commenting issue", resp, rlb, err)
-			}
+	_, err := retry(ctx, a.maxRetries, func() (*github.IssueComment, error) {
+		comment, resp, err := a.client.Issues.CreateComment(ctx, a.owner, a.repo, number, comment)
+		if err != nil {
+			return nil, githubError("error while commenting issue", resp, err)
+		}
 
-			return comment, nil
-		},
-	)
+		return comment, nil
+	})
 
 	return err
 }
@@ -216,19 +164,14 @@ func (a *Alert) commentGitHubIssue(ctx context.Context, number int) error {
 func (a *Alert) closeGitHubIssue(ctx context.Context, number int) error {
 	issueRequest := &github.IssueRequest{State: new(githubIssueStateClosed)}
 
-	_, err := retryGitHub(
-		ctx,
-		a.maxRetries,
-		a.logger,
-		func(rlb *RateLimitBackOff) (*github.Issue, error) {
-			issue, resp, err := a.client.Issues.Edit(ctx, a.owner, a.repo, number, issueRequest)
-			if err != nil {
-				return nil, githubError("error while closing issue", resp, rlb, err)
-			}
+	_, err := retry(ctx, a.maxRetries, func() (*github.Issue, error) {
+		issue, resp, err := a.client.Issues.Edit(ctx, a.owner, a.repo, number, issueRequest)
+		if err != nil {
+			return nil, githubError("error while closing issue", resp, err)
+		}
 
-			return issue, nil
-		},
-	)
+		return issue, nil
+	})
 
 	return err
 }

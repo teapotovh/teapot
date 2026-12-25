@@ -11,7 +11,7 @@ import (
 )
 
 const (
-	NtfyTimeout = 10 * time.Second
+	NtfyTimeout = 30 * time.Second
 
 	ntfyPriorityCritical = "5"
 	ntfyPriorityWarning  = "4"
@@ -21,7 +21,7 @@ const (
 // ErrUnexpectedNtfyStatus is returned when ntfy does not answer with a 2xx status.
 var ErrUnexpectedNtfyStatus = errors.New("unexpected ntfy response status")
 
-func (a *Alert) notifyNtfy(ctx context.Context, alert AlertData, issueURL string) (err error) {
+func (a *Alert) notifyNtfy(ctx context.Context, alert AlertData, issueURL string) error {
 	ctx, cancel := context.WithTimeout(ctx, NtfyTimeout)
 	defer cancel()
 
@@ -50,6 +50,20 @@ func (a *Alert) notifyNtfy(ctx context.Context, alert AlertData, issueURL string
 		message = alert.Title
 	}
 
+	_, err = retry(ctx, a.maxRetries, func() (struct{}, error) {
+		return struct{}{}, a.sendNtfy(ctx, endpoint, alert, issueURL, message)
+	})
+
+	return err
+}
+
+func (a *Alert) sendNtfy(
+	ctx context.Context,
+	endpoint string,
+	alert AlertData,
+	issueURL string,
+	message string,
+) (err error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(message))
 	if err != nil {
 		return fmt.Errorf("error while building ntfy request: %w", err)

@@ -9,6 +9,7 @@ import (
 	"github.com/google/go-github/v81/github"
 
 	"github.com/teapotovh/teapot/lib/run"
+	"github.com/teapotovh/teapot/lib/wideevent"
 )
 
 var (
@@ -111,7 +112,7 @@ func NewAlert(config AlertConfig, logger *slog.Logger) (*Alert, error) {
 
 // Run implements run.Runnable.
 func (a *Alert) Run(step run.Step) error {
-	ctx := step.Context()
+	ctx := wideevent.WithLogger(step.Context(), a.logger)
 	step.Notify()
 
 	for {
@@ -119,7 +120,7 @@ func (a *Alert) Run(step run.Step) error {
 		case <-ctx.Done():
 			return nil
 		case alert := <-a.alerts:
-			a.process(ctx, alert)
+			_ = a.process(ctx, alert)
 		}
 	}
 }
@@ -128,34 +129,65 @@ func (a *Alert) Fire(alert AlertData) {
 	a.alerts <- alert
 }
 
-func (a *Alert) process(ctx context.Context, alert AlertData) {
-	logger := a.logger.With(
-		"alert", alert.ID,
-		"title", alert.Title,
-		"labels", alert.Labels,
-		"resolved", alert.Resolved,
-	)
+func (a *Alert) process(ctx context.Context, alert AlertData) (err error) {
+	ctx, we, handle := wideevent.Start[AlertWideEvent](ctx, "Alert")
+	defer func() { handle.End(err) }()
+
+	we.AlertID = alert.ID
+	we.Title = alert.Title
+	we.Severity = alert.Severity
+	we.SourceURL = alert.SourceURL
+	we.Labels = alert.Labels
+	we.Resolved = alert.Resolved
 
 	if alert.Resolved {
-		logger.Info("resolving alert")
+		issue, found, resolveErr := a.resolveGitHubIssue(ctx, alert)
+		if resolveErr != nil {
+			we.GitHubError = resolveErr.Error()
 
-		if err := a.resolveGitHubIssue(ctx, alert); err != nil {
-			logger.Error("error while resolving GitHub issue", "err", err)
+			return resolveErr
 		}
 
-		return
+		if !found {
+			we.Outcome = OutcomeNoIssue
+
+			return nil
+		}
+
+		we.Outcome = OutcomeResolved
+		we.IssueNumber = issue.Number
+		we.IssueURL = issue.URL
+
+		return nil
 	}
 
-	logger.Info("sending alert")
-
-	issueURL, err := a.ensureGitHubIssue(ctx, alert)
-	if err != nil {
-		logger.Error("error while creating GitHub issue", "err", err)
+	issue, created, githubErr := a.ensureGitHubIssue(ctx, alert)
+	if githubErr != nil {
+		we.GitHubError = githubErr.Error()
 	} else {
-		logger.Info("opened GitHub issue for alert", "issue", issueURL)
+		we.IssueNumber = issue.Number
+
+		we.IssueURL = issue.URL
+		if created {
+			we.Outcome = OutcomeIssueCreated
+		} else {
+			we.Outcome = OutcomeIssueReused
+		}
 	}
 
-	if err := a.notifyNtfy(ctx, alert, issueURL); err != nil {
-		logger.Error("error while sending ntfy notification", "err", err)
+	ntfyErr := a.notifyNtfy(ctx, alert, issue.URL)
+	if ntfyErr != nil {
+		we.NtfyError = ntfyErr.Error()
+
+		switch {
+		case githubErr != nil:
+			we.Outcome = OutcomeFailed
+		default:
+			we.Outcome = OutcomeGitHubOnly
+		}
+	} else if githubErr != nil {
+		we.Outcome = OutcomeNtfyOnly
 	}
+
+	return errors.Join(githubErr, ntfyErr)
 }

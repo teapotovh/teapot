@@ -189,13 +189,75 @@ func TestNotifyNtfyErrorStatus(t *testing.T) {
 	defer server.Close()
 
 	a := Alert{
-		logger:    slog.New(slog.DiscardHandler),
-		ntfyURL:   server.URL,
-		ntfyTopic: "teapot-alerts",
+		logger:     slog.New(slog.DiscardHandler),
+		maxRetries: 1,
+		ntfyURL:    server.URL,
+		ntfyTopic:  "teapot-alerts",
 	}
 
 	err := a.notifyNtfy(context.Background(), AlertData{Title: "alertmanager: High CPU"}, "")
 	if !errors.Is(err, ErrUnexpectedNtfyStatus) {
 		t.Fatalf("notifyNtfy error = %v, want %v", err, ErrUnexpectedNtfyStatus)
+	}
+}
+
+func TestNotifyNtfyRetries(t *testing.T) {
+	t.Parallel()
+
+	var attempts int
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		attempts++
+		if attempts < 3 {
+			w.WriteHeader(http.StatusInternalServerError)
+
+			return
+		}
+
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+
+	a := Alert{
+		logger:     slog.New(slog.DiscardHandler),
+		maxRetries: 3,
+		ntfyURL:    server.URL,
+		ntfyTopic:  "teapot-alerts",
+	}
+
+	if err := a.notifyNtfy(context.Background(), AlertData{Title: "alertmanager: High CPU"}, ""); err != nil {
+		t.Fatalf("notifyNtfy: %v", err)
+	}
+
+	if attempts != 3 {
+		t.Fatalf("notifyNtfy attempts = %d, want 3", attempts)
+	}
+}
+
+var errTemporary = errors.New("temporary failure")
+
+func TestRetry(t *testing.T) {
+	t.Parallel()
+
+	var attempts int
+
+	result, err := retry(context.Background(), 3, func() (string, error) {
+		attempts++
+		if attempts < 3 {
+			return "", errTemporary
+		}
+
+		return "ok", nil
+	})
+	if err != nil {
+		t.Fatalf("retry: %v", err)
+	}
+
+	if result != "ok" {
+		t.Fatalf("retry result = %q, want ok", result)
+	}
+
+	if attempts != 3 {
+		t.Fatalf("retry attempts = %d, want 3", attempts)
 	}
 }
