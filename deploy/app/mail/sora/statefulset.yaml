@@ -32,7 +32,7 @@ spec:
         command:
         - sh
         - -c
-        - envsubst < /template/config.toml > /etc/sora/config.toml
+        - envsubst < /template/config.toml > /etc/sora/config.toml && cp /template/default.sieve /etc/sora/default.sieve
         env:
         - name: DB_USERNAME
           valueFrom:
@@ -86,6 +86,10 @@ spec:
         - name: config
           mountPath: /etc/sora/config.toml
           subPath: config.toml
+          readOnly: true
+        - name: config
+          mountPath: /etc/sora/default.sieve
+          subPath: default.sieve
           readOnly: true
         - name: tls
           mountPath: /etc/sora/tls
