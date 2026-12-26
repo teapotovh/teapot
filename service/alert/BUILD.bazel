@@ -1,4 +1,4 @@
-load("@rules_go//go:def.bzl", "go_library")
+load("@rules_go//go:def.bzl", "go_library", "go_test")
 
 go_library(
     name = "alert",
@@ -7,7 +7,9 @@ go_library(
         "flag.go",
         "github.go",
         "metrics.go",
-        "rate_limit_backoff.go",
+        "ntfy.go",
+        "retry.go",
+        "wideevent.go",
         "z.go",
     ],
     importpath = "github.com/teapotovh/teapot/service/alert",
@@ -15,9 +17,16 @@ go_library(
     deps = [
         "//lib/observability",
         "//lib/run",
+        "//lib/wideevent",
         "@com_github_cenkalti_backoff_v5//:backoff",
         "@com_github_google_go_github_v81//github",
         "@com_github_prometheus_client_golang//prometheus",
         "@com_github_spf13_pflag//:pflag",
     ],
+)
+
+go_test(
+    name = "alert_test",
+    srcs = ["alert_test.go"],
+    embed = [":alert"],
 )

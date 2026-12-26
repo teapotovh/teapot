@@ -1,22 +1,32 @@
 package alert
 
 import (
+	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"time"
 
 	"github.com/google/go-github/v81/github"
 
 	"github.com/teapotovh/teapot/lib/run"
+	"github.com/teapotovh/teapot/lib/wideevent"
 )
 
 var (
-	ErrMissingToken = errors.New("GitHub access token not provided")
+	// ErrMissingToken is returned when no GitHub token is set.
+	ErrMissingToken = errors.New("missing GitHub token")
+	// ErrMissingNtfyURL is returned when no ntfy server URL is set.
+	ErrMissingNtfyURL = errors.New("missing ntfy URL")
+	// ErrMissingNtfyTopic is returned when no ntfy topic is set.
+	ErrMissingNtfyTopic = errors.New("missing ntfy topic")
 )
 
 const (
 	InFlightAlerts = 8
+
+	SeverityCritical = "critical"
+	SeverityWarning  = "warning"
+	SeverityInfo     = "info"
 )
 
 type AlertData struct {
@@ -24,10 +34,14 @@ type AlertData struct {
 	Title       string
 	Description string
 	Time        time.Time
+	Severity    string
+	SourceURL   string
 	Labels      []string
 
 	// Details can be arbitrary Markdown that will be formatted in a <details> element.
 	Details string
+
+	Resolved bool
 }
 
 // Alert is the service instance for teapot's alerting system.
@@ -43,6 +57,9 @@ type Alert struct {
 	assignees []string
 
 	maxRetries uint64
+
+	ntfyURL   string
+	ntfyTopic string
 }
 
 // AlertConfig is the configuration for the Alert service.
@@ -51,6 +68,8 @@ type AlertConfig struct {
 	Owner     string
 	Repo      string
 	Assignees []string
+	NtfyURL   string
+	NtfyTopic string
 
 	MaxRetries uint64
 }
@@ -58,6 +77,14 @@ type AlertConfig struct {
 func NewAlert(config AlertConfig, logger *slog.Logger) (*Alert, error) {
 	if len(config.Token) <= 0 {
 		return nil, ErrMissingToken
+	}
+
+	if len(config.NtfyURL) <= 0 {
+		return nil, ErrMissingNtfyURL
+	}
+
+	if len(config.NtfyTopic) <= 0 {
+		return nil, ErrMissingNtfyTopic
 	}
 
 	client := github.NewClient(nil).WithAuthToken(config.Token)
@@ -73,6 +100,9 @@ func NewAlert(config AlertConfig, logger *slog.Logger) (*Alert, error) {
 		assignees: config.Assignees,
 
 		maxRetries: config.MaxRetries,
+
+		ntfyURL:   config.NtfyURL,
+		ntfyTopic: config.NtfyTopic,
 	}
 
 	alert.initMetrics()
@@ -82,10 +112,7 @@ func NewAlert(config AlertConfig, logger *slog.Logger) (*Alert, error) {
 
 // Run implements run.Runnable.
 func (a *Alert) Run(step run.Step) error {
-	ctx := step.Context()
-
-	defer close(a.alerts)
-
+	ctx := wideevent.WithLogger(step.Context(), a.logger)
 	step.Notify()
 
 	for {
@@ -93,19 +120,74 @@ func (a *Alert) Run(step run.Step) error {
 		case <-ctx.Done():
 			return nil
 		case alert := <-a.alerts:
-			logger := a.logger.With("alert", alert.ID)
-			logger.Info("sending alert", "title", alert.Title, "time", alert.Time, "labels", alert.Labels)
-
-			id, err := a.createGitHubIssue(ctx, alert)
-			if err != nil {
-				return fmt.Errorf("error while creating issue for alert: %w", err)
-			}
-
-			logger.Info("opened GitHub issue for alert", "issue", id)
+			_ = a.process(ctx, alert)
 		}
 	}
 }
 
 func (a *Alert) Fire(alert AlertData) {
 	a.alerts <- alert
+}
+
+func (a *Alert) process(ctx context.Context, alert AlertData) (err error) {
+	ctx, we, handle := wideevent.Start[AlertWideEvent](ctx, "Alert")
+	defer func() { handle.End(err) }()
+
+	we.AlertID = alert.ID
+	we.Title = alert.Title
+	we.Severity = alert.Severity
+	we.SourceURL = alert.SourceURL
+	we.Labels = alert.Labels
+	we.Resolved = alert.Resolved
+
+	if alert.Resolved {
+		issue, found, resolveErr := a.resolveGitHubIssue(ctx, alert)
+		if resolveErr != nil {
+			we.GitHubError = resolveErr.Error()
+
+			return resolveErr
+		}
+
+		if !found {
+			we.Outcome = OutcomeNoIssue
+
+			return nil
+		}
+
+		we.Outcome = OutcomeResolved
+		we.IssueNumber = issue.Number
+		we.IssueURL = issue.URL
+
+		return nil
+	}
+
+	issue, created, githubErr := a.ensureGitHubIssue(ctx, alert)
+	if githubErr != nil {
+		we.GitHubError = githubErr.Error()
+	} else {
+		we.IssueNumber = issue.Number
+
+		we.IssueURL = issue.URL
+		if created {
+			we.Outcome = OutcomeIssueCreated
+		} else {
+			we.Outcome = OutcomeIssueReused
+		}
+	}
+
+	ntfyErr := a.notifyNtfy(ctx, alert, issue.URL)
+	if ntfyErr != nil {
+		we.NtfyError = ntfyErr.Error()
+
+		switch {
+		case githubErr != nil:
+			we.Outcome = OutcomeFailed
+		default:
+			we.Outcome = OutcomeGitHubOnly
+		}
+	} else if githubErr != nil {
+		we.Outcome = OutcomeNtfyOnly
+	}
+
+	return errors.Join(githubErr, ntfyErr)
 }

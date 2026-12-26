@@ -4,17 +4,20 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html"
 	"net/http"
 	"strings"
 
 	"github.com/prometheus/alertmanager/template"
 
 	"github.com/teapotovh/teapot/lib/httphandler"
+	"github.com/teapotovh/teapot/lib/wideevent"
 	"github.com/teapotovh/teapot/service/alert"
 )
 
 const (
 	StatusFiring          = "firing"
+	StatusResolved        = "resolved"
 	LabelAlertName        = "alertname"
 	LabelSeverity         = "severity"
 	AnnotationDescription = "description"
@@ -25,6 +28,9 @@ const (
 )
 
 func (am *AlertManager) Webhook(w http.ResponseWriter, r *http.Request) (err error) {
+	_, we, handle := wideevent.Start[WebhookWideEvent](r.Context(), "AlertManagerWebhook")
+	defer func() { handle.End(err) }()
+
 	defer func() {
 		status := metricsStatusSuccess
 		if err != nil {
@@ -34,56 +40,70 @@ func (am *AlertManager) Webhook(w http.ResponseWriter, r *http.Request) (err err
 		am.metrics.incTotal(status)
 	}()
 
+	we.withRequest(r.Method, r.URL.Path)
+
 	var data template.Data
 	if err := json.NewDecoder(r.Body).Decode(&data); err != nil {
 		return fmt.Errorf("could not parse webhook data: %w", errors.Join(err, httphandler.ErrBadRequest))
 	}
 
-	am.logger.DebugContext(
-		r.Context(),
-		"received webhook call",
-		"receiver",
+	we.withData(
 		data.Receiver,
-		"status",
 		data.Status,
-		"group_labels",
 		data.GroupLabels,
-		"common_labels",
 		data.CommonLabels,
-		"common_annotations",
 		data.CommonAnnotations,
 	)
 
 	for _, a := range data.Alerts {
 		am.metrics.incAlerts(a.Status)
-		am.logger.DebugContext(r.Context(), "received alert", "alert", a)
 
-		if a.Status == StatusFiring {
-			name, ok := a.Labels[LabelAlertName]
-			if !ok {
-				name = UnknownAlert
-			}
-
-			severity, ok := a.Labels[LabelSeverity]
-			if !ok {
-				severity = UnknownSeverity
-			}
-
-			name = "alertmanager: " + name
-			desc := a.Annotations[AnnotationDescription]
-
-			am.alert.Fire(alert.AlertData{
-				ID:          a.Fingerprint,
-				Title:       name,
-				Description: desc,
-				Time:        a.StartsAt,
-				Labels:      []string{AlertManagerLabel, severity},
-
-				Details: alertDetails(a),
-			})
-		} else {
-			am.logger.InfoContext(r.Context(), "ignoring alert", "alert", a)
+		name, ok := a.Labels[LabelAlertName]
+		if !ok {
+			name = UnknownAlert
 		}
+
+		severity, ok := a.Labels[LabelSeverity]
+		if !ok {
+			severity = UnknownSeverity
+		}
+
+		entry := WebhookAlertWideEvent{
+			Name:        name,
+			Fingerprint: a.Fingerprint,
+			Status:      a.Status,
+			Severity:    severity,
+		}
+
+		if a.Status != StatusFiring && a.Status != StatusResolved {
+			entry.Outcome = WebhookOutcomeIgnored
+			we.addAlert(entry)
+
+			continue
+		}
+
+		resolved := a.Status == StatusResolved
+
+		eventTime := a.StartsAt
+		if resolved {
+			eventTime = a.EndsAt
+		}
+
+		entry.Resolved = resolved
+		entry.Outcome = WebhookOutcomeForwarded
+		we.addAlert(entry)
+
+		am.alert.Fire(alert.AlertData{
+			ID:          a.Fingerprint,
+			Title:       "alertmanager: " + name,
+			Description: a.Annotations[AnnotationDescription],
+			Time:        eventTime,
+			Severity:    severity,
+			SourceURL:   a.GeneratorURL,
+			Labels:      []string{AlertManagerLabel, severity},
+			Details:     alertDetails(a),
+			Resolved:    resolved,
+		})
 	}
 
 	return nil
@@ -96,7 +116,12 @@ func alertDetails(alert template.Alert) string {
 	builder.WriteString("<h3>Labels</h3>\n<ul>\n")
 
 	for key, value := range alert.Labels {
-		builder.Write(fmt.Appendf(nil, "<li><code>%s</code>: <code>%s</code></li>\n", key, value))
+		builder.Write(fmt.Appendf(
+			nil,
+			"<li><code>%s</code>: <code>%s</code></li>\n",
+			html.EscapeString(key),
+			html.EscapeString(value),
+		))
 	}
 
 	builder.WriteString("</ul>\n<hr />\n")
@@ -105,7 +130,12 @@ func alertDetails(alert template.Alert) string {
 	builder.WriteString("<h3>Annotations</h3>\n<ul>\n")
 
 	for key, value := range alert.Annotations {
-		builder.Write(fmt.Appendf(nil, "<li><code>%s</code>: <code>%s</code></li>\n", key, value))
+		builder.Write(fmt.Appendf(
+			nil,
+			"<li><code>%s</code>: <code>%s</code></li>\n",
+			html.EscapeString(key),
+			html.EscapeString(value),
+		))
 	}
 
 	builder.WriteString("</ul>\n<hr />\n")
@@ -116,8 +146,20 @@ func alertDetails(alert template.Alert) string {
 	builder.WriteString("</ul>\n<hr />\n")
 
 	builder.WriteString("<h3>Identifiers</h3>\n<ul>\n")
-	builder.Write(fmt.Appendf(nil, "<li>url: %s</li>\n", alert.GeneratorURL))
-	builder.Write(fmt.Appendf(nil, "<li>fingerprint: %s</li>\n", alert.Fingerprint))
+
+	if alert.GeneratorURL != "" {
+		generatorURL := html.EscapeString(alert.GeneratorURL)
+		builder.Write(fmt.Appendf(
+			nil,
+			"<li>url: <a href=\"%s\">%s</a></li>\n",
+			generatorURL,
+			generatorURL,
+		))
+	} else {
+		builder.WriteString("<li>url: none</li>\n")
+	}
+
+	builder.Write(fmt.Appendf(nil, "<li>fingerprint: %s</li>\n", html.EscapeString(alert.Fingerprint)))
 	builder.WriteString("</ul>\n")
 
 	return builder.String()

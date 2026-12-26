@@ -1,0 +1,18 @@
+namespace: app
+namePrefix: alert-
+
+labels:
+- includeSelectors: true
+  pairs:
+    app: alert
+    app.kubernetes.io/name: alert
+    app.kubernetes.io/part-of: alert
+    app.kubernetes.io/managed-by: kustomize
+
+resources:
+- deployment.yaml
+- service.yaml
+- httproute.yaml
+
+components:
+- ../../versions

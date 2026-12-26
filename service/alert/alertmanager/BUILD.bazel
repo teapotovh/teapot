@@ -1,4 +1,4 @@
-load("@rules_go//go:def.bzl", "go_library")
+load("@rules_go//go:def.bzl", "go_library", "go_test")
 
 go_library(
     name = "alertmanager",
@@ -7,15 +7,28 @@ go_library(
         "flag.go",
         "metrics.go",
         "webhook.go",
+        "wideevent.go",
     ],
     importpath = "github.com/teapotovh/teapot/service/alert/alertmanager",
     visibility = ["//visibility:public"],
     deps = [
         "//lib/httphandler",
         "//lib/httplog",
+        "//lib/wideevent",
         "//service/alert",
         "@com_github_prometheus_alertmanager//template",
         "@com_github_prometheus_client_golang//prometheus",
         "@com_github_spf13_pflag//:pflag",
+    ],
+)
+
+go_test(
+    name = "alertmanager_test",
+    srcs = ["webhook_test.go"],
+    embed = [":alertmanager"],
+    deps = [
+        "//lib/wideevent",
+        "//service/alert",
+        "@com_github_prometheus_alertmanager//template",
     ],
 )
