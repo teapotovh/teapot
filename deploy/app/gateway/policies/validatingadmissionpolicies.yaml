@@ -1,0 +1,113 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: gateway-user-listener-sets
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+    - apiGroups: ["gateway.networking.k8s.io"]
+      apiVersions: ["v1"]
+      operations: ["CREATE", "UPDATE"]
+      resources: ["listenersets"]
+  validations:
+  - expression: >-
+      has(object.spec.parentRef) && object.spec.parentRef.name == 'gateway' && has(object.spec.parentRef.namespace) && object.spec.parentRef.namespace == 'app' && (!has(object.spec.parentRef.kind) || object.spec.parentRef.kind == 'Gateway') && (!has(object.spec.parentRef.group) || object.spec.parentRef.group == 'gateway.networking.k8s.io')
+    message: "ListenerSet must attach to the app/gateway Gateway"
+  - expression: >-
+      has(object.spec.listeners) && object.spec.listeners.size() > 0 && object.spec.listeners.all(l,
+        has(l.hostname) &&
+        l.hostname.matches('^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.exp\\.teapot\\.ovh$') &&
+        l.protocol == 'HTTPS' &&
+        l.port == 443 &&
+        has(l.tls) &&
+        l.tls.mode == 'Terminate' &&
+        has(l.tls.certificateRefs) &&
+        l.tls.certificateRefs.size() > 0 &&
+        (!has(l.allowedRoutes) ||
+          (has(l.allowedRoutes.namespaces) &&
+           has(l.allowedRoutes.namespaces.from) &&
+           l.allowedRoutes.namespaces.from == 'Same')))
+    message: "ListenerSet listeners must use an exact hostname under exp.teapot.ovh on HTTPS port 443"
+  - expression: >-
+      has(object.metadata.annotations) && 'acme.cert-manager.io/http01-parentreffallback' in object.metadata.annotations && object.metadata.annotations['acme.cert-manager.io/http01-parentreffallback'] == 'true'
+    message: "ListenerSet must set the HTTP-01 parentRef fallback annotation"
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: gateway-user-listener-sets
+spec:
+  policyName: gateway-user-listener-sets
+  validationActions: ["Deny"]
+  matchResources:
+    namespaceSelector:
+      matchLabels:
+        gateway.teapot.ovh/domain: exp.teapot.ovh
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: gateway-user-http-routes
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+    - apiGroups: ["gateway.networking.k8s.io"]
+      apiVersions: ["v1"]
+      operations: ["CREATE", "UPDATE"]
+      resources: ["httproutes"]
+  validations:
+  - expression: >-
+      has(object.spec.hostnames) && object.spec.hostnames.size() > 0 && object.spec.hostnames.all(h,
+        h.matches('^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.exp\\.teapot\\.ovh$'))
+    message: "HTTPRoute hostnames must be exact names under exp.teapot.ovh"
+  - expression: >-
+      has(object.spec.parentRefs) && object.spec.parentRefs.size() > 0 && object.spec.parentRefs.all(p,
+        has(p.kind) &&
+        p.kind == 'ListenerSet' &&
+        (!has(p.group) || p.group == 'gateway.networking.k8s.io') &&
+        (!has(p.namespace) || p.namespace == object.metadata.namespace))
+    message: "HTTPRoute must attach to a ListenerSet in the same namespace"
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: gateway-user-http-routes
+spec:
+  policyName: gateway-user-http-routes
+  validationActions: ["Deny"]
+  matchResources:
+    namespaceSelector:
+      matchLabels:
+        gateway.teapot.ovh/domain: exp.teapot.ovh
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: gateway-user-services
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+    - apiGroups: [""]
+      apiVersions: ["v1"]
+      operations: ["CREATE", "UPDATE"]
+      resources: ["services"]
+  validations:
+  - expression: >-
+      !has(object.metadata.annotations) || (!('external-dns.alpha.kubernetes.io/hostname' in object.metadata.annotations) &&
+       !('external-dns.kubernetes.io/hostname' in object.metadata.annotations))
+    message: "Services in user namespaces cannot set external-dns hostname annotations"
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: gateway-user-services
+spec:
+  policyName: gateway-user-services
+  validationActions: ["Deny"]
+  matchResources:
+    namespaceSelector:
+      matchLabels:
+        gateway.teapot.ovh/domain: exp.teapot.ovh
