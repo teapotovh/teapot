@@ -7,6 +7,10 @@ metadata:
 spec:
   replicas: 3
   template:
+    metadata:
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9090"
     spec:
       terminationGracePeriodSeconds: 30
       topologySpreadConstraints:
@@ -72,6 +76,8 @@ spec:
           containerPort: 24
         - name: managesieve
           containerPort: 4190
+        - name: metrics
+          containerPort: 9090
         volumeMounts:
         - name: config
           mountPath: /etc/sora/config.toml
