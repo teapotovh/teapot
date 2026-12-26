@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: ${USER}-serviceaccount-token
+  namespace: ${USER}
+  annotations:
+    kubernetes.io/service-account.name: ${USER}-serviceaccount
+type: kubernetes.io/service-account-token
