@@ -43,5 +43,5 @@ data:
   "header_checks": |-
     /^From:.*@sendmail\.teapot\.ovh/ PREPEND Reply-To: dump@sendmail.teapot.ovh
 
-  "prepend_pod.tmpl": |
+  "prepend_pod.tmpl": |-
     /^/ PREPEND X-Teapot-Mail-Pod: ${HOSTNAME}
