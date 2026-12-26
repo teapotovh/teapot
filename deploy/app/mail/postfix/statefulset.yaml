@@ -94,6 +94,10 @@ spec:
           subPath: main.cf
           readOnly: true
         - name: config
+          mountPath: /etc/postfix/header_checks
+          subPath: header_checks
+          readOnly: true
+        - name: config
           mountPath: /etc/postfix/ldap_domains.cf
           subPath: ldap_domains.cf
           readOnly: true

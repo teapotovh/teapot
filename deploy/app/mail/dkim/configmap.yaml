@@ -18,7 +18,9 @@ data:
     SigningTable  refile:/etc/opendkim/SigningTable
     RequireSafeKeys no
 
-    Canonicalization relaxed/simple
+    Canonicalization relaxed/relaxed
+    SignHeaders Date,From,Sender,Reply-To,Subject,To,Cc,Message-ID,MIME-Version,Content-Type,Content-Transfer-Encoding,Content-Disposition,Content-Language,In-Reply-To,References,Resent-Date,Resent-From,Resent-Sender,Resent-To,Resent-Cc,Resent-Message-ID,List-Id,List-Help,List-Unsubscribe,List-Unsubscribe-Post,List-Subscribe,List-Post,List-Owner,List-Archive
+    OversignHeaders From,Reply-To,Subject,To,Cc
 
     On-BadSignature   accept
     On-NoSignature    accept
