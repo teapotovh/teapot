@@ -6,7 +6,7 @@ require (
 	git.sr.ht/~bitfehler/brant v0.5.1
 	github.com/arhuman/bizkit v0.3.0
 	github.com/arran4/golang-ical v0.4.0
-	github.com/bazelbuild/rules_go v0.66.0
+	github.com/bazelbuild/rules_go v0.65.0
 	github.com/casbin/casbin/v3 v3.12.0
 	github.com/cenkalti/backoff/v5 v5.0.3
 	github.com/coreos/go-iptables v0.8.0

@@ -5,6 +5,12 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 10
+    ignore:
+      # rules_go 0.66.0 calls readlink in the bootstrap wrapper, which fails in
+      # the NixOS sandbox. Remove once a release includes the upstream fix.
+      - dependency-name: "rules_go"
+        versions:
+          - "0.66.0"
 
   - package-ecosystem: "gomod"
     directory: "/"
@@ -17,3 +23,8 @@ updates:
         update-types:
           - version-update:semver-minor
           - version-update:semver-major
+      # rules_go 0.66.0 calls readlink in the bootstrap wrapper, which fails in
+      # the NixOS sandbox. Remove once a release includes the upstream fix.
+      - dependency-name: "github.com/bazelbuild/rules_go"
+        versions:
+          - "0.66.0"
