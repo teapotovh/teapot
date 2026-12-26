@@ -26,7 +26,15 @@ data:
     level = "info"
 
     [database.write]
-    hosts = ["postgresql01-pgdog.storage"]
+    hosts = ["postgresql01-cluster-rw.storage"]
+    port = 5432
+    user = "${DB_USERNAME}"
+    password = "${DB_PASSWORD}"
+    name = "sora"
+    max_connections = 10
+
+    [database.read]
+    hosts = ["postgresql01-local.storage"]
     port = 5432
     user = "${DB_USERNAME}"
     password = "${DB_PASSWORD}"
