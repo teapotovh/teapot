@@ -21,12 +21,12 @@ func TestResolverHostServerRequest(t *testing.T) {
 
 	target, err := ResolverHost(req)
 	require.NoError(t, err)
-	require.NotNil(t, target.Endpoint)
-	require.Nil(t, target.JSON)
+	require.NotNil(t, target.endpoint)
+	require.Nil(t, target.json)
 
 	// Server-side requests do not carry a scheme, so the resulting location is
 	// a scheme-relative URL pointing at the origin root.
-	assert.Equal(t, "//example.com", *target.Endpoint)
+	assert.Equal(t, "//example.com", *target.endpoint)
 }
 
 func TestResolverHostAbsoluteURL(t *testing.T) {
@@ -36,10 +36,10 @@ func TestResolverHostAbsoluteURL(t *testing.T) {
 
 	target, err := ResolverHost(req)
 	require.NoError(t, err)
-	require.NotNil(t, target.Endpoint)
-	require.Nil(t, target.JSON)
+	require.NotNil(t, target.endpoint)
+	require.Nil(t, target.json)
 
-	assert.Equal(t, "https://calendar.example.com", *target.Endpoint)
+	assert.Equal(t, "https://calendar.example.com", *target.endpoint)
 }
 
 func TestResolverHostPath(t *testing.T) {
@@ -49,10 +49,10 @@ func TestResolverHostPath(t *testing.T) {
 
 	target, err := ResolverHostPath("/dav")(req)
 	require.NoError(t, err)
-	require.NotNil(t, target.Endpoint)
-	require.Nil(t, target.JSON)
+	require.NotNil(t, target.endpoint)
+	require.Nil(t, target.json)
 
-	assert.Equal(t, "https://files.example.com/dav", *target.Endpoint)
+	assert.Equal(t, "https://files.example.com/dav", *target.endpoint)
 }
 
 func TestResolverEndpoint(t *testing.T) {
@@ -62,10 +62,10 @@ func TestResolverEndpoint(t *testing.T) {
 
 	target, err := ResolverEndpoint("https://files.example.com/dav")(req)
 	require.NoError(t, err)
-	require.NotNil(t, target.Endpoint)
-	require.Nil(t, target.JSON)
+	require.NotNil(t, target.endpoint)
+	require.Nil(t, target.json)
 
-	assert.Equal(t, "https://files.example.com/dav", *target.Endpoint)
+	assert.Equal(t, "https://files.example.com/dav", *target.endpoint)
 }
 
 func TestWellKnownServeHTTP(t *testing.T) {
@@ -141,6 +141,32 @@ func TestWellKnownContent(t *testing.T) {
 
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 	assert.Equal(t, contentTypeJSON, resp.Header.Get(headerContentType))
+	assert.Equal(t, "*", resp.Header.Get(headerAccessControlAllowOrigin))
+
+	data, err := io.ReadAll(resp.Body)
+	require.NoError(t, err)
+
+	assert.Equal(t, string(body), string(data))
+}
+
+func TestWellKnownXML(t *testing.T) {
+	t.Parallel()
+
+	body := []byte(`<clientConfig version="1.1" />`)
+	wellKnown := WellKnown{
+		AutoconfigMail: ResolverXML(body),
+	}
+
+	req := httptest.NewRequest(http.MethodGet, Prefix+string(AutoconfigMail), nil)
+	rec := httptest.NewRecorder()
+
+	wellKnown.ServeHTTP(rec, req)
+
+	resp := rec.Result()
+	defer func() { _ = resp.Body.Close() }()
+
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	assert.Equal(t, contentTypeXML, resp.Header.Get(headerContentType))
 	assert.Equal(t, "*", resp.Header.Get(headerAccessControlAllowOrigin))
 
 	data, err := io.ReadAll(resp.Body)

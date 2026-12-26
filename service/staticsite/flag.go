@@ -38,6 +38,9 @@ func StaticSiteFlagSet() (*flag.FlagSet, func() Config) {
 	docsURL := fs.String("staticsite-docs-url", "https://docs.teapot.ovh/", "the documentation site URL")
 	matrixURL := fs.String("staticsite-matrix-url", "https://matrix.teapot.ovh", "the Matrix homeserver URL")
 	matrixServer := fs.String("staticsite-matrix-server", "matrix.teapot.ovh:443", "the Matrix server endpoint")
+	mailDomain := fs.String("staticsite-mail-domain", "teapot.ovh", "the mail domain for client autoconfiguration")
+	mailIMAP := fs.String("staticsite-mail-imap", "imap.teapot.ovh", "the IMAP hostname for client autoconfiguration")
+	mailSMTP := fs.String("staticsite-mail-smtp", "smtp.teapot.ovh", "the SMTP hostname for client autoconfiguration")
 
 	return fs, func() Config {
 		return Config{
@@ -54,6 +57,9 @@ func StaticSiteFlagSet() (*flag.FlagSet, func() Config) {
 				DocsURL:      *docsURL,
 				MatrixURL:    *matrixURL,
 				MatrixServer: *matrixServer,
+				MailDomain:   *mailDomain,
+				MailIMAP:     *mailIMAP,
+				MailSMTP:     *mailSMTP,
 			},
 		}
 	}

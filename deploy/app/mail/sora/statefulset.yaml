@@ -5,7 +5,7 @@ metadata:
   annotations:
     reloader.stakater.com/auto: "true"
 spec:
-  replicas: 1
+  replicas: 3
   template:
     spec:
       terminationGracePeriodSeconds: 30
@@ -16,16 +16,6 @@ spec:
         nodeTaintsPolicy: Honor
         labelSelector:
           matchLabels: {}
-      affinity:
-        # TODO: remove when we actually go into prod
-        nodeAffinity:
-          requiredDuringSchedulingIgnoredDuringExecution:
-            nodeSelectorTerms:
-            - matchExpressions:
-              - key: kubernetes.io/hostname
-                operator: NotIn
-                values:
-                - kube02.prod.infra.teapot.ovh
       initContainers:
       - name: configure-sora
         image: mirror.gcr.io/dibi/envsubst

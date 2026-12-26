@@ -16,26 +16,30 @@ const (
 	headerAccessControlAllowOrigin = "Access-Control-Allow-Origin"
 	headerContentType              = "Content-Type"
 	contentTypeJSON                = "application/json"
+	contentTypeXML                 = "application/xml"
 )
 
-// ErrInvalidTarget reports a target that does not set exactly one field.
+// ErrInvalidTarget reports a target that was not built by a well-known helper.
 var ErrInvalidTarget = errors.New("invalid well-known target")
 
 type Service string
 
 const (
-	Caldav       Service = "caldav"
-	Webdav       Service = "webdav"
-	MatrixServer Service = "matrix/server"
-	MatrixClient Service = "matrix/client"
+	Caldav         Service = "caldav"
+	Webdav         Service = "webdav"
+	MatrixServer   Service = "matrix/server"
+	MatrixClient   Service = "matrix/client"
+	AutoconfigMail Service = "autoconfig/mail/config-v1.1.xml"
 )
 
-// Target is a well-known response. Set exactly one field.
+// XML is an XML well-known response body.
+type XML []byte
+
+// Target is a well-known response. Build it with a resolver helper.
 type Target struct {
-	// Endpoint is the redirect target.
-	Endpoint *string
-	// JSON is the response body.
-	JSON *json.RawMessage
+	endpoint *string
+	json     *json.RawMessage
+	xml      *XML
 }
 
 // Resolver returns the target for a well-known service.
@@ -89,19 +93,36 @@ func (h WellKnown) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	switch {
-	case target.Endpoint != nil && target.JSON == nil:
-		http.Redirect(w, r, *target.Endpoint, http.StatusPermanentRedirect)
-	case target.JSON != nil && target.Endpoint == nil:
-		w.Header().Set(headerContentType, contentTypeJSON)
-
-		if _, err := w.Write(*target.JSON); err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
+	if err := serveTarget(w, r, target); err != nil {
+		if errors.Is(err, ErrInvalidTarget) {
+			err = fmt.Errorf("serving well-known service %q: %w", service, err)
 		}
-	default:
-		err := fmt.Errorf("serving well-known service %q: %w", service, ErrInvalidTarget)
+
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
+}
+
+func serveTarget(w http.ResponseWriter, r *http.Request, target Target) error {
+	switch {
+	case target.endpoint != nil:
+		http.Redirect(w, r, *target.endpoint, http.StatusPermanentRedirect)
+	case target.json != nil:
+		w.Header().Set(headerContentType, contentTypeJSON)
+
+		if _, err := w.Write(*target.json); err != nil {
+			return fmt.Errorf("error while writing well-known JSON target: %w", err)
+		}
+	case target.xml != nil:
+		w.Header().Set(headerContentType, contentTypeXML)
+
+		if _, err := w.Write(*target.xml); err != nil {
+			return fmt.Errorf("error while writing well-known XML target: %w", err)
+		}
+	default:
+		return ErrInvalidTarget
+	}
+
+	return nil
 }
 
 // ResolverHost redirects to the request host.
@@ -112,7 +133,7 @@ var ResolverHost Resolver = func(r *http.Request) (Target, error) {
 	}
 	endpoint := url.String()
 
-	return Target{Endpoint: &endpoint}, nil
+	return Target{endpoint: &endpoint}, nil
 }
 
 // ResolverHostPath returns a resolver that redirects to path on the request host.
@@ -125,20 +146,29 @@ func ResolverHostPath(path string) Resolver {
 		}
 		endpoint := url.String()
 
-		return Target{Endpoint: &endpoint}, nil
+		return Target{endpoint: &endpoint}, nil
 	}
 }
 
 // ResolverEndpoint returns a resolver that redirects to endpoint.
 func ResolverEndpoint(endpoint string) Resolver {
 	return func(*http.Request) (Target, error) {
-		return Target{Endpoint: &endpoint}, nil
+		return Target{endpoint: &endpoint}, nil
 	}
 }
 
 // ResolverJSON returns a resolver that serves body as JSON.
 func ResolverJSON(body json.RawMessage) Resolver {
 	return func(*http.Request) (Target, error) {
-		return Target{JSON: &body}, nil
+		return Target{json: &body}, nil
+	}
+}
+
+// ResolverXML returns a resolver that serves body as XML.
+func ResolverXML(body []byte) Resolver {
+	xmlBody := XML(body)
+
+	return func(*http.Request) (Target, error) {
+		return Target{xml: &xmlBody}, nil
 	}
 }

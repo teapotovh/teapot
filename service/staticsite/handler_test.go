@@ -249,6 +249,42 @@ func TestWellKnownMatrix(t *testing.T) {
 	}
 }
 
+func TestWellKnownMailAutoconfig(t *testing.T) {
+	t.Parallel()
+
+	site := newTestSite(t, map[string]testFile{})
+
+	recorder := serve(t, site, http.MethodGet, "/.well-known/autoconfig/mail/config-v1.1.xml", nil)
+
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusOK)
+	}
+
+	if got := recorder.Header().Get("Content-Type"); got != "application/xml" {
+		t.Fatalf("Content-Type = %q, want %q", got, "application/xml")
+	}
+
+	if got := recorder.Header().Get("Access-Control-Allow-Origin"); got != "*" {
+		t.Fatalf("Access-Control-Allow-Origin = %q, want %q", got, "*")
+	}
+
+	body := recorder.Body.String()
+	for _, want := range []string{
+		`<clientConfig version="1.1">`,
+		`<domain>teapot.ovh</domain>`,
+		`<hostname>imap.teapot.ovh</hostname>`,
+		`<port>993</port>`,
+		`<hostname>smtp.teapot.ovh</hostname>`,
+		`<port>465</port>`,
+		`<username>%EMAILLOCALPART%</username>`,
+		`<authentication>password-cleartext</authentication>`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("autoconfig body does not contain %q:\n%s", want, body)
+		}
+	}
+}
+
 func TestWellKnownRedirects(t *testing.T) {
 	t.Parallel()
 
@@ -615,6 +651,9 @@ func testWellKnownConfig() WellKnownConfig {
 		DocsURL:      "https://docs.teapot.ovh/",
 		MatrixURL:    "https://matrix.teapot.ovh",
 		MatrixServer: "matrix.teapot.ovh:443",
+		MailDomain:   "teapot.ovh",
+		MailIMAP:     "imap.teapot.ovh",
+		MailSMTP:     "smtp.teapot.ovh",
 	}
 }
 
