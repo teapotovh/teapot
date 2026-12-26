@@ -15,3 +15,4 @@ resources:
 - service.yaml
 - configmap.yaml
 - httproute.yaml
+- listenerset.yaml

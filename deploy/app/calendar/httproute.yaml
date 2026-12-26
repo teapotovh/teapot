@@ -4,7 +4,8 @@ metadata:
   name: httproute
 spec:
   parentRefs:
-  - name: gateway
+  - kind: ListenerSet
+    name: calendar-listenerset
   hostnames:
   - calendar.teapot.ovh
   rules:

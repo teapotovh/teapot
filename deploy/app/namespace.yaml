@@ -3,4 +3,6 @@ kind: Namespace
 metadata:
   annotations:
     kustomize.toolkit.fluxcd.io/prune: disabled
+  labels:
+    gateway.teapot.ovh/domain: teapot.ovh
   name: app

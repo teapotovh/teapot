@@ -13,6 +13,7 @@ resources:
 - deployment.yaml
 - service.yaml
 - httproute.yaml
+- listenerset.yaml
 - secret.yaml
 - cronjob.yaml
 

@@ -34,6 +34,8 @@ spec:
         - --acme-http01-solver-image=quay.io/jetstack/cert-manager-acmesolver:v1.22.0
         - --max-concurrent-challenges=60
         - --enable-gateway-api
+        - --enable-gateway-api-listenerset
+        - --feature-gates=ListenerSets=true
         ports:
         - containerPort: 9402
           name: http-metrics
