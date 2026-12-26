@@ -109,6 +109,12 @@ data:
     tls_cert_file = "/etc/sora/tls/tls.crt"
     tls_key_file = "/etc/sora/tls/tls.key"
 
+    [[server]]
+    type = "metrics"
+    name = "metrics"
+    addr = ":9090"
+    path = "/metrics"
+
     [admin_cli]
     import_message_limit = "50mb"
     # Keep this final comment: the TOML parser needs a terminated last line.
