@@ -15,3 +15,4 @@ resources:
 - service.yaml
 - secret.yaml
 - httproute.yaml
+- listenerset.yaml

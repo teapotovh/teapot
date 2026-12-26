@@ -4,7 +4,8 @@ metadata:
   name: httproute
 spec:
   parentRefs:
-  - name: gateway
+  - kind: ListenerSet
+    name: vaultwarden-listenerset
   hostnames:
   - vault.teapot.ovh
   rules:

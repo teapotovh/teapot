@@ -4,8 +4,8 @@ metadata:
   name: httproute
 spec:
   parentRefs:
-  - name: gateway
-    namespace: app
+  - kind: ListenerSet
+    name: grafana-listenerset
   hostnames:
   - grafana.teapot.ovh
   rules:

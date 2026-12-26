@@ -16,3 +16,4 @@ resources:
 - service.yaml
 - cronjob.yaml
 - httproute.yaml
+- listenerset.yaml

@@ -4,7 +4,8 @@ metadata:
   name: httproute
 spec:
   parentRefs:
-  - name: gateway
+  - kind: ListenerSet
+    name: kontakte-listenerset
   hostnames:
   - user.teapot.ovh
   rules:

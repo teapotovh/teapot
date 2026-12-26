@@ -1,0 +1,19 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: ListenerSet
+metadata:
+  name: listenerset
+  annotations:
+    acme.cert-manager.io/http01-parentreffallback: "true"
+spec:
+  parentRef:
+    name: gateway
+    namespace: app
+  listeners:
+  - name: https
+    protocol: HTTPS
+    port: 443
+    hostname: teapot.ovh
+    tls:
+      mode: Terminate
+      certificateRefs:
+      - name: teapot-ovh-tls
