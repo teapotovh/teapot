@@ -30,8 +30,8 @@ spec:
         from: Selector
         selector:
           matchExpressions:
-          - key: kubernetes.io/metadata.name
+          - key: gateway.teapot.ovh/domain
             operator: In
             values:
-            - app
-            - cert-manager
+            - exp.teapot.ovh
+            - teapot.ovh
