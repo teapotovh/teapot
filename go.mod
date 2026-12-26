@@ -58,10 +58,10 @@ require (
 	golang.zx2c4.com/wireguard/wgctrl v0.0.0-20241231184526-a9ab2273dd10
 	google.golang.org/grpc v1.85.0
 	google.golang.org/protobuf v1.36.12
-	k8s.io/api v0.37.3
-	k8s.io/apiextensions-apiserver v0.37.3
+	k8s.io/api v0.37.4
+	k8s.io/apiextensions-apiserver v0.37.4
 	k8s.io/apimachinery v0.37.4
-	k8s.io/client-go v0.37.3
+	k8s.io/client-go v0.37.4
 	k8s.io/klog/v2 v2.140.0
 	k8s.io/kube-openapi v0.0.0-20260721132016-d427ff9ee9ad
 	maragu.dev/gomponents v1.4.0
@@ -183,8 +183,8 @@ require (
 	gopkg.in/inf.v0 v0.9.1 // indirect
 	gopkg.in/ini.v1 v1.67.3 // indirect
 	honnef.co/go/tools v0.8.2 // indirect
-	k8s.io/apiserver v0.37.3 // indirect
-	k8s.io/component-base v0.37.3 // indirect
+	k8s.io/apiserver v0.37.4 // indirect
+	k8s.io/component-base v0.37.4 // indirect
 	k8s.io/utils v0.0.0-20260707023825-cf1189d6abe3 // indirect
 	mvdan.cc/gofumpt v0.12.0 // indirect
 	mvdan.cc/xurls/v2 v2.6.0 // indirect
