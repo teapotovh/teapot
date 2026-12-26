@@ -23,6 +23,7 @@ data:
 
     smtpd_relay_restrictions = permit_mynetworks, reject
     smtpd_sender_restrictions = check_sender_access regexp:/etc/postfix/sender_access, reject
+    smtpd_data_restrictions = check_sender_access regexp:/etc/postfix/prepend_pod
 
     milter_default_action = reject
     smtpd_milters = inet:sendmail-dkim-server:8891
@@ -41,3 +42,6 @@ data:
     /@sendmail\.teapot\.ovh$/  OK
   "header_checks": |-
     /^From:.*@sendmail\.teapot\.ovh/ PREPEND Reply-To: dump@sendmail.teapot.ovh
+
+  "prepend_pod.tmpl": |-
+    /^/ PREPEND X-Teapot-Mail-Pod: ${HOSTNAME}

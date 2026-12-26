@@ -107,6 +107,7 @@ data:
     smtpd_sasl_type = cyrus
     smtpd_sasl_path = smtpd
     smtpd_sasl_auth_enable = yes
+    smtpd_sasl_authenticated_header = yes
     smtpd_relay_restrictions = permit_mynetworks, permit_sasl_authenticated, reject_unauth_destination
 
     # Client rate limits
@@ -122,6 +123,9 @@ data:
     # apply dkim to internal messages aswell, such as bounces
     internal_mail_filter_classes = bounce
     always_add_missing_headers = yes
+    header_checks = regexp:/etc/postfix/header_checks
+    mime_header_checks =
+    nested_header_checks =
 
     smtp_tls_security_level = may
     smtp_tls_note_starttls_offer = yes
@@ -189,6 +193,9 @@ data:
     pwcheck_method: saslauthd
     mech_list: PLAIN LOGIN
     saslauthd_path: /var/run/saslauthd/mux
+
+  "header_checks.tmpl": |
+    /^From:/ PREPEND X-Teapot-Mail-Pod: ${HOSTNAME}
 
   "saslauthd.conf.tmpl": |
     ldap_servers: ldap://bottin-server.storage:389

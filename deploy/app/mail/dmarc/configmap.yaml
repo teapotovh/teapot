@@ -13,3 +13,4 @@ data:
     SoftwareHeader true
     SPFIgnoreResults true
     SPFSelfValidate true
+    IgnoreAuthenticatedClients true

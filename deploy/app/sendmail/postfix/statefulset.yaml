@@ -36,6 +36,27 @@ spec:
                 values:
                 - kube03.prod.infra.teapot.ovh
                 - kube04.prod.infra.teapot.ovh
+      initContainers:
+      - name: configure-postfix
+        image: mirror.gcr.io/dibi/envsubst
+        command:
+        - sh
+        - -c
+        - |
+          for f in /template/*; do
+            [ -f "$f" ] || continue
+            base=$(basename "$f")
+            if [ "${base##*.}" = "tmpl" ]; then
+              envsubst < "$f" > "/etc/postfix/${base%.tmpl}"
+            else
+              cp "$f" "/etc/postfix/$base"
+            fi
+          done
+        volumeMounts:
+        - name: template
+          mountPath: /template
+        - name: config
+          mountPath: /etc/postfix
       containers:
       - name: postfix
         image: ghcr.io/teapotovh/postfix:latest
@@ -58,6 +79,10 @@ spec:
         - name: config
           mountPath: /etc/postfix/header_checks
           subPath: header_checks
+          readOnly: true
+        - name: config
+          mountPath: /etc/postfix/prepend_pod
+          subPath: prepend_pod
           readOnly: true
         - name: logs
           mountPath: /var/log/postfix
@@ -86,9 +111,11 @@ spec:
         - --postfix.logfile_path=/var/log/postfix/mail.log
         - --postfix.showq_path=/var/spool/postfix/public/showq
       volumes:
-      - name: config
+      - name: template
         configMap:
           name: config
+      - name: config
+        emptyDir: {}
       - name: logs
         emptyDir: {}
 
