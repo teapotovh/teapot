@@ -1,0 +1,5 @@
+Run the script with an admin kubeconfig:
+
+./deploy/user/kubeconfig.sh <user>
+
+The script writes a kubeconfig for the user service account.
