@@ -51,6 +51,10 @@ metadata:
   name: gateway-user-http-routes
 spec:
   failurePolicy: Fail
+  matchConditions:
+  - name: exclude-cert-manager
+    expression: >-
+      request.userInfo.username != 'system:serviceaccount:cert-manager:cert-manager-serviceaccount'
   matchConstraints:
     resourceRules:
     - apiGroups: ["gateway.networking.k8s.io"]
