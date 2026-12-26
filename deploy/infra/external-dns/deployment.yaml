@@ -48,6 +48,7 @@ spec:
         - --source=crd
         - --source=service
         - --source=gateway-httproute
+        - --gateway-listener-sets
         - --provider=ovh
         - --domain-filter=teapot.ovh
         - "--annotation-filter=external-dns.teapot.ovh/instance notin (cappuccino.ovh)"
@@ -154,6 +155,7 @@ spec:
         - --source=crd
         - --source=service
         - --source=gateway-httproute
+        - --gateway-listener-sets
         - --provider=ovh
         - --domain-filter=cappuccino.ovh
         - "--annotation-filter=external-dns.teapot.ovh/instance notin (teapot.ovh)"
