@@ -9,6 +9,25 @@ spec:
   hostnames:
   - grafana.teapot.ovh
   rules:
+  - matches:
+    - path:
+        type: Exact
+        value: /user/password/send-reset-email
+    - path:
+        type: Exact
+        value: /user/password/reset
+    - path:
+        type: Exact
+        value: /api/user/password/send-reset-email
+    - path:
+        type: Exact
+        value: /api/user/password/reset
+    filters:
+    - type: ExtensionRef
+      extensionRef:
+        group: gateway.envoyproxy.io
+        kind: HTTPRouteFilter
+        name: grafana-return-403
   - backendRefs:
     - group: ""
       kind: Service

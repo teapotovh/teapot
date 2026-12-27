@@ -15,4 +15,5 @@ resources:
 - service.yaml
 - configmap.yaml
 - httproute.yaml
+- httproutefilter.yaml
 - listenerset.yaml

@@ -2523,3 +2523,7 @@ data:
     grafana_admin = true
     # The Grafana organization database id, optional, if left out the default org (id 1) will be used
     # org_id = 1
+
+    [[servers.group_mappings]]
+    group_dn = "cn=grafana,ou=accesses,dc=teapot,dc=ovh"
+    org_role = "Editor"
