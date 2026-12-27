@@ -22,7 +22,8 @@ var (
 	ErrInvalidCredentials = errors.New("invalid credentials")
 )
 
-const queryFrom = "from"
+// QueryFrom is the query parameter that holds the path to return to after login.
+const QueryFrom = "from"
 
 // localPath reports whether raw is a local path, rejecting external URLs.
 func localPath(raw string) bool {
@@ -30,7 +31,7 @@ func localPath(raw string) bool {
 }
 
 func (wa *WebAuth) redirectPath(r *http.Request, auth httpauth.Auth) string {
-	if from := r.FormValue(queryFrom); localPath(from) {
+	if from := r.FormValue(QueryFrom); localPath(from) {
 		return from
 	}
 
@@ -75,7 +76,7 @@ func (wa *WebAuth) Login(w http.ResponseWriter, r *http.Request) (ui.Component, 
 		}
 
 		component := login{
-			path: wa.loginPath, from: r.URL.Query().Get(queryFrom), resetURL: wa.ResetPasswordURL()}
+			path: wa.loginPath, from: r.URL.Query().Get(QueryFrom), resetURL: wa.ResetPasswordURL()}
 
 		return webhandler.NewPage(
 			pagetitle.Title("Login", wa.app),
@@ -156,7 +157,7 @@ func (l login) Render(ctx ui.Context) g.Node {
 			hx.Swap("innerHTML"),
 			g.Attr("hx-target-error", "#"+errorContainerID),
 
-			g.If(l.from != "", h.Input(h.Type("hidden"), h.Name(queryFrom), h.Value(l.from))),
+			g.If(l.from != "", h.Input(h.Type("hidden"), h.Name(QueryFrom), h.Value(l.from))),
 			components.Input(ctx, "username", "text", "Username"),
 			components.Input(ctx, "password", "password", "Password"),
 			h.Div(h.Class("buttons"),

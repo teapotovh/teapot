@@ -1,11 +1,15 @@
 package staticsite
 
 import (
+	"context"
 	"encoding/json"
 	"encoding/xml"
 	"fmt"
 	"log/slog"
 	"net/http"
+
+	zitadeloidc "github.com/zitadel/oidc/v3/pkg/oidc"
+	"github.com/zitadel/oidc/v3/pkg/op"
 
 	"github.com/teapotovh/teapot/lib/fs"
 	"github.com/teapotovh/teapot/lib/httplog"
@@ -35,6 +39,16 @@ type WellKnownConfig struct {
 	MailIMAP string
 	// MailSMTP is the SMTP hostname for client autoconfiguration.
 	MailSMTP string
+	// OIDCIssuer is the OpenID Connect issuer.
+	OIDCIssuer string
+	// OIDCAuthorizationEndpoint is the OpenID Connect authorization endpoint.
+	OIDCAuthorizationEndpoint string
+	// OIDCTokenEndpoint is the OpenID Connect token endpoint.
+	OIDCTokenEndpoint string
+	// OIDCUserinfoEndpoint is the OpenID Connect userinfo endpoint.
+	OIDCUserinfoEndpoint string
+	// OIDCJWKSURI is the OpenID Connect JSON Web Key Set URI.
+	OIDCJWKSURI string
 }
 
 type mailAutoconfig struct {
@@ -204,12 +218,36 @@ func newWellKnown(config WellKnownConfig) (wellknown.WellKnown, error) {
 		return nil, fmt.Errorf("could not encode mail autoconfig target: %w", err)
 	}
 
+	oidc := oidcConfiguration{
+		issuer:                config.OIDCIssuer,
+		authorizationEndpoint: config.OIDCAuthorizationEndpoint,
+		tokenEndpoint:         config.OIDCTokenEndpoint,
+		userinfoEndpoint:      config.OIDCUserinfoEndpoint,
+		jwksURI:               config.OIDCJWKSURI,
+	}
+
+	ctx := op.ContextWithIssuer(context.Background(), config.OIDCIssuer)
+	oidcDiscovery := op.CreateDiscoveryConfig(ctx, oidc, oidc)
+	oidcDiscovery.ResponseTypesSupported = []string{string(zitadeloidc.ResponseTypeCode)}
+	oidcDiscovery.GrantTypesSupported = []zitadeloidc.GrantType{
+		zitadeloidc.GrantTypeCode,
+		zitadeloidc.GrantTypeRefreshToken,
+	}
+	oidcDiscovery.ScopesSupported = append(oidcDiscovery.ScopesSupported, "groups")
+	oidcDiscovery.ClaimsSupported = append(oidcDiscovery.ClaimsSupported, "groups")
+
+	discovery, err := json.Marshal(oidcDiscovery)
+	if err != nil {
+		return nil, fmt.Errorf("could not encode OIDC discovery target: %w", err)
+	}
+
 	return wellknown.WellKnown{
-		wellknown.Caldav:         wellknown.ResolverEndpoint(config.CalendarURL),
-		wellknown.Webdav:         wellknown.ResolverEndpoint(config.WebDavURL),
-		wellknown.MatrixServer:   wellknown.ResolverJSON(json.RawMessage(server)),
-		wellknown.MatrixClient:   wellknown.ResolverJSON(json.RawMessage(client)),
-		wellknown.AutoconfigMail: wellknown.ResolverXML(autoconfig),
+		wellknown.Caldav:              wellknown.ResolverEndpoint(config.CalendarURL),
+		wellknown.Webdav:              wellknown.ResolverEndpoint(config.WebDavURL),
+		wellknown.MatrixServer:        wellknown.ResolverJSON(json.RawMessage(server)),
+		wellknown.MatrixClient:        wellknown.ResolverJSON(json.RawMessage(client)),
+		wellknown.AutoconfigMail:      wellknown.ResolverXML(autoconfig),
+		wellknown.OpenIDConfiguration: wellknown.ResolverJSON(json.RawMessage(discovery)),
 	}, nil
 }
 

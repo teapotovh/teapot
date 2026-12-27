@@ -8,12 +8,14 @@ import (
 	"github.com/teapotovh/teapot/lib/httpauth"
 	"github.com/teapotovh/teapot/lib/httplog"
 	"github.com/teapotovh/teapot/lib/ldap"
+	ldapusers "github.com/teapotovh/teapot/lib/ldap/users"
 	"github.com/teapotovh/teapot/lib/run"
 	"github.com/teapotovh/teapot/lib/sendmail"
 	"github.com/teapotovh/teapot/lib/tmplstring"
 	"github.com/teapotovh/teapot/lib/ui"
 	"github.com/teapotovh/teapot/lib/webauth"
 	"github.com/teapotovh/teapot/lib/webhandler"
+	koidc "github.com/teapotovh/teapot/service/kontakte/oidc"
 )
 
 // Kontakte is the kontakte HTTP server that renders web pages for users to
@@ -25,6 +27,7 @@ type Kontakte struct {
 	webHandler       *webhandler.WebHandler
 	ldapFactory      *ldap.Factory
 	webAuth          *webauth.WebAuth
+	oidc             *koidc.OIDC
 	mailer           *sendmail.Queue
 	recoveryMailTmpl *tmplstring.TMPL[recoveryMailData]
 }
@@ -34,6 +37,7 @@ type KontakteConfig struct {
 	WebHandler webhandler.WebHandlerConfig
 	LDAP       ldap.LDAPConfig
 	WebAuth    webauth.WebAuthConfig
+	OIDC       OIDCConfig
 	Mail       sendmail.SendMailConfig
 }
 
@@ -82,6 +86,30 @@ func NewKontakte(config KontakteConfig, logger *slog.Logger) (*Kontakte, error) 
 
 	queue := sendmail.NewQueue(mailer, logger.With("component", "sendmail"))
 
+	clients := make(map[string]koidc.OIDCClientConfig, len(config.OIDC.Clients))
+	for id, client := range config.OIDC.Clients {
+		clients[id] = koidc.OIDCClientConfig{
+			ID:              id,
+			Name:            client.Name,
+			ApplicationType: client.ApplicationType,
+			Secret:          client.Secret,
+			RedirectURIs:    client.RedirectURIs,
+		}
+	}
+
+	oidc, err := koidc.NewOIDC(
+		koidc.OIDCConfig{
+			Issuer:   config.OIDC.Issuer,
+			Secret:   config.OIDC.Secret,
+			Clients:  clients,
+			LoginURL: OIDCAuthenticateURL,
+		},
+		ldapusers.NewDirect(ldapFactory),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("error while constructing OIDC provider: %w", err)
+	}
+
 	kontakte := Kontakte{
 		logger: logger,
 
@@ -89,6 +117,7 @@ func NewKontakte(config KontakteConfig, logger *slog.Logger) (*Kontakte, error) 
 		webHandler:       webHandler,
 		ldapFactory:      ldapFactory,
 		webAuth:          webAuth,
+		oidc:             oidc,
 		mailer:           queue,
 		recoveryMailTmpl: recoveryMailTmpl,
 	}
@@ -120,6 +149,16 @@ func (k *Kontakte) Handler(prefix string) http.Handler {
 
 	mux.Handle(PathLogin, k.webHandler.Adapt(k.webAuth.Login))
 	mux.Handle(PathLogout, k.webHandler.Adapt(k.webAuth.Logout))
+
+	oidcMux := http.NewServeMux()
+	oidcMux.Handle(PathOIDCAuthenticate, k.webHandler.Adapt(k.OIDCAuthenticate))
+	oidcMux.Handle(PathOIDCAuthorize, k.webHandler.AdaptHTTP(k.OIDCAuthorize))
+	oidcMux.Handle(PathOIDCAuthorizeCallback, k.webHandler.AdaptHTTP(k.OIDCAuthorizeCallback))
+	oidcMux.Handle(PathOIDCToken, k.webHandler.AdaptHTTP(k.OIDCToken))
+	oidcMux.Handle(PathOIDCUserInfo, k.webHandler.AdaptHTTP(k.OIDCUserInfo))
+	oidcMux.Handle(PathOIDCKeys, k.webHandler.AdaptHTTP(k.OIDCKeys))
+
+	mux.Handle(PathOIDCPrefix+"/", k.oidc.Middleware(oidcMux))
 
 	mux.Handle(PathRecover, k.webHandler.Adapt(k.RecoverPasswd))
 

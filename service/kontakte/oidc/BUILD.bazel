@@ -1,0 +1,34 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "oidc",
+    srcs = [
+        "client.go",
+        "oidc.go",
+        "store.go",
+        "token.go",
+    ],
+    importpath = "github.com/teapotovh/teapot/service/kontakte/oidc",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//lib/ldap/users",
+        "@com_github_go_jose_go_jose_v4//:go-jose",
+        "@com_github_go_ldap_ldap_v3//:ldap",
+        "@com_github_golang_jwt_jwt_v5//:jwt",
+        "@com_github_zitadel_oidc_v3//pkg/oidc",
+        "@com_github_zitadel_oidc_v3//pkg/op",
+        "@org_golang_x_text//language",
+    ],
+)
+
+go_test(
+    name = "oidc_test",
+    srcs = ["oidc_test.go"],
+    embed = [":oidc"],
+    deps = [
+        "//lib/ldap",
+        "@com_github_stretchr_testify//require",
+        "@com_github_zitadel_oidc_v3//pkg/oidc",
+        "@com_github_zitadel_oidc_v3//pkg/op",
+    ],
+)

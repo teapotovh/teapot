@@ -3,6 +3,7 @@ package staticsite
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -282,6 +283,60 @@ func TestWellKnownMailAutoconfig(t *testing.T) {
 		if !strings.Contains(body, want) {
 			t.Fatalf("autoconfig body does not contain %q:\n%s", want, body)
 		}
+	}
+}
+
+func TestWellKnownOIDC(t *testing.T) {
+	t.Parallel()
+
+	site := newTestSite(t, map[string]testFile{})
+	config := testWellKnownConfig()
+
+	recorder := serve(t, site, http.MethodGet, "/.well-known/openid-configuration", nil)
+
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusOK)
+	}
+
+	if got := recorder.Header().Get("Content-Type"); got != "application/json" {
+		t.Fatalf("Content-Type = %q, want %q", got, "application/json")
+	}
+
+	if got := recorder.Header().Get("Access-Control-Allow-Origin"); got != "*" {
+		t.Fatalf("Access-Control-Allow-Origin = %q, want %q", got, "*")
+	}
+
+	var body map[string]any
+	if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil {
+		t.Fatalf("invalid discovery JSON: %v", err)
+	}
+
+	if got := body["issuer"]; got != config.OIDCIssuer {
+		t.Fatalf("issuer = %v, want %q", got, config.OIDCIssuer)
+	}
+
+	if got := body["authorization_endpoint"]; got != config.OIDCAuthorizationEndpoint {
+		t.Fatalf("authorization_endpoint = %v, want %q", got, config.OIDCAuthorizationEndpoint)
+	}
+
+	if got := body["token_endpoint"]; got != config.OIDCTokenEndpoint {
+		t.Fatalf("token_endpoint = %v, want %q", got, config.OIDCTokenEndpoint)
+	}
+
+	if got := body["userinfo_endpoint"]; got != config.OIDCUserinfoEndpoint {
+		t.Fatalf("userinfo_endpoint = %v, want %q", got, config.OIDCUserinfoEndpoint)
+	}
+
+	if got := body["jwks_uri"]; got != config.OIDCJWKSURI {
+		t.Fatalf("jwks_uri = %v, want %q", got, config.OIDCJWKSURI)
+	}
+
+	if got := fmt.Sprint(body["response_types_supported"]); got != "[code]" {
+		t.Fatalf("response_types_supported = %v, want [code]", got)
+	}
+
+	if got := fmt.Sprint(body["grant_types_supported"]); got != "[authorization_code refresh_token]" {
+		t.Fatalf("grant_types_supported = %v, want [authorization_code refresh_token]", got)
 	}
 }
 
@@ -645,15 +700,20 @@ func (f *fakeFile) Stat() (remotefiles.Inode, error) {
 }
 
 func testWellKnownConfig() WellKnownConfig {
-	return WellKnownConfig{
-		CalendarURL:  "https://calendar.teapot.ovh",
-		WebDavURL:    "https://files.teapot.ovh/dav",
-		DocsURL:      "https://docs.teapot.ovh/",
-		MatrixURL:    "https://matrix.teapot.ovh",
-		MatrixServer: "matrix.teapot.ovh:443",
-		MailDomain:   "teapot.ovh",
-		MailIMAP:     "imap.teapot.ovh",
-		MailSMTP:     "smtp.teapot.ovh",
+	return WellKnownConfig{ //nolint:gosec // Public OIDC endpoint URLs.
+		CalendarURL:               "https://calendar.teapot.ovh",
+		WebDavURL:                 "https://files.teapot.ovh/dav",
+		DocsURL:                   "https://docs.teapot.ovh/",
+		MatrixURL:                 "https://matrix.teapot.ovh",
+		MatrixServer:              "matrix.teapot.ovh:443",
+		MailDomain:                "teapot.ovh",
+		MailIMAP:                  "imap.teapot.ovh",
+		MailSMTP:                  "smtp.teapot.ovh",
+		OIDCIssuer:                "https://teapot.ovh",
+		OIDCAuthorizationEndpoint: "https://user.teapot.ovh/oidc/authorize",
+		OIDCTokenEndpoint:         "https://user.teapot.ovh/oidc/oauth/token",
+		OIDCUserinfoEndpoint:      "https://user.teapot.ovh/oidc/userinfo",
+		OIDCJWKSURI:               "https://user.teapot.ovh/oidc/keys",
 	}
 }
 

@@ -49,6 +49,15 @@ func TestCacheRefresh(t *testing.T) {
 		t.Fatal("UID(carol) is cached, want no entry")
 	}
 
+	user, err := cache.Get(context.Background(), "Alice")
+	if err != nil || user.Username != "alice" || user.UID != 1000 {
+		t.Fatalf("Get(Alice) = (%#v, %v), want alice with UID 1000", user, err)
+	}
+
+	if _, err := cache.Get(context.Background(), "carol"); !errors.Is(err, ldap.ErrEntityNotFound) {
+		t.Fatalf("Get(carol) error = %v, want %v", err, ldap.ErrEntityNotFound)
+	}
+
 	list, err := cache.List(context.Background())
 	if err != nil {
 		t.Fatalf("List: %v", err)

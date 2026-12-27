@@ -45,6 +45,21 @@ spec:
             secretKeyRef:
               name: kontakte-secrets
               key: jwt
+        - name: OIDC_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: kontakte-oidc-token
+              key: token
+        - name: IMMICH_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: kontakte-oidc-clients
+              key: immich
+        - name: MATRIX_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: kontakte-oidc-clients
+              key: matrix
         ports:
         - name: http
           containerPort: 8145
