@@ -1,2 +1,6 @@
 #!/command/with-contenv sh
-exec syslogd -n -O /dev/stdout
+
+# Keep the full mail.* stream in /var/log/postfix/mail.log for
+# postfix_exporter. On stdout, keep only per-queue messages (queue ID
+# prefixed) and rejected mail.
+syslogd -n 2>&1 | grep --line-buffered -E '\]: [0-9A-F]+:|NOQUEUE: reject:'
