@@ -9,8 +9,6 @@ images:
   newTag: latest
 - name: ghcr.io/teapotovh/ccmd
   newTag: latest
-- name: ghcr.io/teapotovh/desecd
-  newTag: latest
 - name: ghcr.io/teapotovh/searchd
   newTag: latest
 - name: ghcr.io/teapotovh/files-garbagecollectord
@@ -20,8 +18,6 @@ images:
 - name: ghcr.io/teapotovh/kontakted
   newTag: latest
 - name: ghcr.io/teapotovh/loadbalancerd
-  newTag: latest
-- name: ghcr.io/teapotovh/logd
   newTag: latest
 - name: ghcr.io/teapotovh/netd
   newTag: latest
