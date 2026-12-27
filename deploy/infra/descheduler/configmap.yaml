@@ -6,7 +6,7 @@ data:
   policy.yaml: |-
     apiVersion: "descheduler/v1alpha2"
     kind: "DeschedulerPolicy"
-    maxNoOfPodsToEvictPerNode: 1
+    maxNoOfPodsToEvictPerNode: 5
     profiles:
       - name: spread
         pluginConfig:
