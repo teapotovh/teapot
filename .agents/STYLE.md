@@ -19,9 +19,9 @@ Prefer simple struct abstractions. Follow the patterns already in the repository
 such as `NewXX` initializers, interfaces for mocking and abstraction. Reuse code
 as much as possible, where it makes sense. If there's the need for a shared
 utility which will be used by other modules, it's worth adding a small package
-under `lib/`. Abstractions should be individually testable. Configuration should
-be parsed in a `flags.go` file for each abstraction, and provided to the `NewXX`
-call via a struct.
+under `lib/`. Abstractions should be individually testable. Default
+configuration should be defined in a `config.go` file for each abstraction, and
+provided to the `NewXX` call via a struct.
 
 Avoid acronyms if possible. keep all error/log messages lowercase. Error handling
 should always wrap errors in most cases. Avoid not wrapping returned errors only
