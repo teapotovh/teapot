@@ -6,10 +6,15 @@ load("@rules_img//img:push.bzl", "image_push")
 
 go_library(
     name = "ccmd_lib",
-    srcs = ["ccmd.go"],
+    srcs = [
+        "ccmd.go",
+        "config.go",
+    ],
     importpath = "github.com/teapotovh/teapot/cmd/ccmd",
     visibility = ["//visibility:private"],
     deps = [
+        "//lib/config",
+        "//lib/fs",
         "//lib/kubelog",
         "//lib/log",
         "//lib/run",
@@ -17,7 +22,6 @@ go_library(
         "//service/ccm/externalip",
         "//service/ccm/initialize",
         "//service/ccm/internalip",
-        "@com_github_spf13_pflag//:pflag",
     ],
 )
 

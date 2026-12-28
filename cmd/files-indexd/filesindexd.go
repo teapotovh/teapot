@@ -8,8 +8,8 @@ import (
 	"syscall"
 	"time"
 
-	flag "github.com/spf13/pflag"
-
+	"github.com/teapotovh/teapot/lib/config"
+	"github.com/teapotovh/teapot/lib/fs"
 	"github.com/teapotovh/teapot/lib/log"
 	"github.com/teapotovh/teapot/lib/observability"
 	"github.com/teapotovh/teapot/lib/run"
@@ -17,34 +17,38 @@ import (
 )
 
 const (
-	CodeLog           = -1
-	CodeObservability = -2
-	CodeIndexer       = -3
-	CodeRun           = -4
+	CodeConfig        = -1
+	CodeLog           = -2
+	CodeObservability = -3
+	CodeIndexer       = -4
+	CodeRun           = -5
 )
 
+type Config struct {
+	Log           log.LogConfig
+	Observability observability.ObservabilityConfig
+	Indexer       indexer.Config
+}
+
 func main() {
-	fs, getLogConfig := log.LogFlagSet()
-	flag.CommandLine.AddFlagSet(fs)
+	filesystem := fs.OS{}
 
-	fs, getObservabilityConfig := observability.ObservabilityFlagSet("files-indexer")
-	flag.CommandLine.AddFlagSet(fs)
-
-	fs, getIndexerConfig := indexer.IndexerFlagSet()
-	flag.CommandLine.AddFlagSet(fs)
-
-	flag.Parse()
-
-	logger, err := log.NewLogger(getLogConfig())
+	cfg, err := config.Load[Config, Spec](filesystem)
 	if err != nil {
-		// This is the only place where we use the default slog logger,
-		// as our internal one has not been setup yet.
+		// Use the default slog logger, as our internal one has not been setup yet.
+		slog.Error("error while loading config", "err", err) //nolint:sloglint
+		os.Exit(CodeConfig)
+	}
+
+	logger, err := log.NewLogger(cfg.Log)
+	if err != nil {
+		// Use the default slog logger, as our internal one has not been setup yet.
 		slog.Error("error while configuring the logger", "err", err) //nolint:sloglint
 		os.Exit(CodeLog)
 	}
 
 	observability, err := observability.NewObservability(
-		getObservabilityConfig(),
+		cfg.Observability,
 		logger.With("sub", "observability"),
 	)
 	if err != nil {
@@ -52,7 +56,7 @@ func main() {
 		os.Exit(CodeObservability)
 	}
 
-	idx, err := indexer.NewIndexer(getIndexerConfig(), logger.With("sub", "indexer"))
+	idx, err := indexer.NewIndexer(cfg.Indexer, logger.With("sub", "indexer"))
 	if err != nil {
 		logger.Error("error while initiating the indexer", "err", err)
 		os.Exit(CodeIndexer)

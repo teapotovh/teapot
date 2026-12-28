@@ -6,16 +6,20 @@ load("@rules_img//img:push.bzl", "image_push")
 
 go_library(
     name = "embedd_lib",
-    srcs = ["embedd.go"],
+    srcs = [
+        "config.go",
+        "embedd.go",
+    ],
     importpath = "github.com/teapotovh/teapot/cmd/embedd",
     visibility = ["//visibility:private"],
     deps = [
+        "//lib/config",
+        "//lib/fs",
         "//lib/grpcsrv",
         "//lib/log",
         "//lib/observability",
         "//lib/run",
         "//service/embed",
-        "@com_github_spf13_pflag//:pflag",
     ],
 )
 

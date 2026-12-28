@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/netip"
 
 	"github.com/teapotovh/teapot/lib/run"
@@ -13,6 +14,26 @@ import (
 )
 
 var ErrAddressForNode = errors.New("could not generate random node local address")
+
+// InternalPrefix is the first /16 subnet out of the whole /10 net allocated for
+// CG-NAT communication. We take /16 so that the remainder of the address can
+// be filled with two bytes taken from XORing the MD5 of hostnames.
+var InternalPrefix net.IPNet
+
+//nolint:gochecknoinits
+func init() {
+	_, ipNet, err := net.ParseCIDR("100.64.0.0/16")
+	if err != nil {
+		panic(fmt.Errorf("error while parsing built default internal prefix: %w", err))
+	}
+
+	InternalPrefix = *ipNet
+}
+
+func ipNetToPrefix(ipNet net.IPNet) netip.Prefix {
+	bits, _ := ipNet.Mask.Size()
+	return netip.PrefixFrom(netip.MustParseAddr(ipNet.IP.String()), bits)
+}
 
 type InternalIPConfig struct {
 	Network netip.Prefix

@@ -6,15 +6,19 @@ load("@rules_img//img:push.bzl", "image_push")
 
 go_library(
     name = "files_garbagecollectord_lib",
-    srcs = ["garbagecollectord.go"],
+    srcs = [
+        "config.go",
+        "garbagecollectord.go",
+    ],
     importpath = "github.com/teapotovh/teapot/cmd/files-garbagecollectord",
     visibility = ["//visibility:private"],
     deps = [
+        "//lib/config",
+        "//lib/fs",
         "//lib/log",
         "//lib/observability",
         "//lib/run",
         "//service/files/garbagecollector",
-        "@com_github_spf13_pflag//:pflag",
     ],
 )
 

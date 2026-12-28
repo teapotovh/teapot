@@ -6,17 +6,21 @@ load("@rules_img//img:push.bzl", "image_push")
 
 go_library(
     name = "alertd_lib",
-    srcs = ["alertd.go"],
+    srcs = [
+        "alertd.go",
+        "config.go",
+    ],
     importpath = "github.com/teapotovh/teapot/cmd/alertd",
     visibility = ["//visibility:private"],
     deps = [
+        "//lib/config",
+        "//lib/fs",
         "//lib/httpsrv",
         "//lib/log",
         "//lib/observability",
         "//lib/run",
         "//service/alert",
         "//service/alert/alertmanager",
-        "@com_github_spf13_pflag//:pflag",
     ],
 )
 

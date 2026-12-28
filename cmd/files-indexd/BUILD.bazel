@@ -6,15 +6,19 @@ load("@rules_img//img:push.bzl", "image_push")
 
 go_library(
     name = "files-indexd_lib",
-    srcs = ["filesindexd.go"],
+    srcs = [
+        "config.go",
+        "filesindexd.go",
+    ],
     importpath = "github.com/teapotovh/teapot/cmd/files-indexd",
     visibility = ["//visibility:private"],
     deps = [
+        "//lib/config",
+        "//lib/fs",
         "//lib/log",
         "//lib/observability",
         "//lib/run",
         "//service/files/indexer",
-        "@com_github_spf13_pflag//:pflag",
     ],
 )
 

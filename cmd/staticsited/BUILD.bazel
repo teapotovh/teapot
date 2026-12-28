@@ -6,17 +6,21 @@ load("@rules_img//img:push.bzl", "image_push")
 
 go_library(
     name = "staticsited_lib",
-    srcs = ["staticsited.go"],
+    srcs = [
+        "config.go",
+        "staticsited.go",
+    ],
     importpath = "github.com/teapotovh/teapot/cmd/staticsited",
     visibility = ["//visibility:private"],
     deps = [
+        "//lib/config",
+        "//lib/fs",
         "//lib/httplog",
         "//lib/httpsrv",
         "//lib/log",
         "//lib/observability",
         "//lib/run",
         "//service/staticsite",
-        "@com_github_spf13_pflag//:pflag",
     ],
 )
 

@@ -3,7 +3,7 @@ load("@rules_go//go:def.bzl", "go_library", "go_test")
 go_library(
     name = "webauth",
     srcs = [
-        "flag.go",
+        "config.go",
         "login.go",
         "logout.go",
         "metrics.go",
@@ -14,6 +14,7 @@ go_library(
     importpath = "github.com/teapotovh/teapot/lib/webauth",
     visibility = ["//visibility:public"],
     deps = [
+        "//lib/config",
         "//lib/httpauth",
         "//lib/ldap",
         "//lib/pagetitle",
@@ -22,7 +23,6 @@ go_library(
         "//lib/webhandler",
         "@com_github_golang_jwt_jwt_v5//:jwt",
         "@com_github_prometheus_client_golang//prometheus",
-        "@com_github_spf13_pflag//:pflag",
         "@dev_maragu_gomponents//:gomponents",
         "@dev_maragu_gomponents//html",
         "@dev_maragu_gomponents_htmx//:gomponents-htmx",

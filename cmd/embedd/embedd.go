@@ -8,8 +8,8 @@ import (
 	"syscall"
 	"time"
 
-	flag "github.com/spf13/pflag"
-
+	"github.com/teapotovh/teapot/lib/config"
+	"github.com/teapotovh/teapot/lib/fs"
 	"github.com/teapotovh/teapot/lib/grpcsrv"
 	"github.com/teapotovh/teapot/lib/log"
 	"github.com/teapotovh/teapot/lib/observability"
@@ -18,28 +18,34 @@ import (
 )
 
 const (
-	CodeLog           = -1
-	CodeObservability = -2
-	CodeGRPC          = -3
-	CodeRun           = -4
-	CodeEmbed         = -5
+	CodeConfig        = -1
+	CodeLog           = -2
+	CodeObservability = -3
+	CodeGRPC          = -4
+	CodeRun           = -5
+	CodeEmbed         = -6
 )
 
-func main() {
-	fs, getLogConfig := log.LogFlagSet()
-	flag.CommandLine.AddFlagSet(fs)
-	fs, getObservabilityConfig := observability.ObservabilityFlagSet("embed")
-	flag.CommandLine.AddFlagSet(fs)
-	fs, getGRPCSrvConfig := grpcsrv.GRPCSrvFlagSet()
-	flag.CommandLine.AddFlagSet(fs)
-	fs, getEmbedConfig := embed.EmbedFlagSet()
-	flag.CommandLine.AddFlagSet(fs)
-	flag.Parse()
+type Config struct {
+	Log           log.LogConfig
+	Observability observability.ObservabilityConfig
+	GRPCSrv       grpcsrv.GRPCSrvConfig
+	Embed         embed.EmbedConfig
+}
 
-	logger, err := log.NewLogger(getLogConfig())
+func main() {
+	filesystem := fs.OS{}
+
+	cfg, err := config.Load[Config, Spec](filesystem)
 	if err != nil {
-		// This is the only place where we use the default slog logger,
-		// as our internal one has not been setup yet.
+		// Use the default slog logger, as our internal one has not been setup yet.
+		slog.Error("error while loading config", "err", err) //nolint:sloglint
+		os.Exit(CodeConfig)
+	}
+
+	logger, err := log.NewLogger(cfg.Log)
+	if err != nil {
+		// Use the default slog logger, as our internal one has not been setup yet.
 		slog.Error("error while configuring the logger", "err", err) //nolint:sloglint
 		os.Exit(CodeLog)
 	}
@@ -47,7 +53,7 @@ func main() {
 	run := run.NewRun(run.RunConfig{Timeout: 30 * time.Second}, logger.With("sub", "run"))
 
 	observability, err := observability.NewObservability(
-		getObservabilityConfig(),
+		cfg.Observability,
 		logger.With("sub", "observability"),
 	)
 	if err != nil {
@@ -55,7 +61,7 @@ func main() {
 		os.Exit(CodeObservability)
 	}
 
-	grpcsrv, err := grpcsrv.NewGRPCSrv(getGRPCSrvConfig(), logger.With("sub", "grpcsrv"))
+	grpcsrv, err := grpcsrv.NewGRPCSrv(cfg.GRPCSrv, logger.With("sub", "grpcsrv"))
 	if err != nil {
 		logger.Error("error while initiating the grpcsrv subsystem", "err", err)
 		os.Exit(CodeGRPC)
@@ -66,7 +72,7 @@ func main() {
 	observability.RegisterLivez(grpcsrv)
 	observability.RegisterTracing(grpcsrv)
 
-	embed, err := embed.NewEmbed(getEmbedConfig(), logger.With("sub", "embed"))
+	embed, err := embed.NewEmbed(cfg.Embed, logger.With("sub", "embed"))
 	if err != nil {
 		logger.Error("error while initiating the embed subsystem", "err", err)
 		os.Exit(CodeEmbed)

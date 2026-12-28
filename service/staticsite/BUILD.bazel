@@ -3,7 +3,7 @@ load("@rules_go//go:def.bzl", "go_library", "go_test")
 go_library(
     name = "staticsite",
     srcs = [
-        "flag.go",
+        "config.go",
         "handler.go",
         "staticsite.go",
         "z.go",
@@ -11,6 +11,7 @@ go_library(
     importpath = "github.com/teapotovh/teapot/service/staticsite",
     visibility = ["//visibility:public"],
     deps = [
+        "//lib/config",
         "//lib/fs",
         "//lib/grpcerror",
         "//lib/httplog",
@@ -21,7 +22,6 @@ go_library(
         "//lib/run",
         "//lib/s3cache",
         "//lib/wellknown",
-        "@com_github_spf13_pflag//:pflag",
         "@org_golang_google_grpc//codes",
         "@org_golang_google_grpc//status",
     ],

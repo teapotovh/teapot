@@ -6,17 +6,21 @@ load("@rules_img//img:push.bzl", "image_push")
 
 go_library(
     name = "kontakted_lib",
-    srcs = ["kontakted.go"],
+    srcs = [
+        "config.go",
+        "kontakted.go",
+    ],
     importpath = "github.com/teapotovh/teapot/cmd/kontakted",
     visibility = ["//visibility:private"],
     deps = [
+        "//lib/config",
+        "//lib/fs",
         "//lib/httplog",
         "//lib/httpsrv",
         "//lib/log",
         "//lib/observability",
         "//lib/run",
         "//service/kontakte",
-        "@com_github_spf13_pflag//:pflag",
     ],
 )
 

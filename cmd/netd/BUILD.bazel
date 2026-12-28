@@ -6,10 +6,15 @@ load("@rules_img//img:push.bzl", "image_push")
 
 go_library(
     name = "netd_lib",
-    srcs = ["netd.go"],
+    srcs = [
+        "config.go",
+        "netd.go",
+    ],
     importpath = "github.com/teapotovh/teapot/cmd/netd",
     visibility = ["//visibility:private"],
     deps = [
+        "//lib/config",
+        "//lib/fs",
         "//lib/kubelog",
         "//lib/log",
         "//service/net",
@@ -17,7 +22,6 @@ go_library(
         "//service/net/local",
         "//service/net/router",
         "//service/net/wireguard",
-        "@com_github_spf13_pflag//:pflag",
     ],
 )
 

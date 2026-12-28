@@ -55,7 +55,7 @@ func TestResetPasswdInvalidToken(t *testing.T) {
 	wa, err := webauth.NewWebAuth(nil, webauth.WebAuthConfig{
 		JWTAuth: httpauth.JWTAuthConfig{
 			Secret:   "secret",
-			Issuser:  "kontakte",
+			Issuer:   "kontakte",
 			Duration: time.Hour,
 			Prefix:   "/",
 		},

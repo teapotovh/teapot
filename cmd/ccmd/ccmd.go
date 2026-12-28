@@ -9,8 +9,8 @@ import (
 	"syscall"
 	"time"
 
-	flag "github.com/spf13/pflag"
-
+	"github.com/teapotovh/teapot/lib/config"
+	"github.com/teapotovh/teapot/lib/fs"
 	"github.com/teapotovh/teapot/lib/kubelog"
 	"github.com/teapotovh/teapot/lib/log"
 	"github.com/teapotovh/teapot/lib/run"
@@ -21,37 +21,36 @@ import (
 )
 
 const (
-	CodeLog            = -1
-	CodeInitCCM        = -2
-	CodeInitExternalIP = -3
-	CodeInitInternalIP = -4
-	CodeInitInitialize = -5
-	CodeRun            = -6
+	CodeConfig         = -1
+	CodeLog            = -2
+	CodeInitCCM        = -3
+	CodeInitExternalIP = -4
+	CodeInitInternalIP = -5
+	CodeInitInitialize = -6
+	CodeRun            = -7
 )
 
-var defaultComponents = []string{
-	"externalip",
-	"internalip",
-	"initilize",
+type Config struct {
+	Components []string
+	Log        log.LogConfig
+	CCM        ccm.CCMConfig
+	ExternalIP externalip.ExternalIPConfig
+	InternalIP internalip.InternalIPConfig
 }
 
 func main() {
-	components := flag.StringSliceP("components", "c", defaultComponents, "list of components to run")
+	filesystem := fs.OS{}
 
-	fs, getCCMConfig := ccm.CCMFlagSet()
-	flag.CommandLine.AddFlagSet(fs)
-	fs, getLogConfig := log.LogFlagSet()
-	flag.CommandLine.AddFlagSet(fs)
-	fs, getExternalIPConfig := externalip.ExternalIPFlagSet()
-	flag.CommandLine.AddFlagSet(fs)
-	fs, getInternalIPConfig := internalip.InternalIPFlagSet()
-	flag.CommandLine.AddFlagSet(fs)
-	flag.Parse()
-
-	logger, err := log.NewLogger(getLogConfig())
+	cfg, err := config.Load[Config, Spec](filesystem)
 	if err != nil {
-		// This is the only place where we use the default slog logger,
-		// as our internal one has not been setup yet.
+		// Use the default slog logger, as our internal one has not been setup yet.
+		slog.Error("error while loading config", "err", err) //nolint:sloglint
+		os.Exit(CodeConfig)
+	}
+
+	logger, err := log.NewLogger(cfg.Log)
+	if err != nil {
+		// Use the default slog logger, as our internal one has not been setup yet.
 		slog.Error("error while configuring the logger", "err", err) //nolint:sloglint
 		os.Exit(CodeLog)
 	}
@@ -60,7 +59,7 @@ func main() {
 
 	run := run.NewRun(run.RunConfig{Timeout: 5 * time.Second}, logger.With("sub", "run"))
 
-	ccm, err := ccm.NewCCM(getCCMConfig(), logger.With("sub", "ccm"))
+	ccm, err := ccm.NewCCM(cfg.CCM, logger.With("sub", "ccm"))
 	if err != nil {
 		logger.Error("error while initializing ccm controller", "err", err)
 		os.Exit(CodeInitCCM)
@@ -68,8 +67,8 @@ func main() {
 
 	run.Add("ccm", ccm, nil)
 
-	if slices.Contains(*components, "externalip") {
-		externalip, err := externalip.NewExternalIP(ccm, getExternalIPConfig(), logger.With("sub", "externalip"))
+	if slices.Contains(cfg.Components, "externalip") {
+		externalip, err := externalip.NewExternalIP(ccm, cfg.ExternalIP, logger.With("sub", "externalip"))
 		if err != nil {
 			logger.Error("error while initializing externalip component", "err", err)
 			os.Exit(CodeInitExternalIP)
@@ -78,8 +77,8 @@ func main() {
 		run.Add("externalip", externalip, nil)
 	}
 
-	if slices.Contains(*components, "internalip") {
-		internalip, err := internalip.NewInternalIP(ccm, getInternalIPConfig(), logger.With("sub", "internalip"))
+	if slices.Contains(cfg.Components, "internalip") {
+		internalip, err := internalip.NewInternalIP(ccm, cfg.InternalIP, logger.With("sub", "internalip"))
 		if err != nil {
 			logger.Error("error while initializing internalip component", "err", err)
 			os.Exit(CodeInitInternalIP)
@@ -88,7 +87,7 @@ func main() {
 		run.Add("internalip", internalip, nil)
 	}
 
-	if slices.Contains(*components, "initilize") {
+	if slices.Contains(cfg.Components, "initilize") {
 		initialize, err := initialize.NewInitialize(ccm, logger.With("sub", "initialize"))
 		if err != nil {
 			logger.Error("error while initializing initialize component", "err", err)

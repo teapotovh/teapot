@@ -47,6 +47,13 @@ var (
 	ErrDNNotPrefix        = errors.New("DN is not a prefix of base DN")
 )
 
+var (
+	// DefaultAddr is the default address of the LDAP server.
+	DefaultAddr = "0.0.0.0:1389"
+	// DefaultBaseDN is the default base DN of the LDAP server.
+	DefaultBaseDN = "dc=teapot,dc=ovh"
+)
+
 type BottinConfig struct {
 	Store      store.StoreConfig
 	BaseDN     string

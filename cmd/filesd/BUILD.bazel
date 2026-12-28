@@ -6,10 +6,15 @@ load("@rules_img//img:push.bzl", "image_push")
 
 go_library(
     name = "filesd_lib",
-    srcs = ["filesd.go"],
+    srcs = [
+        "config.go",
+        "filesd.go",
+    ],
     importpath = "github.com/teapotovh/teapot/cmd/filesd",
     visibility = ["//visibility:private"],
     deps = [
+        "//lib/config",
+        "//lib/fs",
         "//lib/grpcsrv",
         "//lib/httplog",
         "//lib/httpsrv",
@@ -22,7 +27,6 @@ go_library(
         "//service/files/sftp",
         "//service/files/web",
         "//service/files/webdav",
-        "@com_github_spf13_pflag//:pflag",
     ],
 )
 

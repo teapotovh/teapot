@@ -3,8 +3,8 @@ load("@rules_go//go:def.bzl", "go_library", "go_test")
 go_library(
     name = "search",
     srcs = [
+        "config.go",
         "cursor.go",
-        "flag.go",
         "indexer.go",
         "metrics.go",
         "search.go",
@@ -14,6 +14,7 @@ go_library(
     importpath = "github.com/teapotovh/teapot/service/search",
     visibility = ["//visibility:public"],
     deps = [
+        "//lib/config",
         "//lib/embed",
         "//lib/grpcerror",
         "//lib/grpcsrv",
@@ -22,7 +23,6 @@ go_library(
         "//proto/search:search_go_proto",
         "//service/search/store",
         "@com_github_prometheus_client_golang//prometheus",
-        "@com_github_spf13_pflag//:pflag",
         "@org_golang_google_grpc//:grpc",
         "@org_golang_google_grpc//codes",
         "@org_golang_google_grpc//status",

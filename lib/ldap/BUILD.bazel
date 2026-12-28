@@ -5,9 +5,9 @@ go_library(
     srcs = [
         "access.go",
         "client.go",
+        "config.go",
         "factory.go",
         "find.go",
-        "flag.go",
         "group.go",
         "metrics.go",
         "passwd.go",
@@ -20,6 +20,7 @@ go_library(
     importpath = "github.com/teapotovh/teapot/lib/ldap",
     visibility = ["//visibility:public"],
     deps = [
+        "//lib/config",
         "//lib/observability",
         "//lib/run",
         "//lib/tmplstring",
@@ -27,7 +28,6 @@ go_library(
         "@com_github_go_asn1_ber_asn1_ber//:asn1-ber",
         "@com_github_go_ldap_ldap_v3//:ldap",
         "@com_github_prometheus_client_golang//prometheus",
-        "@com_github_spf13_pflag//:pflag",
         "@io_opentelemetry_go_otel//attribute",
         "@io_opentelemetry_go_otel//propagation",
         "@io_opentelemetry_go_otel_trace//:trace",

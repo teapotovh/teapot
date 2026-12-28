@@ -9,8 +9,8 @@ import (
 	"syscall"
 	"time"
 
-	flag "github.com/spf13/pflag"
-
+	"github.com/teapotovh/teapot/lib/config"
+	"github.com/teapotovh/teapot/lib/fs"
 	"github.com/teapotovh/teapot/lib/httpsrv"
 	"github.com/teapotovh/teapot/lib/log"
 	"github.com/teapotovh/teapot/lib/observability"
@@ -20,50 +20,54 @@ import (
 )
 
 const (
-	CodeLog           = -1
-	CodeObservability = -2
-	CodeAlert         = -3
-	CodeHTTP          = -4
-	CodeAlertManager  = -5
-	CodeRun           = -6
+	CodeConfig        = -1
+	CodeLog           = -2
+	CodeObservability = -3
+	CodeAlert         = -4
+	CodeHTTP          = -5
+	CodeAlertManager  = -6
+	CodeRun           = -7
 )
 
 const (
 	HTTPAlertManagerPrefix = "/alertmanager"
 )
 
+type Config struct {
+	Components    []string
+	Log           log.LogConfig
+	Observability observability.ObservabilityConfig
+	HTTPSrv       httpsrv.HTTPSrvConfig
+	Alert         alert.AlertConfig
+	AlertManager  alertmanager.AlertManagerConfig
+}
+
 func main() {
-	components := flag.StringSliceP("components", "c", []string{"alertmanager"}, "list of components to run")
+	filesystem := fs.OS{}
 
-	fs, getLogConfig := log.LogFlagSet()
-	flag.CommandLine.AddFlagSet(fs)
-	fs, getObservabilityConfig := observability.ObservabilityFlagSet("alert")
-	flag.CommandLine.AddFlagSet(fs)
-	fs, getHTTPSrvConfig := httpsrv.HTTPSrvFlagSet()
-	flag.CommandLine.AddFlagSet(fs)
-	fs, getAlertConfig := alert.AlertFlagSet()
-	flag.CommandLine.AddFlagSet(fs)
-	fs, getAlertManagerConfig := alertmanager.AlertManagerFlagSet()
-	flag.CommandLine.AddFlagSet(fs)
-	flag.Parse()
-
-	logger, err := log.NewLogger(getLogConfig())
+	cfg, err := config.Load[Config, Spec](filesystem)
 	if err != nil {
-		// This is the only place where we use the default slog logger,
-		// as our internal one has not been setup yet.
+		// Use the default slog logger, as our internal one has not been setup yet.
+		slog.Error("error while loading config", "err", err) //nolint:sloglint
+		os.Exit(CodeConfig)
+	}
+
+	logger, err := log.NewLogger(cfg.Log)
+	if err != nil {
+		// Use the default slog logger, as our internal one has not been setup yet.
 		slog.Error("error while configuring the logger", "err", err) //nolint:sloglint
 		os.Exit(CodeLog)
 	}
 
 	run := run.NewRun(run.RunConfig{Timeout: 5 * time.Second}, logger.With("sub", "run"))
 
-	observability, err := observability.NewObservability(getObservabilityConfig(), logger.With("sub", "observability"))
+	observability, err := observability.NewObservability(cfg.Observability, logger.With("sub", "observability"))
 	if err != nil {
 		logger.Error("error while initiating the observability subsystem", "err", err)
 		os.Exit(CodeObservability)
 	}
 
-	alert, err := alert.NewAlert(getAlertConfig(), logger.With("sub", "alert"))
+	alert, err := alert.NewAlert(cfg.Alert, logger.With("sub", "alert"))
 	if err != nil {
 		logger.Error("error while initiating the alert subsystem", "err", err)
 		os.Exit(CodeAlert)
@@ -72,7 +76,7 @@ func main() {
 	observability.RegisterMetrics(alert)
 	observability.RegisterReadyz(alert)
 
-	httpsrv, err := httpsrv.NewHTTPSrv(getHTTPSrvConfig(), logger.With("sub", "httpsrv"))
+	httpsrv, err := httpsrv.NewHTTPSrv(cfg.HTTPSrv, logger.With("sub", "httpsrv"))
 	if err != nil {
 		logger.Error("error while initiating the httpsrv subsystem", "err", err)
 		os.Exit(CodeHTTP)
@@ -82,10 +86,10 @@ func main() {
 	observability.RegisterReadyz(httpsrv)
 	observability.RegisterLivez(httpsrv)
 
-	if slices.Contains(*components, "alertmanager") {
+	if slices.Contains(cfg.Components, "alertmanager") {
 		alertmanager, err := alertmanager.NewAlertManager(
 			alert,
-			getAlertManagerConfig(),
+			cfg.AlertManager,
 			logger.With("sub", "alertmanager"),
 		)
 		if err != nil {

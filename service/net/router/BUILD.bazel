@@ -3,18 +3,18 @@ load("@rules_go//go:def.bzl", "go_library", "go_test")
 go_library(
     name = "router",
     srcs = [
-        "flag.go",
+        "config.go",
         "router.go",
         "wideevent.go",
     ],
     importpath = "github.com/teapotovh/teapot/service/net/router",
     visibility = ["//visibility:public"],
     deps = [
+        "//lib/config",
         "//lib/wideevent",
         "//service/net",
         "//service/net/internal",
         "//service/net/wireguard",
-        "@com_github_spf13_pflag//:pflag",
         "@com_github_vishvananda_netlink//:netlink",
         "@io_k8s_api//core/v1:core",
         "@io_k8s_sigs_controller_runtime//:controller-runtime",

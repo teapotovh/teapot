@@ -4,19 +4,19 @@ go_library(
     name = "httpauth",
     srcs = [
         "basic.go",
+        "config.go",
         "httpauth.go",
         "jwt.go",
-        "jwt_flag.go",
         "metrics.go",
     ],
     importpath = "github.com/teapotovh/teapot/lib/httpauth",
     visibility = ["//visibility:public"],
     deps = [
+        "//lib/config",
         "//lib/ldap",
         "//lib/observability",
         "@com_github_golang_jwt_jwt_v5//:jwt",
         "@com_github_prometheus_client_golang//prometheus",
-        "@com_github_spf13_pflag//:pflag",
     ],
 )
 

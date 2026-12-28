@@ -8,8 +8,8 @@ import (
 	"slices"
 	"syscall"
 
-	flag "github.com/spf13/pflag"
-
+	"github.com/teapotovh/teapot/lib/config"
+	"github.com/teapotovh/teapot/lib/fs"
 	"github.com/teapotovh/teapot/lib/kubelog"
 	"github.com/teapotovh/teapot/lib/log"
 	"github.com/teapotovh/teapot/service/net"
@@ -20,51 +20,47 @@ import (
 )
 
 const (
-	CodeLog                 = -1
-	CodeInitNet             = -2
-	CodeInitWireguard       = -3
-	CodeInitRouter          = -4
-	CodeInitCNI             = -5
-	CodeInitLoadBalancer    = -6
-	CodeInitLoadBalancerARP = -7
-	CodeRun                 = -8
+	CodeConfig              = -1
+	CodeLog                 = -2
+	CodeInitNet             = -3
+	CodeInitWireguard       = -4
+	CodeInitRouter          = -5
+	CodeInitCNI             = -6
+	CodeInitLoadBalancer    = -7
+	CodeInitLoadBalancerARP = -8
+	CodeRun                 = -9
 )
 
-var defaultComponents = []string{
-	"local",
-	"wireguard",
-	"router",
-	"cni",
+type Config struct {
+	Components []string
+	Log        log.LogConfig
+	Net        net.NetConfig
+	Local      local.LocalConfig
+	Wireguard  wireguard.WireguardConfig
+	Router     router.RouterConfig
+	CNI        cni.CNIConfig
 }
 
 func main() {
-	components := flag.StringSliceP("components", "c", defaultComponents, "list of components to run")
+	filesystem := fs.OS{}
 
-	fs, getNetConfig := net.NetFlagSet()
-	flag.CommandLine.AddFlagSet(fs)
-	fs, getLogConfig := log.LogFlagSet()
-	flag.CommandLine.AddFlagSet(fs)
-	fs, getLocalConfig := local.LocalFlagSet()
-	flag.CommandLine.AddFlagSet(fs)
-	fs, getWireguardConfig := wireguard.WireguardFlagSet()
-	flag.CommandLine.AddFlagSet(fs)
-	fs, getRouterConfig := router.RouterFlagSet()
-	flag.CommandLine.AddFlagSet(fs)
-	fs, getCNIConfig := cni.CNIFlagSet()
-	flag.CommandLine.AddFlagSet(fs)
-	flag.Parse()
-
-	logger, err := log.NewLogger(getLogConfig())
+	cfg, err := config.Load[Config, Spec](filesystem)
 	if err != nil {
-		// This is the only place where we use the default slog logger,
-		// as our internal one has not been setup yet.
+		// Use the default slog logger, as our internal one has not been setup yet.
+		slog.Error("error while loading config", "err", err) //nolint:sloglint
+		os.Exit(CodeConfig)
+	}
+
+	logger, err := log.NewLogger(cfg.Log)
+	if err != nil {
+		// Use the default slog logger, as our internal one has not been setup yet.
 		slog.Error("error while configuring the logger", "err", err) //nolint:sloglint
 		os.Exit(CodeLog)
 	}
 
 	kubelog.WithLogger(logger.With("sub", "klog"))
 
-	net, err := net.NewNet(getNetConfig(), logger.With("sub", "net"))
+	net, err := net.NewNet(cfg.Net, logger.With("sub", "net"))
 	if err != nil {
 		logger.Error("error while initializing net controller", "err", err)
 		os.Exit(CodeInitNet)
@@ -72,23 +68,23 @@ func main() {
 
 	mgr := net.Manager()
 
-	local, err := local.NewLocal(net, getLocalConfig(), logger.With("sub", "local"))
+	local, err := local.NewLocal(net, cfg.Local, logger.With("sub", "local"))
 	if err != nil {
 		logger.Error("error while initializing local component", "err", err)
 		os.Exit(CodeInitNet)
 	}
 
-	if slices.Contains(*components, "local") {
+	if slices.Contains(cfg.Components, "local") {
 		if err := local.Register(mgr); err != nil {
 			logger.Error("error while initializing local component", "err", err)
 			os.Exit(CodeInitNet)
 		}
 	}
 
-	if slices.Contains(*components, "wireguard") {
+	if slices.Contains(cfg.Components, "wireguard") {
 		wireguard := wireguard.NewWireguard(
 			net,
-			getWireguardConfig(),
+			cfg.Wireguard,
 			local.PrivateKey(),
 			logger.With("sub", "wireguard"),
 		)
@@ -98,16 +94,16 @@ func main() {
 		}
 	}
 
-	if slices.Contains(*components, "router") {
-		router := router.NewRouter(net, getRouterConfig(), logger.With("sub", "router"))
+	if slices.Contains(cfg.Components, "router") {
+		router := router.NewRouter(net, cfg.Router, logger.With("sub", "router"))
 		if err := router.Register(mgr); err != nil {
 			logger.Error("error while initializing router component", "err", err)
 			os.Exit(CodeInitRouter)
 		}
 	}
 
-	if slices.Contains(*components, "cni") {
-		cni, err := cni.NewCNI(net, getCNIConfig(), logger.With("sub", "cni"))
+	if slices.Contains(cfg.Components, "cni") {
+		cni, err := cni.NewCNI(net, cfg.CNI, logger.With("sub", "cni"))
 		if err != nil {
 			logger.Error("error while initializing cni component", "err", err)
 			os.Exit(CodeInitCNI)

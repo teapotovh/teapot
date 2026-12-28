@@ -6,16 +6,20 @@ load("@rules_img//img:push.bzl", "image_push")
 
 go_library(
     name = "searchd_lib",
-    srcs = ["searchd.go"],
+    srcs = [
+        "config.go",
+        "searchd.go",
+    ],
     importpath = "github.com/teapotovh/teapot/cmd/searchd",
     visibility = ["//visibility:private"],
     deps = [
+        "//lib/config",
+        "//lib/fs",
         "//lib/grpcsrv",
         "//lib/log",
         "//lib/observability",
         "//lib/run",
         "//service/search",
-        "@com_github_spf13_pflag//:pflag",
     ],
 )
 
