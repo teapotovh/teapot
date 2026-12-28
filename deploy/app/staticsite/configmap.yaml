@@ -1,0 +1,27 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: config
+data:
+  config.toml: |-
+    [log]
+    format = "json"
+
+    [observability.tracing]
+    endpoint = "opentelemetry-collector-server.storage:4317"
+
+    [staticsite.ldap]
+    url = "ldap://bottin-server.storage:389"
+    root_dn = { env = "LDAP_BIND_DN" }
+    root_passwd = { env = "LDAP_BIND_PASSWORD" }
+
+    [staticsite.remote_files]
+    address = "files-server:8147"
+
+    [staticsite.cache]
+    path = "/s3cache"
+
+    [staticsite.cache.s3]
+    url = { env = "S3_URL" }
+    region = "garage"
+    bucket = "files"

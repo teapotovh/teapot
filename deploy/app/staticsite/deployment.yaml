@@ -28,16 +28,7 @@ spec:
       - name: staticsite
         image: ghcr.io/teapotovh/staticsited:latest
         args:
-        - --log-format=json
-        - --observability-tracing-endpoint=opentelemetry-collector-server.storage:4317
-        - --ldap-url=ldap://bottin-server.storage:389
-        - --ldap-root-dn=$(LDAP_BIND_DN)
-        - --ldap-root-passwd=$(LDAP_BIND_PASSWORD)
-        - --remotefiles-files-url=files-server:8147
-        - --s3-url=http://$(S3_ID):$(S3_KEY)@garage01-garage.storage:3900
-        - --s3-region=garage
-        - --s3-bucket=files
-        - --s3cache-path=/s3cache
+        - --config=/etc/teapot/config.toml
         env:
         - name: LDAP_BIND_DN
           valueFrom:
@@ -59,6 +50,8 @@ spec:
             secretKeyRef:
               name: garage01-key-files
               key: key
+        - name: S3_URL
+          value: "http://$(S3_ID):$(S3_KEY)@garage01-garage.storage:3900"
         ports:
         - name: http
           protocol: TCP
@@ -92,9 +85,15 @@ spec:
           successThreshold: 1
           timeoutSeconds: 5
         volumeMounts:
+        - name: config
+          mountPath: /etc/teapot
+          readOnly: true
         - name: s3cache
           mountPath: /s3cache
       volumes:
+      - name: config
+        configMap:
+          name: config
       - name: s3cache
         ephemeral:
           volumeClaimTemplate:

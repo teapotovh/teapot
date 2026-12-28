@@ -10,6 +10,7 @@ labels:
     app.kubernetes.io/managed-by: kustomize
 
 resources:
+- configmap.yaml
 - deployment.yaml
 - service.yaml
 - secret.yaml

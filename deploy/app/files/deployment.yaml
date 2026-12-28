@@ -41,19 +41,7 @@ spec:
           protocol: TCP
           containerPort: 8122
         args:
-        - --log-format=json
-        - --sshsrv-host-key=/etc/filesd/ssh/host-key
-        - --observability-tracing-endpoint=opentelemetry-collector-server.storage:4317
-        - --ldap-url=ldap://bottin-server.storage:389
-        - --ldap-root-dn=$(LDAP_BIND_DN)
-        - --ldap-root-passwd=$(LDAP_BIND_PASSWORD)
-        - --files-store-psql-url=postgresql://$(DB_USERNAME):$(DB_PASSWORD)@postgresql01-pgdog.storage/files?sslmode=disable
-        - --s3-url=http://$(S3_ID):$(S3_KEY)@garage01-garage.storage:3900
-        - --s3-region=garage
-        - --files-store-quota=8589934592
-        - --s3-bucket=files
-        - --s3cache-path=/s3cache
-        - --httpauth-jwt-secret=$(JWT_SECRET)
+        - --config=/etc/teapot/config.toml
         env:
         - name: LDAP_BIND_DN
           valueFrom:
@@ -90,6 +78,10 @@ spec:
             secretKeyRef:
               name: files-secrets
               key: jwt
+        - name: DATABASE_URL
+          value: "postgresql://$(DB_USERNAME):$(DB_PASSWORD)@postgresql01-pgdog.storage/files?sslmode=disable"
+        - name: S3_URL
+          value: "http://$(S3_ID):$(S3_KEY)@garage01-garage.storage:3900"
         resources:
           requests:
             cpu: 50m
@@ -116,12 +108,18 @@ spec:
           successThreshold: 1
           timeoutSeconds: 5
         volumeMounts:
+        - name: config
+          mountPath: /etc/teapot
+          readOnly: true
         - name: s3cache
           mountPath: /s3cache
         - name: ssh-host-key
           mountPath: /etc/filesd/ssh
           readOnly: true
       volumes:
+      - name: config
+        configMap:
+          name: config
       - name: s3cache
         ephemeral:
           volumeClaimTemplate:

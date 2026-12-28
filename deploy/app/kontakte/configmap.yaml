@@ -1,0 +1,23 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: config
+data:
+  config.toml: |-
+    [log]
+    format = "json"
+
+    [kontakte.ldap]
+    url = "ldap://bottin-server.storage:389"
+    root_dn = { env = "LDAP_BIND_DN" }
+    root_passwd = { env = "LDAP_BIND_PASSWORD" }
+
+    [kontakte.web_auth]
+    reset_password_url = "https://user.teapot.ovh/recover"
+
+    [kontakte.web_auth.jwt]
+    secret = { env = "JWT_SECRET" }
+
+    [kontakte.mail]
+    address = "sendmail-postfix-server:25"
+    from = "Sendmail <kontakte@sendmail.teapot.ovh>"

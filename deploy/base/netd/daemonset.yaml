@@ -21,9 +21,7 @@ spec:
         image: ghcr.io/teapotovh/netd:latest
         imagePullPolicy: IfNotPresent
         args:
-        - --log-format=json
-        - --net-node=$(KUBERNETES_NODE)
-        # - --log-level=debug
+        - --config=/etc/teapot/config.toml
         env:
         - name: KUBERNETES_NODE
           valueFrom:
@@ -32,6 +30,9 @@ spec:
         securityContext:
           privileged: true
         volumeMounts:
+        - name: config
+          mountPath: /etc/teapot
+          readOnly: true
         - name: cni
           mountPath: /etc/cni/net.d
         - name: teapot-net
@@ -44,6 +45,9 @@ spec:
             cpu: 100m
             memory: 128Mi
       volumes:
+      - name: config
+        configMap:
+          name: config
       - name: teapot-net
         hostPath:
           path: /var/lib/teapot/net

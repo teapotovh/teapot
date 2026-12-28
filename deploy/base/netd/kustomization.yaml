@@ -10,6 +10,7 @@ labels:
     app.kubernetes.io/part-of: teapot-netd
 
 resources:
+- configmap.yaml
 - serviceaccount.yaml
 - rbac.yaml
 - daemonset.yaml
