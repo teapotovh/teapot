@@ -1,0 +1,25 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "config",
+    srcs = [
+        "config.go",
+        "value.go",
+    ],
+    importpath = "github.com/teapotovh/teapot/lib/config",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//lib/fs",
+        "@com_github_burntsushi_toml//:toml",
+    ],
+)
+
+go_test(
+    name = "config_test",
+    srcs = ["config_test.go"],
+    embed = [":config"],
+    deps = [
+        "//lib/fs",
+        "@com_github_stretchr_testify//require",
+    ],
+)

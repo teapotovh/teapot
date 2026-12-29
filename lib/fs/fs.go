@@ -6,8 +6,9 @@ import (
 	"os"
 )
 
-// File is a writable file.
+// File is a readable and writable file.
 type File interface {
+	io.Reader
 	io.ReaderAt
 	io.WriterAt
 	Truncate(size int64) error

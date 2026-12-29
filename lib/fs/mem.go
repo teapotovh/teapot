@@ -43,12 +43,28 @@ func (f *MemoryFS) OpenFile(name string, _ int, _ os.FileMode) (File, error) {
 type MemoryFile struct {
 	mu       sync.Mutex
 	data     []byte
+	pos      int64
 	writeErr error
 }
 
 // NewMemoryFile creates an in-memory file.
 func NewMemoryFile() *MemoryFile {
 	return &MemoryFile{}
+}
+
+// Read implements File.
+func (f *MemoryFile) Read(p []byte) (int, error) {
+	f.mu.Lock()
+	offset := f.pos
+	f.mu.Unlock()
+
+	n, err := f.ReadAt(p, offset)
+
+	f.mu.Lock()
+	f.pos += int64(n)
+	f.mu.Unlock()
+
+	return n, err
 }
 
 // ReadAt implements File.

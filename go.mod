@@ -4,6 +4,7 @@ go 1.27.3
 
 require (
 	git.sr.ht/~bitfehler/brant v0.5.1
+	github.com/BurntSushi/toml v1.6.0
 	github.com/arhuman/bizkit v0.3.0
 	github.com/arran4/golang-ical v0.4.0
 	github.com/bazelbuild/rules_go v0.65.0
@@ -71,7 +72,6 @@ require (
 require (
 	cel.dev/expr v0.25.3 // indirect
 	github.com/Azure/go-ntlmssp v0.1.1 // indirect
-	github.com/BurntSushi/toml v1.6.0 // indirect
 	github.com/antlr4-go/antlr/v4 v4.13.1 // indirect
 	github.com/beorn7/perks v1.0.1 // indirect
 	github.com/blang/semver/v4 v4.0.0 // indirect
