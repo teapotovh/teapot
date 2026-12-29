@@ -7,12 +7,12 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/teapotovh/teapot/lib/fs"
 	"github.com/teapotovh/teapot/lib/s3"
 )
 
@@ -173,11 +173,13 @@ func newTestCache(t *testing.T) *S3Cache {
 
 	path := t.TempDir()
 
-	meta, err := newMetadataStore(path)
+	fs := fs.OS{}
+	meta, err := newMetadataStore(fs, path)
 	require.NoError(t, err)
 
 	cache := &S3Cache{
 		logger:   slog.New(slog.DiscardHandler),
+		fs:       fs,
 		path:     path,
 		capacity: 1 << 20,
 		meta:     meta,
@@ -190,7 +192,7 @@ func newTestCache(t *testing.T) *S3Cache {
 func newTestDownload(t *testing.T, cache *S3Cache, key string, data []byte, hash s3.Hash) *download {
 	t.Helper()
 
-	file, err := os.CreateTemp(cache.path, "test-*")
+	file, err := cache.fs.CreateTemp(cache.path, "test-*")
 	require.NoError(t, err)
 
 	return &download{

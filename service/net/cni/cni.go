@@ -19,6 +19,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
+	"github.com/teapotovh/teapot/lib/fs"
+	fsutil "github.com/teapotovh/teapot/lib/fs/util"
 	"github.com/teapotovh/teapot/lib/wideevent"
 	tnet "github.com/teapotovh/teapot/service/net"
 	"github.com/teapotovh/teapot/service/net/internal"
@@ -69,6 +71,7 @@ type CNI struct {
 	net    *tnet.Net
 	device string
 
+	fs       fs.FS
 	iptables iptablesClient
 	cniPath  string
 }
@@ -78,9 +81,9 @@ type CNIConfig struct {
 	Path   string
 }
 
-func NewCNI(net *tnet.Net, config CNIConfig, logger *slog.Logger) (*CNI, error) {
+func NewCNI(net *tnet.Net, fs fs.FS, config CNIConfig, logger *slog.Logger) (*CNI, error) {
 	path := filepath.Clean(config.Path)
-	if err := os.MkdirAll(path, DirPerm); err != nil {
+	if err := fs.MkdirAll(path, DirPerm); err != nil {
 		return nil, fmt.Errorf("error while ensuring local CNI directory exists: %w", err)
 	}
 
@@ -94,6 +97,7 @@ func NewCNI(net *tnet.Net, config CNIConfig, logger *slog.Logger) (*CNI, error) 
 		net:    net,
 		device: config.Device,
 
+		fs:       fs,
 		iptables: ipt,
 		cniPath:  filepath.Join(path, CNIFilename),
 	}, nil
@@ -231,7 +235,7 @@ func (c *CNI) writeCNIConfig(ctx context.Context, link *netlink.Bridge, cidrs []
 		return fmt.Errorf("error while marshaling CNI config: %w", err)
 	}
 
-	current, err := os.ReadFile(c.cniPath)
+	current, err := fsutil.ReadFile(c.fs, c.cniPath)
 	if err == nil && slices.Equal(current, rawConfig) {
 		return nil
 	}
@@ -240,11 +244,11 @@ func (c *CNI) writeCNIConfig(ctx context.Context, link *netlink.Bridge, cidrs []
 		return fmt.Errorf("error while reading CNI config at %q: %w", c.cniPath, err)
 	}
 
-	if err := os.MkdirAll(filepath.Dir(c.cniPath), DirPerm); err != nil {
+	if err := c.fs.MkdirAll(filepath.Dir(c.cniPath), DirPerm); err != nil {
 		return fmt.Errorf("error while ensuring CNI directory exists: %w", err)
 	}
 
-	if err := os.WriteFile(c.cniPath, rawConfig, CNIPerm); err != nil {
+	if err := fsutil.WriteFile(c.fs, c.cniPath, rawConfig, CNIPerm); err != nil {
 		return fmt.Errorf("error while writing CNI config at %q: %w", c.cniPath, err)
 	}
 

@@ -6,12 +6,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"sync"
 	"time"
 
 	"github.com/minio/minio-go/v7"
 
+	"github.com/teapotovh/teapot/lib/fs"
 	"github.com/teapotovh/teapot/lib/s3"
 	"github.com/teapotovh/teapot/lib/wideevent"
 )
@@ -62,11 +62,12 @@ type s3Writer struct {
 	client  objectUploader
 	metrics *metrics
 	cache   *S3Cache
+	fs      fs.Write
 	bucket  string
 	key     string
 	pipe    *writeAtPipe
 
-	file      *os.File
+	file      fs.File
 	path      string
 	reserved  int64
 	cacheSize int64
@@ -292,7 +293,7 @@ func (w *s3Writer) persistCache() {
 			w.ctx,
 			"failed to cache upload",
 			"key", w.key,
-			"err", errors.Join(err, file.Close(), os.Remove(path)),
+			"err", errors.Join(err, file.Close(), w.fs.Remove(path)),
 		)
 
 		return
@@ -305,7 +306,7 @@ func (w *s3Writer) persistCache() {
 			w.ctx,
 			"failed to cache upload",
 			"key", w.key,
-			"err", errors.Join(err, file.Close(), os.Remove(path)),
+			"err", errors.Join(err, file.Close(), w.fs.Remove(path)),
 		)
 
 		return
@@ -316,7 +317,7 @@ func (w *s3Writer) persistCache() {
 			w.ctx,
 			"failed to cache upload",
 			"key", w.key,
-			"err", errors.Join(err, os.Remove(path)),
+			"err", errors.Join(err, w.fs.Remove(path)),
 		)
 
 		return
@@ -327,7 +328,7 @@ func (w *s3Writer) persistCache() {
 			w.ctx,
 			"failed to persist S3 cache entry",
 			"key", w.key,
-			"err", errors.Join(err, os.Remove(path)),
+			"err", errors.Join(err, w.fs.Remove(path)),
 		)
 	}
 }
@@ -345,7 +346,7 @@ func (w *s3Writer) discardCache() {
 	path := w.path
 	w.file, w.path = nil, ""
 
-	if err := errors.Join(file.Close(), os.Remove(path)); err != nil && w.cache != nil {
+	if err := errors.Join(file.Close(), w.fs.Remove(path)); err != nil && w.cache != nil {
 		w.cache.logger.WarnContext(w.ctx, "failed to remove upload cache file", "key", w.key, "err", err)
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 
+	"github.com/teapotovh/teapot/lib/fs"
 	"github.com/teapotovh/teapot/lib/ldap"
 	"github.com/teapotovh/teapot/lib/run"
 	"github.com/teapotovh/teapot/service/files/store"
@@ -23,8 +24,8 @@ type FilesConfig struct {
 }
 
 // NewFiles returns a new Files service instance.
-func NewFiles(ctx context.Context, config FilesConfig, logger *slog.Logger) (*Files, error) {
-	storage, err := store.NewPSQL(ctx, config.Store, logger.With("component", "store"))
+func NewFiles(ctx context.Context, fs fs.FS, config FilesConfig, logger *slog.Logger) (*Files, error) {
+	storage, err := store.NewPSQL(ctx, fs, config.Store, logger.With("component", "store"))
 	if err != nil {
 		return nil, err
 	}

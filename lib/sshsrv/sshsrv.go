@@ -8,13 +8,14 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
-	"os"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"golang.org/x/crypto/ssh"
 
+	"github.com/teapotovh/teapot/lib/fs"
+	fsutil "github.com/teapotovh/teapot/lib/fs/util"
 	"github.com/teapotovh/teapot/lib/run"
 )
 
@@ -78,12 +79,12 @@ type SSHSrv struct {
 }
 
 // NewSSHSrv loads the host key and returns a new SSH server.
-func NewSSHSrv(config SSHSrvConfig, auth Authenticator, logger *slog.Logger) (*SSHSrv, error) {
+func NewSSHSrv(fs fs.Read, config SSHSrvConfig, auth Authenticator, logger *slog.Logger) (*SSHSrv, error) {
 	if config.HostKeyPath == "" {
 		return nil, ErrMissingHostKey
 	}
 
-	key, err := os.ReadFile(config.HostKeyPath)
+	key, err := fsutil.ReadFile(fs, config.HostKeyPath)
 	if err != nil {
 		return nil, fmt.Errorf("error while reading SSH host key: %w", err)
 	}

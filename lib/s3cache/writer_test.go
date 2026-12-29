@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/teapotovh/teapot/lib/fs"
 	"github.com/teapotovh/teapot/lib/s3"
 )
 
@@ -305,6 +306,7 @@ func TestS3WriterPersistsCache(t *testing.T) {
 	t.Parallel()
 
 	cache, err := NewS3Cache(
+		fs.OS{},
 		Config{
 			S3: s3.Config{
 				URL:    "http://127.0.0.1:9000",
@@ -357,6 +359,7 @@ func TestS3WriterAbortDiscardsCache(t *testing.T) {
 	t.Parallel()
 
 	cache, err := NewS3Cache(
+		fs.OS{},
 		Config{
 			S3: s3.Config{
 				URL:    "http://127.0.0.1:9000",
@@ -401,6 +404,7 @@ func TestS3CacheReserve(t *testing.T) {
 	t.Parallel()
 
 	cache, err := NewS3Cache(
+		fs.OS{},
 		Config{
 			S3: s3.Config{
 				URL:    "http://127.0.0.1:9000",
@@ -429,6 +433,7 @@ func TestS3WriterCacheFull(t *testing.T) {
 	t.Parallel()
 
 	cache, err := NewS3Cache(
+		fs.OS{},
 		Config{
 			S3: s3.Config{
 				URL:    "http://127.0.0.1:9000",

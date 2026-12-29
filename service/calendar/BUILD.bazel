@@ -12,6 +12,7 @@ go_library(
     visibility = ["//visibility:public"],
     deps = [
         "//lib/config",
+        "//lib/fs",
         "//lib/httpauth",
         "//lib/httplog",
         "//lib/ldap",

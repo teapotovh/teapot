@@ -35,6 +35,7 @@ go_test(
     ],
     embed = [":staticsite"],
     deps = [
+        "//lib/fs",
         "//lib/httplog",
         "//lib/ldap",
         "//lib/ldap/users",

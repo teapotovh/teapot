@@ -14,6 +14,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
+	"github.com/teapotovh/teapot/lib/fs"
+	fsutil "github.com/teapotovh/teapot/lib/fs/util"
 	"github.com/teapotovh/teapot/lib/wideevent"
 	tnet "github.com/teapotovh/teapot/service/net"
 )
@@ -34,8 +36,8 @@ type Local struct {
 	key    wgtypes.Key
 }
 
-func NewLocal(net *tnet.Net, config LocalConfig, logger *slog.Logger) (*Local, error) {
-	key, err := loadKey(config.Path, net.Node(), logger)
+func NewLocal(net *tnet.Net, fs fs.FS, config LocalConfig, logger *slog.Logger) (*Local, error) {
+	key, err := loadKey(fs, config.Path, net.Node(), logger)
 	if err != nil {
 		return nil, fmt.Errorf("error while loading local wireguard key: %w", err)
 	}
@@ -100,7 +102,7 @@ func (l *Local) Reconcile(ctx context.Context, node *v1.Node) (result reconcile.
 	return reconcile.Result{}, nil
 }
 
-func loadKey(path, node string, logger *slog.Logger) (key wgtypes.Key, err error) {
+func loadKey(fs fs.FS, path, node string, logger *slog.Logger) (key wgtypes.Key, err error) {
 	ctx := wideevent.WithLogger(context.Background(), logger)
 
 	_, we, handle := wideevent.Start[LoadKeyWideEvent](ctx, "LoadKey")
@@ -109,13 +111,13 @@ func loadKey(path, node string, logger *slog.Logger) (key wgtypes.Key, err error
 	we.Node = node
 
 	path = filepath.Clean(path)
-	if err := os.MkdirAll(path, DirPerm); err != nil {
+	if err := fs.MkdirAll(path, DirPerm); err != nil {
 		return wgtypes.Key{}, fmt.Errorf("error while ensuring local state directory exists: %w", err)
 	}
 
 	keyPath := filepath.Join(path, KeyFilename)
 
-	key, loadErr := getKey(keyPath)
+	key, loadErr := getKey(fs, keyPath)
 	if loadErr != nil {
 		we.KeyGenerated = true
 		we.LoadError = loadErr.Error()
@@ -125,7 +127,7 @@ func loadKey(path, node string, logger *slog.Logger) (key wgtypes.Key, err error
 			return wgtypes.Key{}, fmt.Errorf("error while generating wireguard key for local node: %w", err)
 		}
 
-		if err := storeKey(keyPath, key); err != nil {
+		if err := storeKey(fs, keyPath, key); err != nil {
 			return wgtypes.Key{}, fmt.Errorf("error while storing wireguard key for local node: %w", err)
 		}
 	}
@@ -135,8 +137,8 @@ func loadKey(path, node string, logger *slog.Logger) (key wgtypes.Key, err error
 	return key, nil
 }
 
-func getKey(path string) (wgtypes.Key, error) {
-	encodedKey, err := os.ReadFile(path) //nolint:gosec // This is the expected behavior
+func getKey(fs fs.Read, path string) (wgtypes.Key, error) {
+	encodedKey, err := fsutil.ReadFile(fs, path)
 	if err != nil {
 		return wgtypes.Key{}, fmt.Errorf("error while reading key file from filesystem: %w", err)
 	}
@@ -149,10 +151,10 @@ func getKey(path string) (wgtypes.Key, error) {
 	return key, nil
 }
 
-func storeKey(path string, key wgtypes.Key) error {
+func storeKey(fs fs.Write, path string, key wgtypes.Key) error {
 	encodedKey := key.String()
 
-	err := os.WriteFile(path, []byte(encodedKey), KeyPerm)
+	err := fsutil.WriteFile(fs, path, []byte(encodedKey), KeyPerm)
 	if err != nil {
 		return fmt.Errorf("error while writing wireguard key to filesystem: %w", err)
 	}

@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/teapotovh/teapot/lib/fs"
 	"github.com/teapotovh/teapot/lib/httplog"
 	"github.com/teapotovh/teapot/lib/ldap"
 	"github.com/teapotovh/teapot/lib/ldap/users"
@@ -17,7 +18,7 @@ import (
 func TestNewStaticSite(t *testing.T) {
 	t.Parallel()
 
-	site, err := NewStaticSite(testConfig(t), testLogger())
+	site, err := NewStaticSite(fs.OS{}, testConfig(t), testLogger())
 	if err != nil {
 		t.Fatalf("NewStaticSite: %v", err)
 	}
@@ -41,7 +42,7 @@ func TestNewStaticSiteInvalidInterval(t *testing.T) {
 	config := testConfig(t)
 	config.Users.Interval = 0
 
-	if _, err := NewStaticSite(config, testLogger()); err == nil {
+	if _, err := NewStaticSite(fs.OS{}, config, testLogger()); err == nil {
 		t.Fatal("NewStaticSite error = nil, want an error")
 	}
 }

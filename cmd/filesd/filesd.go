@@ -56,9 +56,9 @@ type Config struct {
 
 //nolint:gocyclo // The component setup is a linear list.
 func main() {
-	filesystem := fs.OS{}
+	fs := fs.OS{}
 
-	cfg, err := config.Load[Config, Spec](filesystem)
+	cfg, err := config.Load[Config, Spec](fs)
 	if err != nil {
 		// Use the default slog logger, as our internal one has not been setup yet.
 		slog.Error("error while loading config", "err", err) //nolint:sloglint
@@ -89,7 +89,7 @@ func main() {
 		os.Exit(CodeHTTP)
 	}
 
-	files, err := files.NewFiles(context.Background(), cfg.Files, logger.With("sub", "files"))
+	files, err := files.NewFiles(context.Background(), fs, cfg.Files, logger.With("sub", "files"))
 	if err != nil {
 		logger.Error("error while initiating the files subsystem", "err", err)
 		os.Exit(CodeFiles)
@@ -139,7 +139,7 @@ func main() {
 	if slices.Contains(cfg.Components, "sftp") {
 		sftpService := sftp.NewSFTP(files, logger.With("sub", "sftp"))
 
-		sshServer, err = sshsrv.NewSSHSrv(cfg.SSHSrv, sftpService, logger.With("sub", "sshsrv"))
+		sshServer, err = sshsrv.NewSSHSrv(fs, cfg.SSHSrv, sftpService, logger.With("sub", "sshsrv"))
 		if err != nil {
 			logger.Error("error while initiating the sftp subsystem", "err", err)
 			os.Exit(CodeSFTP)

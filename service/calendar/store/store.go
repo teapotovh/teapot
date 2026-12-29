@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/teapotovh/teapot/lib/fs"
 	"github.com/teapotovh/teapot/lib/observability"
 	"github.com/teapotovh/teapot/lib/run"
 	"github.com/teapotovh/teapot/lib/s3cache"
@@ -64,7 +65,7 @@ type StoreConfig struct {
 	S3  s3cache.Config
 }
 
-func NewStore(config StoreConfig, logger *slog.Logger) (Store, error) {
+func NewStore(fs fs.FS, config StoreConfig, logger *slog.Logger) (Store, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), config.Timeout)
 	defer cancel()
 
@@ -77,7 +78,7 @@ func NewStore(config StoreConfig, logger *slog.Logger) (Store, error) {
 			return nil, err
 		}
 
-		blob, err := s3cache.NewS3Cache(config.S3, logger.With("component", "s3cache"))
+		blob, err := s3cache.NewS3Cache(fs, config.S3, logger.With("component", "s3cache"))
 		if err != nil {
 			pool.Close()
 

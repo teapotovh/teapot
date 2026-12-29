@@ -12,6 +12,8 @@ go_library(
     visibility = ["//visibility:public"],
     deps = [
         "//lib/config",
+        "//lib/fs",
+        "//lib/fs/util",
         "//lib/observability",
         "//lib/run",
         "@com_github_prometheus_client_golang//prometheus",
@@ -24,6 +26,7 @@ go_test(
     srcs = ["sshsrv_test.go"],
     embed = [":sshsrv"],
     deps = [
+        "//lib/fs",
         "//lib/run",
         "@org_golang_x_crypto//ssh",
     ],

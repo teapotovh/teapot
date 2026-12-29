@@ -75,7 +75,7 @@ func TestMemoryFSFiles(t *testing.T) {
 
 	files := NewMemoryFS()
 
-	first, err := files.OpenFile("first", 0, 0)
+	first, err := files.OpenFile("first", os.O_CREATE, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +85,7 @@ func TestMemoryFSFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	other, err := files.OpenFile("other", 0, 0)
+	other, err := files.OpenFile("other", os.O_CREATE, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

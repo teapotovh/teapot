@@ -42,9 +42,9 @@ type Config struct {
 }
 
 func main() {
-	filesystem := fs.OS{}
+	fs := fs.OS{}
 
-	cfg, err := config.Load[Config, Spec](filesystem)
+	cfg, err := config.Load[Config, Spec](fs)
 	if err != nil {
 		// Use the default slog logger, as our internal one has not been setup yet.
 		slog.Error("error while loading config", "err", err) //nolint:sloglint
@@ -68,7 +68,7 @@ func main() {
 
 	mgr := net.Manager()
 
-	local, err := local.NewLocal(net, cfg.Local, logger.With("sub", "local"))
+	local, err := local.NewLocal(net, fs, cfg.Local, logger.With("sub", "local"))
 	if err != nil {
 		logger.Error("error while initializing local component", "err", err)
 		os.Exit(CodeInitNet)
@@ -103,7 +103,7 @@ func main() {
 	}
 
 	if slices.Contains(cfg.Components, "cni") {
-		cni, err := cni.NewCNI(net, cfg.CNI, logger.With("sub", "cni"))
+		cni, err := cni.NewCNI(net, fs, cfg.CNI, logger.With("sub", "cni"))
 		if err != nil {
 			logger.Error("error while initializing cni component", "err", err)
 			os.Exit(CodeInitCNI)

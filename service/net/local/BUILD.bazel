@@ -11,6 +11,8 @@ go_library(
     visibility = ["//visibility:public"],
     deps = [
         "//lib/config",
+        "//lib/fs",
+        "//lib/fs/util",
         "//lib/wideevent",
         "//service/net",
         "@com_zx2c4_golang_wireguard_wgctrl//wgtypes",

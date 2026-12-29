@@ -29,9 +29,9 @@ type Config struct {
 }
 
 func main() {
-	filesystem := fs.OS{}
+	fs := fs.OS{}
 
-	cfg, err := config.Load[Config, Spec](filesystem)
+	cfg, err := config.Load[Config, Spec](fs)
 	if err != nil {
 		// Use the default slog logger, as our internal one has not been setup yet.
 		slog.Error("error while loading config", "err", err) //nolint:sloglint

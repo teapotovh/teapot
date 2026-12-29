@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/teapotovh/teapot/lib/fs"
 	"github.com/teapotovh/teapot/lib/s3"
 )
 
@@ -31,6 +32,7 @@ func newIntegrationCache(t *testing.T) *S3Cache {
 	t.Cleanup(server.Close)
 
 	cache, err := NewS3Cache(
+		fs.OS{},
 		Config{
 			S3: s3.Config{
 				URL:    "http://key:secret@" + server.Listener.Addr().String(),
