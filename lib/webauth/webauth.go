@@ -64,7 +64,7 @@ func NewWebAuth(
 
 		auth:     auth,
 		secret:   config.JWTAuth.Secret,
-		issuer:   config.JWTAuth.Issuser,
+		issuer:   config.JWTAuth.Issuer,
 		resetURL: resetURL,
 
 		loginPath:  options.LoginPath,

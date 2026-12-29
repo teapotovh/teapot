@@ -6,16 +6,20 @@ load("@rules_img//img:push.bzl", "image_push")
 
 go_library(
     name = "bottind_lib",
-    srcs = ["bottind.go"],
+    srcs = [
+        "bottind.go",
+        "config.go",
+    ],
     importpath = "github.com/teapotovh/teapot/cmd/bottind",
     visibility = ["//visibility:private"],
     deps = [
+        "//lib/config",
+        "//lib/fs",
         "//lib/ldapsrv",
         "//lib/log",
         "//lib/observability",
         "//lib/run",
         "//service/bottin",
-        "@com_github_spf13_pflag//:pflag",
     ],
 )
 

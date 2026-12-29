@@ -6,17 +6,21 @@ load("@rules_img//img:push.bzl", "image_push")
 
 go_library(
     name = "calendard_lib",
-    srcs = ["calendard.go"],
+    srcs = [
+        "calendard.go",
+        "config.go",
+    ],
     importpath = "github.com/teapotovh/teapot/cmd/calendard",
     visibility = ["//visibility:private"],
     deps = [
+        "//lib/config",
+        "//lib/fs",
         "//lib/httplog",
         "//lib/httpsrv",
         "//lib/log",
         "//lib/observability",
         "//lib/run",
         "//service/calendar",
-        "@com_github_spf13_pflag//:pflag",
     ],
 )
 

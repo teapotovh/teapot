@@ -26,7 +26,7 @@ func newTestWebAuth(t *testing.T) *WebAuth {
 	wa, err := NewWebAuth(nil, WebAuthConfig{
 		JWTAuth: httpauth.JWTAuthConfig{
 			Secret:   testSecret,
-			Issuser:  testIssuer,
+			Issuer:   testIssuer,
 			Duration: time.Hour,
 			Prefix:   "/",
 		},

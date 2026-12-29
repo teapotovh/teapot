@@ -3,8 +3,8 @@ load("@rules_go//go:def.bzl", "go_library", "go_test")
 go_library(
     name = "store",
     srcs = [
+        "config.go",
         "files.go",
-        "flag.go",
         "fs.go",
         "garbagecollect.go",
         "mem.go",
@@ -19,6 +19,7 @@ go_library(
     importpath = "github.com/teapotovh/teapot/service/files/store",
     visibility = ["//visibility:public"],
     deps = [
+        "//lib/config",
         "//lib/fs",
         "//lib/observability",
         "//lib/run",
@@ -30,7 +31,6 @@ go_library(
         "@com_github_jackc_pgx_v5//pgxpool",
         "@com_github_jackc_pgx_v5//stdlib",
         "@com_github_prometheus_client_golang//prometheus",
-        "@com_github_spf13_pflag//:pflag",
         "@ht_sr_git__bitfehler_brant//:brant",
         "@ht_sr_git__bitfehler_brant//database/dialect",
         "@org_golang_google_protobuf//types/known/timestamppb",

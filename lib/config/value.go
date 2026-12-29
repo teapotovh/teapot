@@ -36,6 +36,15 @@ func (v Value[T]) Or(fallback T) T {
 	return fallback
 }
 
+// WithDefault returns the value, or a value holding fallback when it is not set.
+func (v Value[T]) WithDefault(fallback T) Value[T] {
+	if v.value != nil {
+		return v
+	}
+
+	return Value[T]{value: &fallback}
+}
+
 // UnmarshalTOML implements toml.Unmarshaler.
 func (v *Value[T]) UnmarshalTOML(raw any) error {
 	name, ref, err := envName(raw)

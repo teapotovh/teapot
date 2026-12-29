@@ -39,17 +39,11 @@ func TestClientConfig(t *testing.T) {
 	}
 }
 
-func TestClientFlagSets(t *testing.T) {
+func TestClientConfigDefaults(t *testing.T) {
 	t.Parallel()
 
-	_, getRetrieverConfig := RetrieverFlagSet()
-	if got := getRetrieverConfig().Address; got != "127.0.0.1:8147" {
-		t.Fatalf("retriever default address = %q, want 127.0.0.1:8147", got)
-	}
-
-	_, getIndexerConfig := IndexerFlagSet()
-	if got := getIndexerConfig().Address; got != "127.0.0.1:8147" {
-		t.Fatalf("indexer default address = %q, want 127.0.0.1:8147", got)
+	if got := (Spec{}).Resolve().Address; got != "127.0.0.1:8147" {
+		t.Fatalf("default address = %q, want 127.0.0.1:8147", got)
 	}
 }
 

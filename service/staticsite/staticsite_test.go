@@ -46,12 +46,10 @@ func TestNewStaticSiteInvalidInterval(t *testing.T) {
 	}
 }
 
-func TestStaticSiteFlagSetDefaults(t *testing.T) {
+func TestStaticSiteConfigDefaults(t *testing.T) {
 	t.Parallel()
 
-	_, getConfig := StaticSiteFlagSet()
-
-	config := getConfig()
+	config := (Spec{}).Resolve()
 
 	if config.Users.Interval != 5*time.Minute {
 		t.Fatalf("Interval = %v, want %v", config.Users.Interval, 5*time.Minute)

@@ -3,7 +3,7 @@ load("@rules_go//go:def.bzl", "go_library", "go_test")
 go_library(
     name = "s3cache",
     srcs = [
-        "flag.go",
+        "config.go",
         "metadata.go",
         "metrics.go",
         "pipe.go",
@@ -15,11 +15,11 @@ go_library(
     importpath = "github.com/teapotovh/teapot/lib/s3cache",
     visibility = ["//visibility:public"],
     deps = [
+        "//lib/config",
         "//lib/s3",
         "//lib/wideevent",
         "@com_github_minio_minio_go_v7//:minio-go",
         "@com_github_prometheus_client_golang//prometheus",
-        "@com_github_spf13_pflag//:pflag",
     ],
 )
 

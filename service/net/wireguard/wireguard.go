@@ -43,6 +43,9 @@ type Wireguard struct {
 	applied bool
 }
 
+// DefaultWireguardDevice is the default wireguard device name.
+const DefaultWireguardDevice = "teapotnet0"
+
 type WireguardConfig struct {
 	Device string
 }

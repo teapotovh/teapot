@@ -4,18 +4,18 @@ go_library(
     name = "alertmanager",
     srcs = [
         "alertmanager.go",
-        "flag.go",
+        "config.go",
         "metrics.go",
         "webhook.go",
     ],
     importpath = "github.com/teapotovh/teapot/service/alert/alertmanager",
     visibility = ["//visibility:public"],
     deps = [
+        "//lib/config",
         "//lib/httphandler",
         "//lib/httplog",
         "//service/alert",
         "@com_github_prometheus_alertmanager//template",
         "@com_github_prometheus_client_golang//prometheus",
-        "@com_github_spf13_pflag//:pflag",
     ],
 )

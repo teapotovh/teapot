@@ -3,16 +3,16 @@ load("@rules_go//go:def.bzl", "go_library")
 go_library(
     name = "loadbalancer",
     srcs = [
-        "flag.go",
+        "config.go",
         "loadbalancer.go",
         "reconciler.go",
     ],
     importpath = "github.com/teapotovh/teapot/service/loadbalancer",
     visibility = ["//visibility:public"],
     deps = [
+        "//lib/config",
         "//lib/kubeclient",
         "//lib/run",
-        "@com_github_spf13_pflag//:pflag",
         "@io_k8s_api//core/v1:core",
         "@io_k8s_apimachinery//pkg/labels",
         "@io_k8s_apimachinery//pkg/types",

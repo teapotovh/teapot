@@ -3,7 +3,7 @@ load("@rules_go//go:def.bzl", "go_library", "go_test")
 go_library(
     name = "observability",
     srcs = [
-        "flag.go",
+        "config.go",
         "log.go",
         "observability.go",
         "pprof.go",
@@ -14,10 +14,10 @@ go_library(
     importpath = "github.com/teapotovh/teapot/lib/observability",
     visibility = ["//visibility:public"],
     deps = [
+        "//lib/config",
         "//lib/run",
         "@com_github_prometheus_client_golang//prometheus",
         "@com_github_prometheus_client_golang//prometheus/promhttp",
-        "@com_github_spf13_pflag//:pflag",
         "@io_opentelemetry_go_otel//codes",
         "@io_opentelemetry_go_otel//semconv/v1.41.0:v1_41_0",
         "@io_opentelemetry_go_otel_exporters_otlp_otlptrace_otlptracegrpc//:otlptracegrpc",

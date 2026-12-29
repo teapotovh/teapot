@@ -2,10 +2,14 @@ load("@rules_go//go:def.bzl", "go_library", "go_test")
 
 go_library(
     name = "users",
-    srcs = ["users.go"],
+    srcs = [
+        "config.go",
+        "users.go",
+    ],
     importpath = "github.com/teapotovh/teapot/lib/ldap/users",
     visibility = ["//visibility:public"],
     deps = [
+        "//lib/config",
         "//lib/ldap",
         "//lib/run",
     ],

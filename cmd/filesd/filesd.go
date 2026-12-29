@@ -9,8 +9,8 @@ import (
 	"syscall"
 	"time"
 
-	flag "github.com/spf13/pflag"
-
+	"github.com/teapotovh/teapot/lib/config"
+	"github.com/teapotovh/teapot/lib/fs"
 	"github.com/teapotovh/teapot/lib/grpcsrv"
 	"github.com/teapotovh/teapot/lib/httplog"
 	"github.com/teapotovh/teapot/lib/httpsrv"
@@ -26,15 +26,16 @@ import (
 )
 
 const (
-	CodeLog           = -1
-	CodeObservability = -2
-	CodeFiles         = -3
-	CodeHTTP          = -4
-	CodeGRPC          = -5
-	CodeWebDav        = -6
-	CodeWeb           = -7
-	CodeRun           = -8
-	CodeSFTP          = -9
+	CodeConfig        = -1
+	CodeLog           = -2
+	CodeObservability = -3
+	CodeFiles         = -4
+	CodeHTTP          = -5
+	CodeGRPC          = -6
+	CodeWebDav        = -7
+	CodeWeb           = -8
+	CodeRun           = -9
+	CodeSFTP          = -10
 )
 
 const (
@@ -42,34 +43,31 @@ const (
 	HTTPWebPrefix    = "/"
 )
 
+type Config struct {
+	Components    []string
+	Log           log.LogConfig
+	Observability observability.ObservabilityConfig
+	HTTPSrv       httpsrv.HTTPSrvConfig
+	GRPCSrv       grpcsrv.GRPCSrvConfig
+	SSHSrv        sshsrv.SSHSrvConfig
+	Files         files.FilesConfig
+	Web           web.WebConfig
+}
+
+//nolint:gocyclo // The component setup is a linear list.
 func main() {
-	components := flag.StringSliceP(
-		"components",
-		"c",
-		[]string{"grpc", "webdav", "web", "sftp"},
-		"list of components to run",
-	)
+	filesystem := fs.OS{}
 
-	fs, getLogConfig := log.LogFlagSet()
-	flag.CommandLine.AddFlagSet(fs)
-	fs, getObservabilityConfig := observability.ObservabilityFlagSet("files")
-	flag.CommandLine.AddFlagSet(fs)
-	fs, getHTTPSrvConfig := httpsrv.HTTPSrvFlagSet()
-	flag.CommandLine.AddFlagSet(fs)
-	fs, getGRPCSrvConfig := grpcsrv.GRPCSrvFlagSet()
-	flag.CommandLine.AddFlagSet(fs)
-	fs, getSSHSrvConfig := sshsrv.SSHSrvFlagSet()
-	flag.CommandLine.AddFlagSet(fs)
-	fs, getFilesConfig := files.FilesFlagSet()
-	flag.CommandLine.AddFlagSet(fs)
-	fs, getWebConfig := web.WebFlagSet()
-	flag.CommandLine.AddFlagSet(fs)
-	flag.Parse()
-
-	logger, err := log.NewLogger(getLogConfig())
+	cfg, err := config.Load[Config, Spec](filesystem)
 	if err != nil {
-		// This is the only place where we use the default slog logger,
-		// as our internal one has not been setup yet.
+		// Use the default slog logger, as our internal one has not been setup yet.
+		slog.Error("error while loading config", "err", err) //nolint:sloglint
+		os.Exit(CodeConfig)
+	}
+
+	logger, err := log.NewLogger(cfg.Log)
+	if err != nil {
+		// Use the default slog logger, as our internal one has not been setup yet.
 		slog.Error("error while configuring the logger", "err", err) //nolint:sloglint
 		os.Exit(CodeLog)
 	}
@@ -79,19 +77,19 @@ func main() {
 
 	run := run.NewRun(run.RunConfig{Timeout: 5 * time.Second}, logger.With("sub", "run"))
 
-	observability, err := observability.NewObservability(getObservabilityConfig(), logger.With("sub", "observability"))
+	observability, err := observability.NewObservability(cfg.Observability, logger.With("sub", "observability"))
 	if err != nil {
 		logger.Error("error while initiating the observability subsystem", "err", err)
 		os.Exit(CodeObservability)
 	}
 
-	httpsrv, err := httpsrv.NewHTTPSrv(getHTTPSrvConfig(), logger.With("sub", "httpsrv"))
+	httpsrv, err := httpsrv.NewHTTPSrv(cfg.HTTPSrv, logger.With("sub", "httpsrv"))
 	if err != nil {
 		logger.Error("error while initiating the httpsrv subsystem", "err", err)
 		os.Exit(CodeHTTP)
 	}
 
-	files, err := files.NewFiles(context.Background(), getFilesConfig(), logger.With("sub", "files"))
+	files, err := files.NewFiles(context.Background(), cfg.Files, logger.With("sub", "files"))
 	if err != nil {
 		logger.Error("error while initiating the files subsystem", "err", err)
 		os.Exit(CodeFiles)
@@ -105,7 +103,7 @@ func main() {
 	observability.RegisterReadyz(httpsrv)
 	observability.RegisterLivez(httpsrv)
 
-	grpcsrv, err := grpcsrv.NewGRPCSrv(getGRPCSrvConfig(), logger.With("sub", "grpcsrv"))
+	grpcsrv, err := grpcsrv.NewGRPCSrv(cfg.GRPCSrv, logger.With("sub", "grpcsrv"))
 	if err != nil {
 		logger.Error("error while initiating the grpcsrv subsystem", "err", err)
 		os.Exit(CodeGRPC)
@@ -116,15 +114,17 @@ func main() {
 	observability.RegisterLivez(grpcsrv)
 	observability.RegisterTracing(grpcsrv)
 
-	if slices.Contains(*components, "grpc") {
+	if slices.Contains(cfg.Components, "grpc") {
 		grpcsrv.Register("files", filesgrpc.NewServer(files))
 	}
 
-	if slices.Contains(*components, "webdav") {
-		// The web and webdav components share the httplog flags.
-		config := webdav.WebDavConfig{HTTPLog: getWebConfig().HTTPLog}
-
-		webdav, err := webdav.NewWebDav(files, config, logger.With("sub", "webdav"))
+	if slices.Contains(cfg.Components, "webdav") {
+		// The web and webdav components share the HTTP log configuration.
+		webdav, err := webdav.NewWebDav(
+			files,
+			webdav.WebDavConfig{HTTPLog: cfg.Web.HTTPLog},
+			logger.With("sub", "webdav"),
+		)
 		if err != nil {
 			logger.Error("error while initiating the webdav subsystem", "err", err)
 			os.Exit(CodeWebDav)
@@ -136,10 +136,10 @@ func main() {
 
 	var sshServer *sshsrv.SSHSrv
 
-	if slices.Contains(*components, "sftp") {
+	if slices.Contains(cfg.Components, "sftp") {
 		sftpService := sftp.NewSFTP(files, logger.With("sub", "sftp"))
 
-		sshServer, err = sshsrv.NewSSHSrv(getSSHSrvConfig(), sftpService, logger.With("sub", "sshsrv"))
+		sshServer, err = sshsrv.NewSSHSrv(cfg.SSHSrv, sftpService, logger.With("sub", "sshsrv"))
 		if err != nil {
 			logger.Error("error while initiating the sftp subsystem", "err", err)
 			os.Exit(CodeSFTP)
@@ -153,8 +153,8 @@ func main() {
 		observability.RegisterLivez(sshServer)
 	}
 
-	if slices.Contains(*components, "web") {
-		web, err := web.NewWeb(files, getWebConfig(), logger.With("sub", "web"))
+	if slices.Contains(cfg.Components, "web") {
+		web, err := web.NewWeb(files, cfg.Web, logger.With("sub", "web"))
 		if err != nil {
 			logger.Error("error while initiating the web subsystem", "err", err)
 			os.Exit(CodeWeb)

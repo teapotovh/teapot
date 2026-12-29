@@ -35,7 +35,7 @@ type JWTAuthConfig struct {
 	// application are deployed, all instances must use the same secret.
 	Secret string
 	// Issuer is the name of the application (the issuer of the tokens)
-	Issuser string
+	Issuer string
 	// Duration is the duration of the JWT
 	Duration time.Duration
 	// Prefix is the HTTP prefix under which the web application is served
@@ -50,7 +50,7 @@ func NewJWTAuth(authenticator ldap.Authenticator, config JWTAuthConfig, logger *
 		logger: logger,
 
 		secret:   config.Secret,
-		issuer:   config.Issuser,
+		issuer:   config.Issuer,
 		duration: config.Duration,
 		prefix:   config.Prefix,
 		secure:   config.Secure,

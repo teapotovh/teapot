@@ -241,12 +241,10 @@ func TestNewRemoteFiles(t *testing.T) {
 	}
 }
 
-func TestRemoteFilesFlagSet(t *testing.T) {
+func TestRemoteFilesConfigDefaults(t *testing.T) {
 	t.Parallel()
 
-	_, getConfig := RemoteFilesFlagSet()
-
-	if got := getConfig().Address; got != "127.0.0.1:8147" {
+	if got := (Spec{}).Resolve().Address; got != "127.0.0.1:8147" {
 		t.Fatalf("default address = %q, want %q", got, "127.0.0.1:8147")
 	}
 }

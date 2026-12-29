@@ -16,7 +16,7 @@ func TestAuthCookieCSRFProtection(t *testing.T) {
 
 	ja := NewJWTAuth(nil, JWTAuthConfig{
 		Secret:   "secret",
-		Issuser:  "issuer",
+		Issuer:   "issuer",
 		Duration: time.Hour,
 		Prefix:   "/",
 		Secure:   true,

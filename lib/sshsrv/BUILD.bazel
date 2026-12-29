@@ -3,7 +3,7 @@ load("@rules_go//go:def.bzl", "go_library", "go_test")
 go_library(
     name = "sshsrv",
     srcs = [
-        "flag.go",
+        "config.go",
         "metrics.go",
         "sshsrv.go",
         "z.go",
@@ -11,10 +11,10 @@ go_library(
     importpath = "github.com/teapotovh/teapot/lib/sshsrv",
     visibility = ["//visibility:public"],
     deps = [
+        "//lib/config",
         "//lib/observability",
         "//lib/run",
         "@com_github_prometheus_client_golang//prometheus",
-        "@com_github_spf13_pflag//:pflag",
         "@org_golang_x_crypto//ssh",
     ],
 )

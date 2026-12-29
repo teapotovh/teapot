@@ -19,8 +19,16 @@ var (
 	ErrUnknownKeys = errors.New("unknown config keys")
 )
 
-// Load parses the config flag and decodes the TOML file into T.
-func Load[T any](filesystem fs.FS) (cfg T, err error) {
+// Resolver converts a decoded configuration into its runtime form.
+type Resolver[T any] interface {
+	// Resolve returns the runtime configuration.
+	Resolve() T
+}
+
+// Load parses the config flag, decodes the TOML file into F, and resolves it into T.
+func Load[T any, F Resolver[T]](filesystem fs.FS) (cfg T, err error) {
+	var fileCfg F
+
 	path := flag.String("config", "", "path to the TOML configuration file")
 
 	flag.Parse()
@@ -35,7 +43,7 @@ func Load[T any](filesystem fs.FS) (cfg T, err error) {
 	}
 	defer func() { err = errors.Join(err, file.Close()) }()
 
-	meta, err := toml.NewDecoder(file).Decode(&cfg)
+	meta, err := toml.NewDecoder(file).Decode(&fileCfg)
 	if err != nil {
 		return cfg, fmt.Errorf("error while parsing config file %q: %w", *path, err)
 	}
@@ -49,5 +57,5 @@ func Load[T any](filesystem fs.FS) (cfg T, err error) {
 		return cfg, fmt.Errorf("%w in %q: %s", ErrUnknownKeys, *path, strings.Join(keys, ", "))
 	}
 
-	return cfg, nil
+	return fileCfg.Resolve(), nil
 }

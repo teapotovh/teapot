@@ -6,15 +6,19 @@ load("@rules_img//img:push.bzl", "image_push")
 
 go_library(
     name = "loadbalancerd_lib",
-    srcs = ["loadbalancerd.go"],
+    srcs = [
+        "config.go",
+        "loadbalancerd.go",
+    ],
     importpath = "github.com/teapotovh/teapot/cmd/loadbalancerd",
     visibility = ["//visibility:private"],
     deps = [
+        "//lib/config",
+        "//lib/fs",
         "//lib/kubelog",
         "//lib/log",
         "//lib/run",
         "//service/loadbalancer",
-        "@com_github_spf13_pflag//:pflag",
     ],
 )
 

@@ -4,8 +4,8 @@ go_library(
     name = "ui",
     srcs = [
         "component.go",
+        "config.go",
         "context.go",
-        "flag.go",
         "linearize.go",
         "logo.go",
         "render.go",
@@ -15,11 +15,11 @@ go_library(
     importpath = "github.com/teapotovh/teapot/lib/ui",
     visibility = ["//visibility:public"],
     deps = [
+        "//lib/config",
         "//lib/ui/dependency",
         "//lib/ui/htmx",
         "//lib/ui/openprops",
         "//lib/ui/teapot",
-        "@com_github_spf13_pflag//:pflag",
         "@com_github_sqids_sqids_go//:sqids-go",
         "@dev_maragu_gomponents//:gomponents",
         "@dev_maragu_gomponents//components",

@@ -8,8 +8,8 @@ import (
 	"syscall"
 	"time"
 
-	flag "github.com/spf13/pflag"
-
+	"github.com/teapotovh/teapot/lib/config"
+	"github.com/teapotovh/teapot/lib/fs"
 	"github.com/teapotovh/teapot/lib/httplog"
 	"github.com/teapotovh/teapot/lib/httpsrv"
 	"github.com/teapotovh/teapot/lib/log"
@@ -19,30 +19,36 @@ import (
 )
 
 const (
-	CodeLog           = -1
-	CodeObservability = -2
-	CodeHTTP          = -3
-	CodeKontakte      = -4
-	CodeRun           = -5
+	CodeConfig        = -1
+	CodeLog           = -2
+	CodeObservability = -3
+	CodeHTTP          = -4
+	CodeKontakte      = -5
+	CodeRun           = -6
 )
 
 const HTTPKontaktePrefix = "/"
 
-func main() {
-	fs, getLogConfig := log.LogFlagSet()
-	flag.CommandLine.AddFlagSet(fs)
-	fs, getObservabilityConfig := observability.ObservabilityFlagSet("kontakte")
-	flag.CommandLine.AddFlagSet(fs)
-	fs, getHTTPSrvConfig := httpsrv.HTTPSrvFlagSet()
-	flag.CommandLine.AddFlagSet(fs)
-	fs, getKontakteConfig := kontakte.KontakteFlagSet()
-	flag.CommandLine.AddFlagSet(fs)
-	flag.Parse()
+type Config struct {
+	Log           log.LogConfig
+	Observability observability.ObservabilityConfig
+	HTTPSrv       httpsrv.HTTPSrvConfig
+	Kontakte      kontakte.KontakteConfig
+}
 
-	logger, err := log.NewLogger(getLogConfig())
+func main() {
+	filesystem := fs.OS{}
+
+	cfg, err := config.Load[Config, Spec](filesystem)
 	if err != nil {
-		// This is the only place where we use the default slog logger,
-		// as our internal one has not been setup yet.
+		// Use the default slog logger, as our internal one has not been setup yet.
+		slog.Error("error while loading config", "err", err) //nolint:sloglint
+		os.Exit(CodeConfig)
+	}
+
+	logger, err := log.NewLogger(cfg.Log)
+	if err != nil {
+		// Use the default slog logger, as our internal one has not been setup yet.
 		slog.Error("error while configuring the logger", "err", err) //nolint:sloglint
 		os.Exit(CodeLog)
 	}
@@ -52,19 +58,19 @@ func main() {
 
 	run := run.NewRun(run.RunConfig{Timeout: 5 * time.Second}, logger.With("sub", "run"))
 
-	observability, err := observability.NewObservability(getObservabilityConfig(), logger.With("sub", "observability"))
+	observability, err := observability.NewObservability(cfg.Observability, logger.With("sub", "observability"))
 	if err != nil {
 		logger.Error("error while initiating the observability subsystem", "err", err)
 		os.Exit(CodeObservability)
 	}
 
-	httpsrv, err := httpsrv.NewHTTPSrv(getHTTPSrvConfig(), logger.With("sub", "httpsrv"))
+	httpsrv, err := httpsrv.NewHTTPSrv(cfg.HTTPSrv, logger.With("sub", "httpsrv"))
 	if err != nil {
 		logger.Error("error while initiating the httpsrv subsystem", "err", err)
 		os.Exit(CodeHTTP)
 	}
 
-	kontakte, err := kontakte.NewKontakte(getKontakteConfig(), logger.With("sub", "kontakte"))
+	kontakte, err := kontakte.NewKontakte(cfg.Kontakte, logger.With("sub", "kontakte"))
 	if err != nil {
 		logger.Error("error while initializing the kontatke subsystem", "err", err)
 		os.Exit(CodeKontakte)
