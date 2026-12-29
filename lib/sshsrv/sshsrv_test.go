@@ -16,6 +16,7 @@ import (
 
 	"golang.org/x/crypto/ssh"
 
+	"github.com/teapotovh/teapot/lib/fs"
 	"github.com/teapotovh/teapot/lib/run"
 )
 
@@ -155,7 +156,7 @@ func TestSSHSrvUnknownSubsystem(t *testing.T) {
 func TestNewSSHSrvMissingHostKey(t *testing.T) {
 	t.Parallel()
 
-	_, err := NewSSHSrv(SSHSrvConfig{}, &fakeAuthenticator{}, slog.New(slog.DiscardHandler))
+	_, err := NewSSHSrv(fs.OS{}, SSHSrvConfig{}, &fakeAuthenticator{}, slog.New(slog.DiscardHandler))
 	if !errors.Is(err, ErrMissingHostKey) {
 		t.Fatalf("NewSSHSrv error = %v, want %v", err, ErrMissingHostKey)
 	}
@@ -165,6 +166,7 @@ func newTestSSHSrv(t *testing.T, auth Authenticator) *SSHSrv {
 	t.Helper()
 
 	srv, err := NewSSHSrv(
+		fs.OS{},
 		SSHSrvConfig{
 			Address:       "127.0.0.1:0",
 			HostKeyPath:   writeHostKey(t),

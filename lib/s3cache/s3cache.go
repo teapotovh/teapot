@@ -15,6 +15,7 @@ import (
 
 	"github.com/minio/minio-go/v7"
 
+	"github.com/teapotovh/teapot/lib/fs"
 	"github.com/teapotovh/teapot/lib/s3"
 	"github.com/teapotovh/teapot/lib/wideevent"
 )
@@ -45,6 +46,7 @@ type Config struct {
 type S3Cache struct {
 	logger *slog.Logger
 
+	fs     fs.FS
 	path   string
 	bucket string
 
@@ -61,7 +63,7 @@ type S3Cache struct {
 }
 
 // NewS3Cache creates an S3Cache.
-func NewS3Cache(config Config, logger *slog.Logger) (*S3Cache, error) {
+func NewS3Cache(fs fs.FS, config Config, logger *slog.Logger) (*S3Cache, error) {
 	if len(config.Path) <= 0 {
 		return nil, ErrS3CachePathRequired
 	}
@@ -75,16 +77,16 @@ func NewS3Cache(config Config, logger *slog.Logger) (*S3Cache, error) {
 		return nil, fmt.Errorf("error while creating the S3 client: %w", err)
 	}
 
-	if err := os.MkdirAll(config.Path, DirFileMode); err != nil {
+	if err := fs.MkdirAll(config.Path, DirFileMode); err != nil {
 		return nil, fmt.Errorf("error while creating the cache directory at %q: %w", config.Path, err)
 	}
 
-	capacity, err := diskCapacity(config.Path)
+	capacity, err := fs.Capacity(config.Path)
 	if err != nil {
 		return nil, fmt.Errorf("error while fetching the cache size at %q: %w", config.Path, err)
 	}
 
-	meta, err := newMetadataStore(config.Path)
+	meta, err := newMetadataStore(fs, config.Path)
 	if err != nil {
 		return nil, fmt.Errorf("error while loading the metadata store: %w", err)
 	}
@@ -92,6 +94,7 @@ func NewS3Cache(config Config, logger *slog.Logger) (*S3Cache, error) {
 	c := &S3Cache{
 		logger: logger,
 
+		fs:     fs,
 		path:   config.Path,
 		bucket: config.S3.Bucket,
 
@@ -122,6 +125,7 @@ func (c *S3Cache) Put(ctx context.Context, key string) (s3.Upload, error) {
 		client:  c.client,
 		metrics: &c.metrics,
 		cache:   c,
+		fs:      c.fs,
 
 		bucket: c.bucket,
 		key:    key,
@@ -134,7 +138,7 @@ func (c *S3Cache) Put(ctx context.Context, key string) (s3.Upload, error) {
 		handle: handle,
 	}
 
-	file, err := os.CreateTemp(c.path, "upload-*")
+	file, err := c.fs.CreateTemp(c.path, "upload-*")
 	if err != nil {
 		c.logger.WarnContext(ctx, "could not create temporary cache file", "key", key, "err", err)
 	} else {
@@ -213,7 +217,7 @@ func (c *S3Cache) Remove(ctx context.Context, key string) (err error) {
 		}
 
 		dataPath := c.dataPath(candidate.ID)
-		if err := os.Remove(dataPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+		if err := c.fs.Remove(dataPath); err != nil && !errors.Is(err, os.ErrNotExist) {
 			c.logger.Warn("error while removing S3 cached file", "key", key, "err", err)
 		}
 	}
@@ -221,13 +225,13 @@ func (c *S3Cache) Remove(ctx context.Context, key string) (err error) {
 	return nil
 }
 
-func (c *S3Cache) openCached(key string, expected s3.Hash) (*os.File, bool, error) {
+func (c *S3Cache) openCached(key string, expected s3.Hash) (fs.File, bool, error) {
 	e := c.meta.get(key)
 	if e == nil || e.Hash != expected {
 		return nil, false, nil
 	}
 
-	file, err := os.Open(c.dataPath(e.ID))
+	file, err := c.fs.OpenFile(c.dataPath(e.ID), os.O_RDONLY, 0)
 	if err != nil {
 		return nil, false, fmt.Errorf("error while reading from filesystem cache: %w", err)
 	}
@@ -271,7 +275,7 @@ func (c *S3Cache) fetch(ctx context.Context, key string) (reader io.ReadSeekClos
 		return object, hash, nil
 	}
 
-	file, err := os.CreateTemp(c.path, "download-*")
+	file, err := c.fs.CreateTemp(c.path, "download-*")
 	if err != nil {
 		c.logger.WarnContext(ctx, "could not create temporary cache file", "key", key, "err", err)
 
@@ -346,7 +350,7 @@ func (c *S3Cache) adopt(ctx context.Context, key string, path string, size int64
 			c.capacity,
 		)
 
-		return os.Remove(path)
+		return c.fs.Remove(path)
 	}
 
 	if c.cap() < size-oldSize {
@@ -371,11 +375,11 @@ func (c *S3Cache) adoptReserved(ctx context.Context, key string, path string, si
 
 func (c *S3Cache) store(ctx context.Context, key string, uid uuid.UUID, path string, size int64, hash s3.Hash) error {
 	dataPath := c.dataPath(uid)
-	if err := os.MkdirAll(filepath.Dir(dataPath), DirFileMode); err != nil {
+	if err := c.fs.MkdirAll(filepath.Dir(dataPath), DirFileMode); err != nil {
 		return fmt.Errorf("error while creating base directory for S3 cache entry: %w", err)
 	}
 
-	if err := os.Rename(path, dataPath); err != nil {
+	if err := c.fs.Rename(path, dataPath); err != nil {
 		return fmt.Errorf("error while moving S3 cache entry to disk: %w", err)
 	}
 
@@ -384,7 +388,7 @@ func (c *S3Cache) store(ctx context.Context, key string, uid uuid.UUID, path str
 	if err := c.meta.persistLocked(); err != nil {
 		return fmt.Errorf(
 			"error while writing to s3 cache after adding new entry: %w",
-			errors.Join(err, os.Remove(dataPath)),
+			errors.Join(err, c.fs.Remove(dataPath)),
 		)
 	}
 
@@ -398,7 +402,7 @@ type download struct {
 	hash    s3.Hash
 	size    int64
 	object  io.ReadSeekCloser
-	file    *os.File
+	file    fs.File
 	path    string
 	pos     int64
 	written int64
@@ -551,7 +555,7 @@ func (d *download) disable() {
 		d.cache.logger.WarnContext(d.ctx, "could not close download file", "key", d.key, "err", err)
 	}
 
-	if err := os.Remove(d.path); err != nil && !errors.Is(err, os.ErrNotExist) {
+	if err := d.cache.fs.Remove(d.path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		d.cache.logger.WarnContext(d.ctx, "could not remove download file", "key", d.key, "err", err)
 	}
 }
@@ -569,7 +573,7 @@ func (d *download) finish() {
 	if cacheable && d.written == d.size {
 		if err := d.closeFile(); err == nil {
 			if err := d.cache.adopt(d.ctx, d.key, d.path, d.size, d.hash); err != nil {
-				removeErr := os.Remove(d.path)
+				removeErr := d.cache.fs.Remove(d.path)
 				d.cache.logger.WarnContext(
 					d.ctx,
 					"failed to persist S3 cache entry",
@@ -588,7 +592,7 @@ func (d *download) finish() {
 		d.cache.logger.WarnContext(d.ctx, "could not close download file", "key", d.key, "err", err)
 	}
 
-	if err := os.Remove(d.path); err != nil && !errors.Is(err, os.ErrNotExist) {
+	if err := d.cache.fs.Remove(d.path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		d.cache.logger.WarnContext(d.ctx, "could not remove download file", "key", d.key, "err", err)
 	}
 }
@@ -630,7 +634,7 @@ func (c *S3Cache) reclaimSpace(ctx context.Context, diff int64) error {
 
 	for _, candidate := range drop {
 		dataPath := c.dataPath(candidate.ID)
-		if err := os.Remove(dataPath); err != nil {
+		if err := c.fs.Remove(dataPath); err != nil {
 			return fmt.Errorf("error while removing S3 cached key (file): %w", err)
 		}
 	}

@@ -9,6 +9,7 @@ import (
 	"git.sr.ht/~bitfehler/brant"
 	"git.sr.ht/~bitfehler/brant/database/dialect"
 
+	"github.com/teapotovh/teapot/lib/fs"
 	"github.com/teapotovh/teapot/lib/run"
 	"github.com/teapotovh/teapot/lib/s3"
 	"github.com/teapotovh/teapot/lib/s3cache"
@@ -104,7 +105,7 @@ func Migrate(ctx context.Context, url string, logger *slog.Logger) error {
 }
 
 // NewPSQL creates a store backed by PostgreSQL and S3.
-func NewPSQL(ctx context.Context, config Config, logger *slog.Logger) (*Store, error) {
+func NewPSQL(ctx context.Context, fs fs.FS, config Config, logger *slog.Logger) (*Store, error) {
 	if err := Migrate(ctx, config.URL, logger); err != nil {
 		return nil, err
 	}
@@ -114,7 +115,7 @@ func NewPSQL(ctx context.Context, config Config, logger *slog.Logger) (*Store, e
 		return nil, err
 	}
 
-	blob, err := s3cache.NewS3Cache(config.S3, logger.With("component", "s3cache"))
+	blob, err := s3cache.NewS3Cache(fs, config.S3, logger.With("component", "s3cache"))
 	if err != nil {
 		db.Close()
 

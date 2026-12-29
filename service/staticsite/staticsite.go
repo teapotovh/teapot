@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/teapotovh/teapot/lib/fs"
 	"github.com/teapotovh/teapot/lib/httplog"
 	"github.com/teapotovh/teapot/lib/ldap"
 	"github.com/teapotovh/teapot/lib/ldap/users"
@@ -111,7 +112,7 @@ func (r remoteFilesAdapter) For(uid int64) FileSystem {
 }
 
 // NewStaticSite creates a static site service.
-func NewStaticSite(config Config, logger *slog.Logger) (*StaticSite, error) {
+func NewStaticSite(fs fs.FS, config Config, logger *slog.Logger) (*StaticSite, error) {
 	wellKnown, err := newWellKnown(config.WellKnown)
 	if err != nil {
 		return nil, fmt.Errorf("error while constructing well-known handlers: %w", err)
@@ -132,7 +133,7 @@ func NewStaticSite(config Config, logger *slog.Logger) (*StaticSite, error) {
 		return nil, fmt.Errorf("error while constructing user cache: %w", err)
 	}
 
-	blobs, err := s3cache.NewS3Cache(config.S3, logger.With("component", "s3cache"))
+	blobs, err := s3cache.NewS3Cache(fs, config.S3, logger.With("component", "s3cache"))
 	if err != nil {
 		return nil, fmt.Errorf("error while building s3 cache: %w", err)
 	}

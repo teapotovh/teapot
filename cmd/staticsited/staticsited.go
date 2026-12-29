@@ -39,9 +39,9 @@ type Config struct {
 }
 
 func main() {
-	filesystem := fs.OS{}
+	fs := fs.OS{}
 
-	cfg, err := config.Load[Config, Spec](filesystem)
+	cfg, err := config.Load[Config, Spec](fs)
 	if err != nil {
 		// Use the default slog logger, as our internal one has not been setup yet.
 		slog.Error("error while loading config", "err", err) //nolint:sloglint
@@ -77,7 +77,7 @@ func main() {
 	observability.RegisterLivez(httpsrv)
 	observability.RegisterTracing(httpsrv)
 
-	staticsite, err := staticsite.NewStaticSite(cfg.StaticSite, logger.With("sub", "staticsite"))
+	staticsite, err := staticsite.NewStaticSite(fs, cfg.StaticSite, logger.With("sub", "staticsite"))
 	if err != nil {
 		logger.Error("error while initiating the staticsite subsystem", "err", err)
 		os.Exit(CodeStaticSite)

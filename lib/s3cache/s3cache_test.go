@@ -8,6 +8,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/teapotovh/teapot/lib/fs"
 	"github.com/teapotovh/teapot/lib/s3"
 )
 
@@ -17,6 +18,7 @@ func TestNewS3CacheCreatesPath(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "cache", "s3")
 
 	cache, err := NewS3Cache(
+		fs.OS{},
 		Config{
 			S3: s3.Config{
 				URL:    "http://127.0.0.1:9000",

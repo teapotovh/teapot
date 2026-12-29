@@ -12,6 +12,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/teapotovh/teapot/lib/fs"
+	fsutil "github.com/teapotovh/teapot/lib/fs/util"
 	"github.com/teapotovh/teapot/lib/s3"
 )
 
@@ -50,6 +52,7 @@ type snapshot struct {
 // file. That's fine here since writes only happen on cache misses
 // (S3 fetches) and evictions -- not on every read.
 type metadataStore struct {
+	fs   fs.FS
 	path string
 	size atomic.Int64
 
@@ -58,14 +61,15 @@ type metadataStore struct {
 	mu sync.RWMutex
 }
 
-func newMetadataStore(path string) (*metadataStore, error) {
+func newMetadataStore(fs fs.FS, path string) (*metadataStore, error) {
 	metadataPath := filepath.Join(path, v1MetadataFileName)
 	ms := &metadataStore{
+		fs:    fs,
 		path:  metadataPath,
 		byKey: map[string]*entry{},
 	}
 
-	raw, err := os.ReadFile(metadataPath) //nolint:gosec
+	raw, err := fsutil.ReadFile(fs, metadataPath)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return ms, nil
@@ -105,7 +109,7 @@ func (ms *metadataStore) persistLocked() error {
 
 	ms.size.Store(int64(len(data)))
 
-	return writeFileAtomic(ms.path, data)
+	return writeFileAtomic(ms.fs, ms.path, data)
 }
 
 func (ms *metadataStore) lockedGet(key string) (*entry, bool) {

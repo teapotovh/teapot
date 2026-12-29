@@ -56,10 +56,10 @@ func (s testSpec) Resolve() testConfig {
 	}
 }
 
-func writeConfig(t *testing.T, filesystem libfs.FS, data string) {
+func writeConfig(t *testing.T, fs libfs.Read, data string) {
 	t.Helper()
 
-	file, err := filesystem.OpenFile("/config.toml", os.O_CREATE|os.O_WRONLY, 0o600)
+	file, err := fs.OpenFile("/config.toml", os.O_CREATE|os.O_WRONLY, 0o600)
 	require.NoError(t, err)
 
 	_, err = file.WriteAt([]byte(data), 0)
@@ -67,13 +67,13 @@ func writeConfig(t *testing.T, filesystem libfs.FS, data string) {
 	require.NoError(t, file.Close())
 }
 
-func runLoad(t *testing.T, filesystem libfs.FS, args ...string) (testConfig, error) {
+func runLoad(t *testing.T, fs libfs.Read, args ...string) (testConfig, error) {
 	t.Helper()
 
 	flag.CommandLine = flag.NewFlagSet(os.Args[0], flag.ContinueOnError)
 	os.Args = append([]string{os.Args[0]}, args...)
 
-	return Load[testConfig, testSpec](filesystem)
+	return Load[testConfig, testSpec](fs)
 }
 
 func TestValueWithDefault(t *testing.T) {
@@ -91,8 +91,8 @@ func TestLoad(t *testing.T) {
 	t.Setenv("TEST_TIMEOUT", "2m")
 	t.Setenv("TEST_COUNT", "42")
 
-	filesystem := libfs.NewMemoryFS()
-	writeConfig(t, filesystem, `
+	fs := libfs.NewMemoryFS()
+	writeConfig(t, fs, `
 name = "custom"
 timeout = "1s"
 prefix = "100.64.1.0/24"
@@ -105,7 +105,7 @@ items = ["a", "b"]
 value = { env = "TEST_COUNT" }
 `)
 
-	cfg, err := runLoad(t, filesystem, "--config", "/config.toml")
+	cfg, err := runLoad(t, fs, "--config", "/config.toml")
 	require.NoError(t, err)
 	require.Equal(t, "custom", cfg.Name)
 	require.Equal(t, time.Second, cfg.Timeout)
@@ -126,8 +126,8 @@ func TestLoadEnvValues(t *testing.T) {
 	t.Setenv("TEST_RATIO", "0.25")
 	t.Setenv("TEST_ITEMS", "x, y")
 
-	filesystem := libfs.NewMemoryFS()
-	writeConfig(t, filesystem, `
+	fs := libfs.NewMemoryFS()
+	writeConfig(t, fs, `
 name = { env = "TEST_NAME" }
 timeout = { env = "TEST_TIMEOUT" }
 prefix = { env = "TEST_PREFIX" }
@@ -137,7 +137,7 @@ ratio = { env = "TEST_RATIO" }
 items = { env = "TEST_ITEMS" }
 `)
 
-	cfg, err := runLoad(t, filesystem, "--config", "/config.toml")
+	cfg, err := runLoad(t, fs, "--config", "/config.toml")
 	require.NoError(t, err)
 	require.Equal(t, "from-env", cfg.Name)
 	require.Equal(t, 2*time.Minute, cfg.Timeout)
@@ -150,14 +150,14 @@ items = { env = "TEST_ITEMS" }
 
 //nolint:paralleltest // Load uses the global flag set.
 func TestLoadQuotedScalars(t *testing.T) {
-	filesystem := libfs.NewMemoryFS()
-	writeConfig(t, filesystem, `
+	fs := libfs.NewMemoryFS()
+	writeConfig(t, fs, `
 count = "42"
 enabled = "true"
 ratio = "0.5"
 `)
 
-	cfg, err := runLoad(t, filesystem, "--config", "/config.toml")
+	cfg, err := runLoad(t, fs, "--config", "/config.toml")
 	require.NoError(t, err)
 	require.Equal(t, 42, cfg.Count)
 	require.True(t, cfg.Enabled)
@@ -166,10 +166,10 @@ ratio = "0.5"
 
 //nolint:paralleltest // Load uses the global flag set.
 func TestLoadDefaults(t *testing.T) {
-	filesystem := libfs.NewMemoryFS()
-	writeConfig(t, filesystem, "name = \"custom\"\n")
+	fs := libfs.NewMemoryFS()
+	writeConfig(t, fs, "name = \"custom\"\n")
 
-	cfg, err := runLoad(t, filesystem, "--config", "/config.toml")
+	cfg, err := runLoad(t, fs, "--config", "/config.toml")
 	require.NoError(t, err)
 	require.Equal(t, "custom", cfg.Name)
 	require.Equal(t, time.Second, cfg.Timeout)
@@ -184,28 +184,28 @@ func TestLoadMissingPath(t *testing.T) {
 
 //nolint:paralleltest // Load uses the global flag set.
 func TestLoadUnknownKey(t *testing.T) {
-	filesystem := libfs.NewMemoryFS()
-	writeConfig(t, filesystem, "unknown = true\n")
+	fs := libfs.NewMemoryFS()
+	writeConfig(t, fs, "unknown = true\n")
 
-	_, err := runLoad(t, filesystem, "--config", "/config.toml")
+	_, err := runLoad(t, fs, "--config", "/config.toml")
 	require.ErrorIs(t, err, ErrUnknownKeys)
 }
 
 //nolint:paralleltest // Load uses the global flag set.
 func TestLoadMissingEnv(t *testing.T) {
-	filesystem := libfs.NewMemoryFS()
-	writeConfig(t, filesystem, "name = { env = \"MISSING_TEST_VAR\" }\n")
+	fs := libfs.NewMemoryFS()
+	writeConfig(t, fs, "name = { env = \"MISSING_TEST_VAR\" }\n")
 
-	_, err := runLoad(t, filesystem, "--config", "/config.toml")
+	_, err := runLoad(t, fs, "--config", "/config.toml")
 	require.ErrorContains(t, err, "environment variable is not set")
 }
 
 func TestLoadInvalidEnvValue(t *testing.T) {
 	t.Setenv("TEST_COUNT", "not-a-number")
 
-	filesystem := libfs.NewMemoryFS()
-	writeConfig(t, filesystem, "count = { env = \"TEST_COUNT\" }\n")
+	fs := libfs.NewMemoryFS()
+	writeConfig(t, fs, "count = { env = \"TEST_COUNT\" }\n")
 
-	_, err := runLoad(t, filesystem, "--config", "/config.toml")
+	_, err := runLoad(t, fs, "--config", "/config.toml")
 	require.ErrorContains(t, err, "invalid config value")
 }

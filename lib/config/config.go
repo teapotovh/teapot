@@ -26,7 +26,7 @@ type Resolver[T any] interface {
 }
 
 // Load parses the config flag, decodes the TOML file into F, and resolves it into T.
-func Load[T any, F Resolver[T]](filesystem fs.FS) (cfg T, err error) {
+func Load[T any, F Resolver[T]](fs fs.Read) (cfg T, err error) {
 	var fileCfg F
 
 	path := flag.String("config", "", "path to the TOML configuration file")
@@ -37,7 +37,7 @@ func Load[T any, F Resolver[T]](filesystem fs.FS) (cfg T, err error) {
 		return cfg, ErrMissingPath
 	}
 
-	file, err := filesystem.OpenFile(*path, 0, 0)
+	file, err := fs.OpenFile(*path, 0, 0)
 	if err != nil {
 		return cfg, fmt.Errorf("error while reading config file %q: %w", *path, err)
 	}

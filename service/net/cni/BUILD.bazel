@@ -12,6 +12,8 @@ go_library(
     visibility = ["//visibility:public"],
     deps = [
         "//lib/config",
+        "//lib/fs",
+        "//lib/fs/util",
         "//lib/wideevent",
         "//service/net",
         "//service/net/internal",

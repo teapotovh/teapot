@@ -3,11 +3,17 @@ package fs
 import (
 	"io"
 	"os"
+	"path"
+	"strings"
 	"sync"
 	"time"
+	"uuid"
 )
 
-const memName = "memory"
+const (
+	memName        = "memory"
+	memoryCapacity = int64(1 << 40)
+)
 
 // MemoryFS is an in-memory file system.
 type MemoryFS struct {
@@ -25,23 +31,110 @@ func (f *MemoryFS) File(name string) *MemoryFile {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
+	return f.fileLocked(name)
+}
+
+// OpenFile implements FS.
+func (f *MemoryFS) OpenFile(name string, flag int, _ os.FileMode) (File, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	file, ok := f.files[name]
+	if ok && flag&os.O_CREATE != 0 && flag&os.O_EXCL != 0 {
+		return nil, os.ErrExist
+	}
+
+	if !ok {
+		if flag&os.O_CREATE == 0 {
+			return nil, os.ErrNotExist
+		}
+
+		file = f.fileLocked(name)
+	} else if flag&os.O_TRUNC != 0 {
+		file.mu.Lock()
+		file.data = nil
+		file.pos = 0
+		file.mu.Unlock()
+	}
+
+	if flag&os.O_APPEND != 0 {
+		file.mu.Lock()
+		file.pos = int64(len(file.data))
+		file.mu.Unlock()
+	}
+
+	return file, nil
+}
+
+// MkdirAll implements FS.
+func (f *MemoryFS) MkdirAll(_ string, _ os.FileMode) error {
+	return nil
+}
+
+// Remove implements FS.
+func (f *MemoryFS) Remove(name string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if _, ok := f.files[name]; !ok {
+		return os.ErrNotExist
+	}
+
+	delete(f.files, name)
+
+	return nil
+}
+
+// Rename implements FS.
+func (f *MemoryFS) Rename(oldpath, newpath string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	file, ok := f.files[oldpath]
+	if !ok {
+		return os.ErrNotExist
+	}
+
+	delete(f.files, oldpath)
+	file.mu.Lock()
+	file.name = newpath
+	file.mu.Unlock()
+	f.files[newpath] = file
+
+	return nil
+}
+
+// CreateTemp implements FS.
+func (f *MemoryFS) CreateTemp(dir, pattern string) (File, error) {
+	name := pattern
+	if i := strings.LastIndex(name, "*"); i >= 0 {
+		name = name[:i] + uuid.New().String() + name[i+1:]
+	} else {
+		name += uuid.New().String()
+	}
+
+	return f.File(path.Join(dir, name)), nil
+}
+
+// Capacity implements FS.
+func (f *MemoryFS) Capacity(_ string) (int64, error) {
+	return memoryCapacity, nil
+}
+
+func (f *MemoryFS) fileLocked(name string) *MemoryFile {
 	file, ok := f.files[name]
 	if !ok {
-		file = NewMemoryFile()
+		file = newMemoryFile(name)
 		f.files[name] = file
 	}
 
 	return file
 }
 
-// OpenFile implements FS.
-func (f *MemoryFS) OpenFile(name string, _ int, _ os.FileMode) (File, error) {
-	return f.File(name), nil
-}
-
 // MemoryFile is a writable in-memory file.
 type MemoryFile struct {
 	mu       sync.Mutex
+	name     string
 	data     []byte
 	pos      int64
 	writeErr error
@@ -49,7 +142,7 @@ type MemoryFile struct {
 
 // NewMemoryFile creates an in-memory file.
 func NewMemoryFile() *MemoryFile {
-	return &MemoryFile{}
+	return newMemoryFile(memName)
 }
 
 // Read implements File.
@@ -65,6 +158,18 @@ func (f *MemoryFile) Read(p []byte) (int, error) {
 	f.mu.Unlock()
 
 	return n, err
+}
+
+func newMemoryFile(name string) *MemoryFile {
+	return &MemoryFile{name: name}
+}
+
+// Name implements File.
+func (f *MemoryFile) Name() string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	return f.name
 }
 
 // ReadAt implements File.
@@ -88,25 +193,51 @@ func (f *MemoryFile) ReadAt(p []byte, offset int64) (int, error) {
 	return n, nil
 }
 
+// Write implements File.
+func (f *MemoryFile) Write(p []byte) (int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	n, err := f.writeAtLocked(p, f.pos)
+	f.pos += int64(n)
+
+	return n, err
+}
+
 // WriteAt implements File.
 func (f *MemoryFile) WriteAt(p []byte, offset int64) (int, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
-	if f.writeErr != nil {
-		return 0, f.writeErr
+	return f.writeAtLocked(p, offset)
+}
+
+// Seek implements File.
+func (f *MemoryFile) Seek(offset int64, whence int) (int64, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	var base int64
+
+	switch whence {
+	case io.SeekStart:
+		base = 0
+	case io.SeekCurrent:
+		base = f.pos
+	case io.SeekEnd:
+		base = int64(len(f.data))
+	default:
+		return 0, os.ErrInvalid
 	}
 
-	end := offset + int64(len(p))
-	if end > int64(len(f.data)) {
-		data := make([]byte, end)
-		copy(data, f.data)
-		f.data = data
+	pos := base + offset
+	if pos < 0 {
+		return 0, os.ErrInvalid
 	}
 
-	copy(f.data[offset:], p)
+	f.pos = pos
 
-	return len(p), nil
+	return pos, nil
 }
 
 // Truncate implements File.
@@ -130,7 +261,7 @@ func (f *MemoryFile) Stat() (os.FileInfo, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
-	return memoryFileInfo{size: int64(len(f.data))}, nil
+	return memoryFileInfo{name: f.name, size: int64(len(f.data))}, nil
 }
 
 // Close implements File.
@@ -162,11 +293,33 @@ func (f *MemoryFile) Bytes() []byte {
 	return append([]byte(nil), f.data...)
 }
 
+func (f *MemoryFile) writeAtLocked(p []byte, offset int64) (int, error) {
+	if offset < 0 {
+		return 0, os.ErrInvalid
+	}
+
+	if f.writeErr != nil {
+		return 0, f.writeErr
+	}
+
+	end := offset + int64(len(p))
+	if end > int64(len(f.data)) {
+		data := make([]byte, end)
+		copy(data, f.data)
+		f.data = data
+	}
+
+	copy(f.data[offset:], p)
+
+	return len(p), nil
+}
+
 type memoryFileInfo struct {
+	name string
 	size int64
 }
 
-func (i memoryFileInfo) Name() string       { return memName }
+func (i memoryFileInfo) Name() string       { return i.name }
 func (i memoryFileInfo) Size() int64        { return i.size }
 func (i memoryFileInfo) Mode() os.FileMode  { return 0o600 }
 func (i memoryFileInfo) ModTime() time.Time { return time.Time{} }

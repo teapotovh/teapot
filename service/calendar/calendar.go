@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/teapotovh/teapot/lib/fs"
 	"github.com/teapotovh/teapot/lib/httpauth"
 	"github.com/teapotovh/teapot/lib/httplog"
 	"github.com/teapotovh/teapot/lib/ldap"
@@ -33,7 +34,7 @@ type CalendarConfig struct {
 	Store   store.StoreConfig
 }
 
-func NewCalendar(config CalendarConfig, logger *slog.Logger) (*Calendar, error) {
+func NewCalendar(fs fs.FS, config CalendarConfig, logger *slog.Logger) (*Calendar, error) {
 	httpLog, err := httplog.NewHTTPLog(config.HTTPLog, logger.With("component", "httplog"))
 	if err != nil {
 		return nil, fmt.Errorf("error while constructing httplog: %w", err)
@@ -54,7 +55,7 @@ func NewCalendar(config CalendarConfig, logger *slog.Logger) (*Calendar, error) 
 		wellknown.Caldav: wellknown.ResolverHost,
 	}
 
-	store, err := store.NewStore(config.Store, logger.With("component", "store"))
+	store, err := store.NewStore(fs, config.Store, logger.With("component", "store"))
 	if err != nil {
 		return nil, fmt.Errorf("error while initializing calendar store: %w", err)
 	}
