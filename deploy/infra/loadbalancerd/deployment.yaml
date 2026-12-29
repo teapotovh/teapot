@@ -30,7 +30,11 @@ spec:
           protocol: TCP
           containerPort: 8146
         args:
-        - --log-format=json
+        - --config=/etc/teapot/config.toml
+        volumeMounts:
+        - name: config
+          mountPath: /etc/teapot
+          readOnly: true
         resources:
           requests:
             cpu: 50m
@@ -56,3 +60,7 @@ spec:
             #   periodSeconds: 10
             #   successThreshold: 1
             #   timeoutSeconds: 5
+      volumes:
+      - name: config
+        configMap:
+          name: config

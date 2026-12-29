@@ -10,6 +10,8 @@ labels:
     app.kubernetes.io/managed-by: kustomize
 
 resources:
+- configmap.yaml
+- garbagecollector-configmap.yaml
 - deployment.yaml
 - service.yaml
 - httproute.yaml

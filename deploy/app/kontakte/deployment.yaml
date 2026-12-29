@@ -28,14 +28,7 @@ spec:
       - name: kontakte
         image: ghcr.io/teapotovh/kontakted:latest
         args:
-        - --log-format=json
-        - --ldap-url=ldap://bottin-server.storage:389
-        - --ldap-root-dn=$(LDAP_BIND_DN)
-        - --ldap-root-passwd=$(LDAP_BIND_PASSWORD)
-        - --httpauth-jwt-secret=$(JWT_SECRET)
-        - --mail-address=sendmail-postfix-server:25
-        - "--mail-from=Sendmail <kontakte@sendmail.teapot.ovh>"
-        - --webauth-reset-password-url=https://user.teapot.ovh/recover
+        - --config=/etc/teapot/config.toml
         env:
         - name: LDAP_BIND_DN
           valueFrom:
@@ -75,6 +68,10 @@ spec:
           periodSeconds: 10
           successThreshold: 1
           timeoutSeconds: 5
+        volumeMounts:
+        - name: config
+          mountPath: /etc/teapot
+          readOnly: true
         resources:
           requests:
             cpu: 50m
@@ -82,3 +79,7 @@ spec:
           limits:
             cpu: 100m
             memory: 256Mi
+      volumes:
+      - name: config
+        configMap:
+          name: config

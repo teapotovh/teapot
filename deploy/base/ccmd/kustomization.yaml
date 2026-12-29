@@ -10,6 +10,7 @@ labels:
     app.kubernetes.io/part-of: teapot-ccmd
 
 resources:
+- configmap.yaml
 - serviceaccount.yaml
 - rbac.yaml
 - daemonset.yaml

@@ -3,6 +3,24 @@ kind: ConfigMap
 metadata:
   name: policy
 data:
+  config.toml: |-
+    [log]
+    format = "json"
+
+    [observability.tracing]
+    endpoint = "opentelemetry-collector-server.storage:4317"
+
+    [ldapsrv]
+    address = "0.0.0.0:389"
+
+    [bottin]
+    passwd = { env = "ROOT_PASSWORD" }
+    policy_file = "/etc/bottin/policy.csv"
+
+    [bottin.store]
+    type = "psql"
+    url = { env = "DATABASE_URL" }
+
   policy.csv: |-
     # root / base entry
     p, 10, "dc=teapot,dc=ovh", "", read, "*", "*", allow
