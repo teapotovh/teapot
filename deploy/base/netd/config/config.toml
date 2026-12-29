@@ -1,0 +1,5 @@
+[log]
+format = "json"
+
+[net]
+node = { env = "KUBERNETES_NODE" }

@@ -11,7 +11,11 @@ labels:
     app.kubernetes.io/managed-by: kustomize
 
 resources:
-- configmap.yaml
 - deployment.yaml
 - persistentvolumeclaim.yaml
 - service.yaml
+
+configMapGenerator:
+- name: config
+  files:
+  - loki.yaml=config/loki.yaml.txt

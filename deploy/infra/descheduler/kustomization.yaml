@@ -12,5 +12,9 @@ labels:
 
 resources:
 - rbac.yaml
-- configmap.yaml
 - deployment.yaml
+
+configMapGenerator:
+- name: config
+  files:
+  - policy.yaml=config/policy.yaml.txt

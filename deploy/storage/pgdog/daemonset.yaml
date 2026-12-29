@@ -2,8 +2,6 @@ apiVersion: apps/v1
 kind: DaemonSet
 metadata:
   name: pgdog
-  annotations:
-    reloader.stakater.com/auto: "true"
 spec:
   template:
     metadata:
@@ -69,4 +67,4 @@ spec:
       volumes:
       - name: config
         configMap:
-          name: pgdog-config
+          name: config

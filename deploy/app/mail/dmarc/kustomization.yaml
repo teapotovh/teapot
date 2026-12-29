@@ -6,6 +6,10 @@ labels:
     app.kubernetes.io/component: dmarc
 
 resources:
-- configmap.yaml
 - deployment.yaml
 - service.yaml
+
+configMapGenerator:
+- name: config
+  files:
+  - config/opendmarc.conf

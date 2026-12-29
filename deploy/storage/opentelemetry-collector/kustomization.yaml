@@ -11,6 +11,10 @@ labels:
     app.kubernetes.io/managed-by: kustomize
 
 resources:
-- configmap.yaml
 - deployment.yaml
 - service.yaml
+
+configMapGenerator:
+- name: config
+  files:
+  - collector.yaml=config/collector.yaml.txt

@@ -13,7 +13,14 @@ labels:
 resources:
 - serviceaccount.yaml
 - rbac.yaml
-- configmap.yaml
 - deployment.yaml
 - storageclass.yaml
 - ephemeral-storageclass.yaml
+
+configMapGenerator:
+- name: config
+  files:
+  - config/config.json
+  - helperPod.yaml=config/helperPod.yaml.txt
+  - config/setup
+  - config/teardown

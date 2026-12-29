@@ -15,7 +15,7 @@ spec:
           - name: files-garbagecollectord
             image: ghcr.io/teapotovh/files-garbagecollectord:latest
             args:
-            - --config=/etc/teapot/config.toml
+            - --config=/etc/teapot/garbagecollector.toml
             env:
             - name: DB_USERNAME
               valueFrom:
@@ -55,5 +55,5 @@ spec:
           volumes:
           - name: config
             configMap:
-              name: garbagecollector-config
+              name: config
           restartPolicy: OnFailure

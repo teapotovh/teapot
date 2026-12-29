@@ -6,7 +6,19 @@ labels:
     app.kubernetes.io/component: postfix
 
 resources:
-- configmap.yaml
 - statefulset.yaml
 - service.yaml
 - certificate.yaml
+
+configMapGenerator:
+- name: config
+  files:
+  - config/header_checks.tmpl
+  - config/ldap_alias_map.cf.tmpl
+  - config/ldap_domains.cf.tmpl
+  - config/ldap_sender_map.cf.tmpl
+  - config/main.cf.tmpl
+  - config/master.cf
+  - config/saslauthd.conf.tmpl
+  - config/smtpd.conf
+  - config/syslog.conf

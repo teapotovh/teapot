@@ -6,6 +6,14 @@ labels:
     app.kubernetes.io/component: postfix
 
 resources:
-- configmap.yaml
 - statefulset.yaml
 - service.yaml
+
+configMapGenerator:
+- name: config
+  files:
+  - config/header_checks
+  - config/main.cf
+  - config/prepend_pod.tmpl
+  - config/sender_access
+  - config/syslog.conf

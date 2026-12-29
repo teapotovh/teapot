@@ -1,0 +1,14 @@
+[log]
+format = "json"
+
+[observability.tracing]
+endpoint = "opentelemetry-collector-server.storage:4317"
+
+[garbagecollector]
+url = { env = "DATABASE_URL" }
+grace_period = "2h"
+
+[garbagecollector.s3]
+url = { env = "S3_URL" }
+region = "garage"
+bucket = "files"

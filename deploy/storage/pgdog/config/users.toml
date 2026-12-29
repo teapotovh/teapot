@@ -1,0 +1,23 @@
+[[users]]
+name = "vaultwarden"
+database = "vaultwarden"
+
+[[users]]
+name = "bottin"
+database = "bottin"
+
+[[users]]
+name = "calendar"
+database = "calendar"
+
+[[users]]
+name = "mail"
+databases = ["sora", "spamassassin"]
+
+[[users]]
+name = "files"
+database = "files"
+
+[[users]]
+name = "dex"
+database = "dex"

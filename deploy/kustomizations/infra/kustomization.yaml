@@ -10,7 +10,6 @@ resources:
 - metrics-server.yaml
 - descheduler.yaml
 - reflector.yaml
-- reloader.yaml
 - cloudnative-pg.yaml
 - garage.yaml
 - fluent-bit.yaml

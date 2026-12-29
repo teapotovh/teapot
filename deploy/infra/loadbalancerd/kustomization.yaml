@@ -10,10 +10,14 @@ labels:
     app.kubernetes.io/managed-by: kustomize
 
 resources:
-- configmap.yaml
 - serviceaccount.yaml
 - rbac.yaml
 - deployment.yaml
 
 components:
 - ../../versions
+
+configMapGenerator:
+- name: config
+  files:
+  - config/config.toml

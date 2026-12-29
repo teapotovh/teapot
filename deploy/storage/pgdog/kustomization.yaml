@@ -10,6 +10,11 @@ labels:
     app.kubernetes.io/managed-by: kustomize
 
 resources:
-- configmap.yaml
 - daemonset.yaml
 - service.yaml
+
+configMapGenerator:
+- name: config
+  files:
+  - config/pgdog.toml
+  - config/users.toml
