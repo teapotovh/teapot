@@ -6,7 +6,11 @@ labels:
     app.kubernetes.io/component: spamassassin
 
 resources:
-- configmap.yaml
 - deployment.yaml
 - service.yaml
 - job.yaml
+
+configMapGenerator:
+- name: config
+  files:
+  - config/local.cf.tmpl

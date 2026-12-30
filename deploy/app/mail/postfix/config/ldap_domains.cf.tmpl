@@ -1,0 +1,11 @@
+server_host = ldap://bottin-server.storage:389
+version = 3
+
+bind = yes
+bind_dn = ${LDAP_BIND_DN}
+bind_pw = ${LDAP_BIND_PASSWORD}
+
+search_base = ou=domains,dc=teapot,dc=ovh
+scope = sub
+query_filter = (domain=%s)
+result_attribute = domain

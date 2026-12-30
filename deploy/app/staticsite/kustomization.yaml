@@ -10,7 +10,6 @@ labels:
     app.kubernetes.io/managed-by: kustomize
 
 resources:
-- configmap.yaml
 - deployment.yaml
 - service.yaml
 - httproute.yaml
@@ -18,3 +17,8 @@ resources:
 
 components:
 - ../../versions
+
+configMapGenerator:
+- name: config
+  files:
+  - config/config.toml

@@ -1,0 +1,6 @@
+ldap_servers: ldap://bottin-server.storage:389
+ldap_auth_method: bind
+ldap_bind_dn: ${LDAP_BIND_DN}
+ldap_bind_pw: ${LDAP_BIND_PASSWORD}
+ldap_search_base: ou=users,dc=teapot,dc=ovh
+ldap_filter: (&(objectClass=posixAccount)(cn=%u)(memberOf=cn=mail,ou=accesses,dc=teapot,dc=ovh))

@@ -12,7 +12,11 @@ resources:
 - serviceaccount.yaml
 - rbac.yaml
 - secret.yaml
-- configmap.yaml
 - statefulset.yaml
 - service.yaml
 - key.yaml
+
+configMapGenerator:
+- name: config
+  files:
+  - config/garage.toml

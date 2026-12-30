@@ -13,7 +13,12 @@ resources:
 - persistentvolumeclaim.yaml
 - deployment.yaml
 - service.yaml
-- configmap.yaml
 - httproute.yaml
 - httproutefilter.yaml
 - listenerset.yaml
+
+configMapGenerator:
+- name: config
+  files:
+  - config/defaults.ini
+  - config/ldap.toml

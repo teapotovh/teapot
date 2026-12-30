@@ -2,8 +2,6 @@ apiVersion: apps/v1
 kind: DaemonSet
 metadata:
   name: scraper
-  annotations:
-    reloader.stakater.com/auto: "true"
 spec:
   template:
     # metadata:

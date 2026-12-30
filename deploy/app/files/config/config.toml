@@ -1,0 +1,28 @@
+[log]
+format = "json"
+
+[observability.tracing]
+endpoint = "opentelemetry-collector-server.storage:4317"
+
+[sshsrv]
+host_key_path = "/etc/filesd/ssh/host-key"
+
+[files.ldap]
+url = "ldap://bottin-server.storage:389"
+root_dn = { env = "LDAP_BIND_DN" }
+root_passwd = { env = "LDAP_BIND_PASSWORD" }
+
+[files.store]
+url = { env = "DATABASE_URL" }
+quota = 8589934592
+
+[files.store.cache]
+path = "/s3cache"
+
+[files.store.cache.s3]
+url = { env = "S3_URL" }
+region = "garage"
+bucket = "files"
+
+[web.web_auth.jwt]
+secret = { env = "JWT_SECRET" }

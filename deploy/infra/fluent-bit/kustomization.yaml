@@ -13,6 +13,10 @@ labels:
 resources:
 - serviceaccount.yaml
 - rbac.yaml
-- configmap.yaml
 - daemonset.yaml
 - service.yaml
+
+configMapGenerator:
+- name: config
+  files:
+  - config/fluent-bit.conf

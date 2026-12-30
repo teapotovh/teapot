@@ -11,9 +11,13 @@ labels:
 
 resources:
 - secret.yaml
-- configmap.yaml
 - deployment.yaml
 - service.yaml
 - cronjob.yaml
 - httproute.yaml
 - listenerset.yaml
+
+configMapGenerator:
+- name: config
+  files:
+  - .env=config/.env.txt
