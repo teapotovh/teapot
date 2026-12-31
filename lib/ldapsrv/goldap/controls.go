@@ -30,7 +30,6 @@ func (controls *Controls) readComponents(bytes *Bytes) (err error) {
 
 	return
 }
-func (controls Controls) Pointer() *Controls { return &controls }
 
 func (controls Controls) writeTagged(bytes *Bytes, class int, tag int) (size int) {
 	for _, v := range slices.Backward(controls) {

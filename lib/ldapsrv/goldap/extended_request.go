@@ -70,7 +70,7 @@ func (extended *ExtendedRequest) readComponents(bytes *Bytes) (err error) {
 				return
 			}
 
-			extended.requestValue = requestValue.Pointer()
+			extended.requestValue = new(requestValue)
 		}
 	}
 

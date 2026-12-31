@@ -13,8 +13,6 @@ func (l LDAPOID) Bytes() []byte {
 	return []byte(l)
 }
 
-func (l LDAPOID) Pointer() *LDAPOID { return &l }
-
 func readTaggedLDAPOID(bytes *Bytes, class int, tag int) (ret LDAPOID, err error) {
 	var octetstring OCTETSTRING
 

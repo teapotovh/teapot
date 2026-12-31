@@ -78,7 +78,7 @@ func (l *LDAPMessage) readComponents(bytes *Bytes) (err error) {
 				return err
 			}
 
-			l.controls = controls.Pointer()
+			l.controls = new(controls)
 		}
 	}
 

@@ -40,7 +40,7 @@ func (i *IntermediateResponse) readComponents(bytes *Bytes) (err error) {
 				return err
 			}
 
-			i.responseName = oid.Pointer()
+			i.responseName = new(oid)
 		}
 	}
 
@@ -62,7 +62,7 @@ func (i *IntermediateResponse) readComponents(bytes *Bytes) (err error) {
 				return err
 			}
 
-			i.responseValue = str.Pointer()
+			i.responseValue = new(str)
 		}
 	}
 

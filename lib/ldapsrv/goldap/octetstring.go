@@ -27,7 +27,7 @@ func readTaggedOCTETSTRING(bytes *Bytes, class int, tag int) (ret OCTETSTRING, e
 
 	return
 }
-func (o OCTETSTRING) Pointer() *OCTETSTRING { return &o }
+
 func (o OCTETSTRING) write(bytes *Bytes) int {
 	return bytes.WritePrimitiveSubBytes(classUniversal, tagOctetString, o)
 }

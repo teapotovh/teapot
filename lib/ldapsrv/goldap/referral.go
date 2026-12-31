@@ -32,7 +32,6 @@ func (r *Referral) readComponents(bytes *Bytes) (err error) {
 
 	return
 }
-func (r Referral) Pointer() *Referral { return &r }
 
 // Referral ::= SEQUENCE SIZE (1..MAX) OF uri URI.
 func (r Referral) writeTagged(bytes *Bytes, class int, tag int) (size int) {

@@ -35,7 +35,7 @@ func (s *SaslCredentials) readComponents(bytes *Bytes) (err error) {
 			return
 		}
 
-		s.credentials = credentials.Pointer()
+		s.credentials = new(credentials)
 	}
 
 	return

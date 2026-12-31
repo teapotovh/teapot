@@ -32,8 +32,6 @@ func readTaggedLDAPDN(bytes *Bytes, class int, tag int) (ret LDAPDN, err error) 
 	return
 }
 
-func (l LDAPDN) Pointer() *LDAPDN { return &l }
-
 func readRelativeLDAPDN(bytes *Bytes) (ret RelativeLDAPDN, err error) {
 	var ldapstring LDAPString
 

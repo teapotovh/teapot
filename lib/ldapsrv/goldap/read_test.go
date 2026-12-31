@@ -9950,7 +9950,7 @@ func getLDAPMessageTestData() (ret []LDAPMessageTestData) {
 					entry:        LDAPDN("cn=r00X+commonname=The r00X+description=A test user,ou=consumers,ou=system"),
 					newrdn:       RelativeLDAPDN("cn=r00X"),
 					deleteoldrdn: BOOLEAN(true),
-					newSuperior:  LDAPDN("ou=consumers,ou=system").Pointer(),
+					newSuperior:  new(LDAPDN("ou=consumers,ou=system")),
 				},
 				controls: (*Controls)(nil),
 			},
@@ -10370,7 +10370,7 @@ func getLDAPMessageTestData() (ret []LDAPMessageTestData) {
 					Control{
 						controlType:  LDAPOID("1.3.6.1.4.1.4203.1.10.1"),
 						criticality:  BOOLEAN(false),
-						controlValue: OCTETSTRING("\x01\x01\xff").Pointer(),
+						controlValue: new(OCTETSTRING("\x01\x01\xff")),
 					},
 					Control{
 						controlType:  LDAPOID("2.16.840.1.113730.3.4.2"),
@@ -10380,7 +10380,7 @@ func getLDAPMessageTestData() (ret []LDAPMessageTestData) {
 					Control{
 						controlType:  LDAPOID("1.2.840.113556.1.4.319"),
 						criticality:  BOOLEAN(false),
-						controlValue: OCTETSTRING("0\x05\x02\x01\x03\x04\x00").Pointer(),
+						controlValue: new(OCTETSTRING("0\x05\x02\x01\x03\x04\x00")),
 					},
 				},
 			},
@@ -10460,7 +10460,7 @@ func getLDAPMessageTestData() (ret []LDAPMessageTestData) {
 					Control{
 						controlType:  LDAPOID("1.2.840.113556.1.4.319"),
 						criticality:  BOOLEAN(true),
-						controlValue: OCTETSTRING("0\x05\x02\x01\x00\x04\x00").Pointer(),
+						controlValue: new(OCTETSTRING("0\x05\x02\x01\x00\x04\x00")),
 					},
 				},
 			},
@@ -11009,8 +11009,8 @@ func getLDAPMessageTestData() (ret []LDAPMessageTestData) {
 					timeLimit:    INTEGER(0),
 					typesOnly:    BOOLEAN(false),
 					filter: FilterExtensibleMatch{
-						matchingRule: MatchingRuleID("telephoneNumberMatch").Pointer(),
-						type_:        AttributeDescription("telephoneNumber").Pointer(),
+						matchingRule: new(MatchingRuleID("telephoneNumberMatch")),
+						type_:        new(AttributeDescription("telephoneNumber")),
 						matchValue:   AssertionValue("0123456789"),
 						dnAttributes: BOOLEAN(true),
 					},
@@ -11230,8 +11230,8 @@ func getLDAPMessageTestData() (ret []LDAPMessageTestData) {
 						diagnosticMessage: LDAPString(""),
 						referral:          (*Referral)(nil),
 					},
-					responseName:  LDAPOID("1.3.6.1.4.1.1466.20037").Pointer(),
-					responseValue: OCTETSTRING("").Pointer(),
+					responseName:  new(LDAPOID("1.3.6.1.4.1.1466.20037")),
+					responseValue: new(OCTETSTRING("")),
 				},
 				controls: (*Controls)(nil),
 			},

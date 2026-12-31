@@ -39,7 +39,7 @@ func (response *BindResponse) readComponents(bytes *Bytes) (err error) {
 				return
 			}
 
-			response.serverSaslCreds = serverSaslCreds.Pointer()
+			response.serverSaslCreds = new(serverSaslCreds)
 		}
 	}
 

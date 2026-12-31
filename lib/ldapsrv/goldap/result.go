@@ -103,7 +103,7 @@ func (l *LDAPResult) readComponents(bytes *Bytes) (err error) {
 				return err
 			}
 
-			l.referral = referral.Pointer()
+			l.referral = new(referral)
 		}
 	}
 
