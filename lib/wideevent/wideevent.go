@@ -244,6 +244,7 @@ func (c *children) add(name string, fields Fields) {
 	c.m[name] = append(c.m[name], fields)
 }
 
+// Start starts a new wide event and its span; call it only at the start of a function.
 func Start[T any, P interface {
 	*T
 	WideEvent
