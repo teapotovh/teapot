@@ -15,10 +15,6 @@ import (
 
 type unit struct{}
 
-func ptr[T any](value T) *T {
-	return new(value)
-}
-
 // Reconcile implements reconcile.ObjectReconciler.
 func (lb *LoadBalancer) Reconcile(ctx context.Context, svc *corev1.Service) (result reconcile.Result, err error) {
 	ctx = wideevent.WithLogger(ctx, lb.logger)
@@ -84,7 +80,7 @@ func (lb *LoadBalancer) Reconcile(ctx context.Context, svc *corev1.Service) (res
 	for _, ip := range ips {
 		ingresses = append(ingresses, corev1.LoadBalancerIngress{
 			IP:     ip,
-			IPMode: ptr(corev1.LoadBalancerIPModeProxy),
+			IPMode: new(corev1.LoadBalancerIPModeProxy),
 		})
 	}
 
