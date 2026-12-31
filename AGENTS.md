@@ -33,6 +33,9 @@ You must avoid running the `go` binary directly. If you absolutley have to, for
 example to run `go get`, make sure the binary you're running is the one aliased
 to `bazel/bin/go`, which runs the `rules_go`'s Go version.
 
+When you need a pointer to a value, use the `new(expr)` built-in added in Go
+1.26. Do not add helper functions or use packages such as `k8s.io/utils/ptr`.
+
 ## TMPDIR
 
 You may find the `TMPDIR` points to a non-existing directory. Feel free to use `TMPDIR=/tmp` instead.
