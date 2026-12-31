@@ -7,9 +7,6 @@ const (
 	OutcomeIssueReused  = "issue_reused"
 	OutcomeResolved     = "resolved"
 	OutcomeNoIssue      = "no_issue"
-	OutcomeGitHubOnly   = "github_only"
-	OutcomeNtfyOnly     = "ntfy_only"
-	OutcomeFailed       = "failed"
 
 	DispatchOutcomeForwarded = "forwarded"
 	DispatchOutcomeIgnored   = "ignored"

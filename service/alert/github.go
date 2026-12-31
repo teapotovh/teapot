@@ -55,7 +55,11 @@ func (a *Alert) ensureGitHubIssue(
 	defer cancel()
 
 	foundIssue, found, findErr := a.findOpenIssue(ctx, alert.ID)
-	if findErr == nil && found {
+	if findErr != nil {
+		return trackedIssue{}, false, findErr
+	}
+
+	if found {
 		we.IssueNumber = foundIssue.Number
 		we.IssueURL = foundIssue.URL
 		we.Outcome = GitHubOutcomeReused

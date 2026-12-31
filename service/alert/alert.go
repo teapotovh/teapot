@@ -181,26 +181,20 @@ func (a *Alert) process(ctx context.Context, alert AlertData) (err error) {
 		return nil
 	}
 
-	issue, created, githubErr := a.ensureGitHubIssue(ctx, alert)
-	if githubErr == nil {
-		if created {
-			we.Outcome = OutcomeIssueCreated
-		} else {
-			we.Outcome = OutcomeIssueReused
-		}
+	issue, created, err := a.ensureGitHubIssue(ctx, alert)
+	if err != nil {
+		return err
 	}
 
-	ntfyErr := a.notifyNtfy(ctx, alert, issue.URL)
-	if ntfyErr != nil {
-		switch {
-		case githubErr != nil:
-			we.Outcome = OutcomeFailed
-		default:
-			we.Outcome = OutcomeGitHubOnly
-		}
-	} else if githubErr != nil {
-		we.Outcome = OutcomeNtfyOnly
+	if created {
+		we.Outcome = OutcomeIssueCreated
+	} else {
+		we.Outcome = OutcomeIssueReused
 	}
 
-	return errors.Join(githubErr, ntfyErr)
+	if err := a.notifyNtfy(ctx, alert, issue.URL); err != nil {
+		return err
+	}
+
+	return nil
 }
