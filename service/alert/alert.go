@@ -3,6 +3,7 @@ package alert
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"time"
 
@@ -123,7 +124,9 @@ func (a *Alert) Run(step run.Step) error {
 		case <-ctx.Done():
 			return nil
 		case alert := <-a.alerts:
-			_ = a.process(ctx, alert)
+			if err := a.process(ctx, alert); err != nil {
+				return fmt.Errorf("error while processing alert: %w", err)
+			}
 		}
 	}
 }
