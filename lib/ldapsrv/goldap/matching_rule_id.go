@@ -14,7 +14,6 @@ func readTaggedMatchingRuleID(bytes *Bytes, class int, tag int) (matchingruleid 
 
 	return
 }
-func (m MatchingRuleID) Pointer() *MatchingRuleID { return &m }
 
 // MatchingRuleId ::= LDAPString.
 func (m MatchingRuleID) writeTagged(bytes *Bytes, class int, tag int) int {

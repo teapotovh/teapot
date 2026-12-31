@@ -74,7 +74,7 @@ func (control *Control) readComponents(bytes *Bytes) (err error) {
 			return err
 		}
 
-		control.controlValue = octetstring.Pointer()
+		control.controlValue = new(octetstring)
 	}
 
 	return err

@@ -70,7 +70,7 @@ func (m *ModifyDNRequest) readComponents(bytes *Bytes) (err error) {
 				return err
 			}
 
-			m.newSuperior = ldapdn.Pointer()
+			m.newSuperior = new(ldapdn)
 		}
 	}
 

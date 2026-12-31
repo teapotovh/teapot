@@ -5,8 +5,6 @@ package goldap
 //                                -- Constrained to <attributedescription>
 //                                -- [RFC4512]
 
-func (description AttributeDescription) Pointer() *AttributeDescription { return &description }
-
 func readAttributeDescription(bytes *Bytes) (ret AttributeDescription, err error) {
 	var ldapstring LDAPString
 

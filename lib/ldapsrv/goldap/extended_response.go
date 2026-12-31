@@ -45,7 +45,7 @@ func (extended *ExtendedResponse) readComponents(bytes *Bytes) (err error) {
 				return err
 			}
 
-			extended.responseName = oid.Pointer()
+			extended.responseName = new(oid)
 		}
 	}
 
@@ -67,7 +67,7 @@ func (extended *ExtendedResponse) readComponents(bytes *Bytes) (err error) {
 				return err
 			}
 
-			extended.responseValue = responseValue.Pointer()
+			extended.responseValue = new(responseValue)
 		}
 	}
 

@@ -77,7 +77,7 @@ func (m *MatchingRuleAssertion) readMatchingRule(bytes *Bytes) (err error) {
 			return LdapError{"readMatchingRule: " + err.Error()}
 		}
 
-		m.matchingRule = matchingRule.Pointer()
+		m.matchingRule = new(matchingRule)
 	}
 
 	return

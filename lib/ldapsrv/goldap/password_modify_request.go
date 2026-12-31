@@ -65,7 +65,7 @@ func readOptionalOctetString(bytes *Bytes, expectedTag int) (ptr *OCTETSTRING, e
 				return
 			}
 
-			ptr = serverSaslCreds.Pointer()
+			ptr = new(serverSaslCreds)
 
 			return
 		}
