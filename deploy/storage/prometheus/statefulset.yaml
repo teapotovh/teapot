@@ -1,5 +1,5 @@
 apiVersion: apps/v1
-kind: Deployment
+kind: StatefulSet
 metadata:
   name: server
 spec:
@@ -50,7 +50,13 @@ spec:
         configMap:
           defaultMode: 420
           name: config
-      - name: data
-        persistentVolumeClaim:
-          claimName: store
       serviceAccountName: serviceaccount
+  volumeClaimTemplates:
+  - metadata:
+      name: data
+    spec:
+      accessModes: ["ReadWriteOnce"]
+      storageClassName: "local-path-storageclass"
+      resources:
+        requests:
+          storage: 16Gi
