@@ -17,7 +17,6 @@ go_library(
         "//lib/fs",
         "//lib/kubelog",
         "//lib/log",
-        "//lib/run",
         "//service/loadbalancer",
     ],
 )

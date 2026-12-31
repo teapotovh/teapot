@@ -6,13 +6,11 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
-	"time"
 
 	"github.com/teapotovh/teapot/lib/config"
 	"github.com/teapotovh/teapot/lib/fs"
 	"github.com/teapotovh/teapot/lib/kubelog"
 	"github.com/teapotovh/teapot/lib/log"
-	"github.com/teapotovh/teapot/lib/run"
 	"github.com/teapotovh/teapot/service/loadbalancer"
 )
 
@@ -47,10 +45,14 @@ func main() {
 
 	kubelog.WithLogger(logger.With("sub", "klog"))
 
-	run := run.NewRun(run.RunConfig{Timeout: 5 * time.Second}, logger.With("sub", "run"))
-
 	lb, err := loadbalancer.NewLoadBalancer(cfg.LoadBalancer, logger.With("sub", "loadbalancer"))
 	if err != nil {
+		logger.Error("error while initializing loadbalancer controller", "err", err)
+		os.Exit(CodeInitLoadBalancer)
+	}
+
+	mgr := lb.Manager()
+	if err := lb.Register(mgr); err != nil {
 		logger.Error("error while initializing loadbalancer controller", "err", err)
 		os.Exit(CodeInitLoadBalancer)
 	}
@@ -58,10 +60,8 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	run.Add("loadbalancer", lb, nil)
-
-	if err := run.Run(ctx); err != nil {
-		logger.Error("error while running loadbalancer components", "err", err)
+	if err := mgr.Start(ctx); err != nil {
+		logger.Error("error while running loadbalancer controller", "err", err)
 		os.Exit(CodeRun)
 	}
 }
