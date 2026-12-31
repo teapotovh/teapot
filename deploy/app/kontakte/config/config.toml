@@ -12,6 +12,28 @@ reset_password_url = "https://user.teapot.ovh/recover"
 [kontakte.web_auth.jwt]
 secret = { env = "JWT_SECRET" }
 
+[kontakte.oidc]
+issuer = "https://teapot.ovh"
+secret = { env = "OIDC_SECRET" }
+
+[kontakte.oidc.clients.immich]
+name = "Immich"
+application_type = "native"
+secret = { env = "IMMICH_SECRET" }
+redirect_uris = [
+  "app.immich:///oauth-callback",
+  "https://photos.teapot.ovh/auth/login",
+  "https://photos.teapot.ovh/api/oauth/mobile-redirect",
+  "https://photos.teapot.ovh/user-settings",
+]
+
+[kontakte.oidc.clients.matrix]
+name = "Matrix"
+secret = { env = "MATRIX_SECRET" }
+redirect_uris = [
+  "https://matrix-auth.teapot.ovh/upstream/callback/01KQ4PX3WKCZZYJ1V09XP2ZHVA",
+]
+
 [kontakte.mail]
 address = "sendmail-postfix-server:25"
 from = "Sendmail <kontakte@sendmail.teapot.ovh>"

@@ -5,6 +5,7 @@ go_library(
     srcs = [
         "config.go",
         "handler.go",
+        "oidc.go",
         "staticsite.go",
         "z.go",
     ],
@@ -22,8 +23,12 @@ go_library(
         "//lib/run",
         "//lib/s3cache",
         "//lib/wellknown",
+        "@com_github_go_jose_go_jose_v4//:go-jose",
+        "@com_github_zitadel_oidc_v3//pkg/oidc",
+        "@com_github_zitadel_oidc_v3//pkg/op",
         "@org_golang_google_grpc//codes",
         "@org_golang_google_grpc//status",
+        "@org_golang_x_text//language",
     ],
 )
 

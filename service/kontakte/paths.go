@@ -1,6 +1,7 @@
 package kontakte
 
 import (
+	"net/url"
 	"path/filepath"
 )
 
@@ -19,6 +20,14 @@ const (
 	PathRecover = "/recover"
 
 	PathNewUser = "/users/new"
+
+	PathOIDCPrefix            = "/oidc"
+	PathOIDCAuthenticate      = PathOIDCPrefix + "/authenticate"
+	PathOIDCAuthorize         = PathOIDCPrefix + "/authorize"
+	PathOIDCAuthorizeCallback = PathOIDCAuthorize + "/callback"
+	PathOIDCToken             = PathOIDCPrefix + "/oauth/token"
+	PathOIDCUserInfo          = PathOIDCPrefix + "/userinfo"
+	PathOIDCKeys              = PathOIDCPrefix + "/keys"
 )
 
 func PathUser(username string) string {
@@ -47,4 +56,19 @@ func PathUserAccessRemoval(username string) string {
 
 func PathGroup(name string) string {
 	return filepath.Join(PathGroups, name)
+}
+
+// OIDCAuthenticateURL returns the authentication URL for an OIDC request.
+func OIDCAuthenticateURL(id string) string {
+	return urlWithQuery(PathOIDCAuthenticate, url.Values{oidcIDParam: {id}})
+}
+
+// OIDCAuthorizeCallbackURL returns the callback URL for an OIDC request.
+func OIDCAuthorizeCallbackURL(id string) string {
+	return urlWithQuery(PathOIDCAuthorizeCallback, url.Values{oidcIDParam: {id}})
+}
+
+func urlWithQuery(path string, query url.Values) string {
+	u := url.URL{Path: path, RawQuery: query.Encode()}
+	return u.String()
 }

@@ -25,11 +25,12 @@ var ErrInvalidTarget = errors.New("invalid well-known target")
 type Service string
 
 const (
-	Caldav         Service = "caldav"
-	Webdav         Service = "webdav"
-	MatrixServer   Service = "matrix/server"
-	MatrixClient   Service = "matrix/client"
-	AutoconfigMail Service = "autoconfig/mail/config-v1.1.xml"
+	Caldav              Service = "caldav"
+	Webdav              Service = "webdav"
+	MatrixServer        Service = "matrix/server"
+	MatrixClient        Service = "matrix/client"
+	AutoconfigMail      Service = "autoconfig/mail/config-v1.1.xml"
+	OpenIDConfiguration Service = "openid-configuration"
 )
 
 // XML is an XML well-known response body.

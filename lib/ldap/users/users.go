@@ -24,6 +24,12 @@ type List interface {
 	List(ctx context.Context) ([]ldap.User, error)
 }
 
+// Get gets a single user.
+type Get interface {
+	// Get returns the user with the given username.
+	Get(ctx context.Context, username string) (*ldap.User, error)
+}
+
 // Direct lists users directly from LDAP.
 type Direct struct {
 	factory *ldap.Factory
@@ -46,6 +52,18 @@ func (d *Direct) List(ctx context.Context) ([]ldap.User, error) {
 	return client.Users(ctx)
 }
 
+// Get implements Get.
+func (d *Direct) Get(ctx context.Context, username string) (*ldap.User, error) {
+	client, err := d.factory.NewClient(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("could not create LDAP client: %w", err)
+	}
+
+	defer client.Close()
+
+	return client.User(ctx, username)
+}
+
 // Run implements run.Runnable.
 func (d *Direct) Run(step run.Step) error {
 	return d.factory.Run(step)
@@ -59,7 +77,7 @@ type CacheConfig struct {
 
 type snapshot struct {
 	list   []ldap.User
-	byName map[string]int64
+	byName map[string]int
 }
 
 // Cache keeps the user list in memory and refreshes it periodically.
@@ -107,6 +125,23 @@ func (c *Cache) List(_ context.Context) ([]ldap.User, error) {
 	return slices.Clone(current.list), nil
 }
 
+// Get implements Get.
+func (c *Cache) Get(_ context.Context, username string) (*ldap.User, error) {
+	current := c.state.Load()
+	if current == nil {
+		return nil, ldap.ErrEntityNotFound
+	}
+
+	index, ok := current.byName[strings.ToLower(username)]
+	if !ok {
+		return nil, ldap.ErrEntityNotFound
+	}
+
+	user := current.list[index]
+
+	return &user, nil
+}
+
 // UID returns the uid of a username and reports whether the user is cached.
 // The username is compared without case, as LDAP compares uid values.
 func (c *Cache) UID(username string) (int64, bool) {
@@ -115,9 +150,12 @@ func (c *Cache) UID(username string) (int64, bool) {
 		return 0, false
 	}
 
-	uid, ok := current.byName[strings.ToLower(username)]
+	index, ok := current.byName[strings.ToLower(username)]
+	if !ok {
+		return 0, false
+	}
 
-	return uid, ok
+	return int64(current.list[index].UID), true
 }
 
 // Run implements run.Runnable.
@@ -156,10 +194,10 @@ func (c *Cache) refresh(ctx context.Context) error {
 		return fmt.Errorf("could not list users: %w", err)
 	}
 
-	byName := make(map[string]int64, len(list))
+	byName := make(map[string]int, len(list))
 
-	for _, user := range list {
-		byName[strings.ToLower(user.Username)] = int64(user.UID)
+	for i, user := range list {
+		byName[strings.ToLower(user.Username)] = i
 	}
 
 	c.state.Store(&snapshot{
@@ -173,11 +211,17 @@ func (c *Cache) refresh(ctx context.Context) error {
 // Ensure *Direct implements List.
 var _ List = (*Direct)(nil)
 
+// Ensure *Direct implements Get.
+var _ Get = (*Direct)(nil)
+
 // Ensure *Direct implements run.Runnable.
 var _ run.Runnable = (*Direct)(nil)
 
 // Ensure *Cache implements List.
 var _ List = (*Cache)(nil)
+
+// Ensure *Cache implements Get.
+var _ Get = (*Cache)(nil)
 
 // Ensure *Cache implements run.Runnable.
 var _ run.Runnable = (*Cache)(nil)
