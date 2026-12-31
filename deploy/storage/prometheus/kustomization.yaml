@@ -13,8 +13,7 @@ labels:
 resources:
 - serviceaccount.yaml
 - rbac.yaml
-- deployment.yaml
-- persistentvolumeclaim.yaml
+- statefulset.yaml
 - service.yaml
 
 configMapGenerator:
