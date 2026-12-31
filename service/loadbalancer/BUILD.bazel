@@ -1,4 +1,4 @@
-load("@rules_go//go:def.bzl", "go_library")
+load("@rules_go//go:def.bzl", "go_library", "go_test")
 
 go_library(
     name = "loadbalancer",
@@ -6,13 +6,14 @@ go_library(
         "config.go",
         "loadbalancer.go",
         "reconciler.go",
+        "wideevent.go",
     ],
     importpath = "github.com/teapotovh/teapot/service/loadbalancer",
     visibility = ["//visibility:public"],
     deps = [
         "//lib/config",
         "//lib/kubeclient",
-        "//lib/run",
+        "//lib/wideevent",
         "@io_k8s_api//core/v1:core",
         "@io_k8s_apimachinery//pkg/labels",
         "@io_k8s_apimachinery//pkg/types",
@@ -23,5 +24,19 @@ go_library(
         "@io_k8s_sigs_controller_runtime//pkg/metrics/server",
         "@io_k8s_sigs_controller_runtime//pkg/predicate",
         "@io_k8s_sigs_controller_runtime//pkg/reconcile",
+    ],
+)
+
+go_test(
+    name = "loadbalancer_test",
+    srcs = ["reconciler_test.go"],
+    embed = [":loadbalancer"],
+    deps = [
+        "@com_github_stretchr_testify//assert",
+        "@com_github_stretchr_testify//require",
+        "@io_k8s_api//core/v1:core",
+        "@io_k8s_apimachinery//pkg/runtime",
+        "@io_k8s_sigs_controller_runtime//pkg/client",
+        "@io_k8s_sigs_controller_runtime//pkg/client/fake",
     ],
 )
