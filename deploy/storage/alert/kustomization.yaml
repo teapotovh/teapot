@@ -1,4 +1,4 @@
-namespace: app
+namespace: storage
 namePrefix: alert-
 
 labels:

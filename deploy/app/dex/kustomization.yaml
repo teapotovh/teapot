@@ -19,4 +19,4 @@ resources:
 configMapGenerator:
 - name: config
   files:
-  - config.yaml=config/config.yaml.txt
+  - config/config.yaml

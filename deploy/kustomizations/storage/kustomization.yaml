@@ -7,6 +7,8 @@ resources:
 - pgdog.yaml
 - garage01.yaml
 - bottin.yaml
+- alertmanager.yaml
+- alert.yaml
 - prometheus.yaml
 - loki.yaml
 - tempo.yaml

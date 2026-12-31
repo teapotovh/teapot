@@ -24,4 +24,4 @@ configurations:
 configMapGenerator:
 - name: config
   files:
-  - envoy-gateway.yaml=config/envoy-gateway.yaml.txt
+  - config/envoy-gateway.yaml

@@ -17,4 +17,4 @@ resources:
 configMapGenerator:
 - name: config
   files:
-  - policy.yaml=config/policy.yaml.txt
+  - config/policy.yaml

@@ -17,4 +17,4 @@ resources:
 configMapGenerator:
 - name: config
   files:
-  - collector.yaml=config/collector.yaml.txt
+  - config/collector.yaml

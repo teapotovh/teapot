@@ -1,0 +1,20 @@
+namespace: storage
+namePrefix: alertmanager-
+
+labels:
+- includeSelectors: true
+  pairs:
+    app: alertmanager
+    app.kubernetes.io/instance: alertmanager
+    app.kubernetes.io/name: alertmanager
+    app.kubernetes.io/part-of: alertmanager
+    app.kubernetes.io/managed-by: kustomize
+
+resources:
+- statefulset.yaml
+- service.yaml
+
+configMapGenerator:
+- name: config
+  files:
+  - alertmanager.yml=config/alertmanager.yaml
