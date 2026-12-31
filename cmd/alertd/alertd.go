@@ -79,6 +79,7 @@ func main() {
 
 	observability.RegisterMetrics(alert)
 	observability.RegisterReadyz(alert)
+	observability.RegisterTracing(alert)
 
 	httpsrv, err := httpsrv.NewHTTPSrv(cfg.HTTPSrv, logger.With("sub", "httpsrv"))
 	if err != nil {

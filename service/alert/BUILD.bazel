@@ -16,12 +16,14 @@ go_library(
     visibility = ["//visibility:public"],
     deps = [
         "//lib/config",
+        "//lib/httptrace",
         "//lib/observability",
         "//lib/run",
         "//lib/wideevent",
         "@com_github_cenkalti_backoff_v5//:backoff",
         "@com_github_google_go_github_v81//github",
         "@com_github_prometheus_client_golang//prometheus",
+        "@io_opentelemetry_go_otel_trace//:trace",
     ],
 )
 

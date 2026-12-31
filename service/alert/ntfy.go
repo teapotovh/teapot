@@ -88,7 +88,7 @@ func (a *Alert) sendNtfy(
 		req.Header.Set("Actions", "view, Open issue, "+issueURL)
 	}
 
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := a.httpClient.Do(req)
 	if err != nil {
 		return fmt.Errorf("error while sending ntfy notification: %w", err)
 	}

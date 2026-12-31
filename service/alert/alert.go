@@ -5,10 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"time"
 
 	"github.com/google/go-github/v81/github"
+	"go.opentelemetry.io/otel/trace"
 
+	"github.com/teapotovh/teapot/lib/httptrace"
 	"github.com/teapotovh/teapot/lib/run"
 	"github.com/teapotovh/teapot/lib/wideevent"
 )
@@ -56,6 +59,9 @@ type Alert struct {
 	alerts  chan AlertData
 	metrics metrics
 
+	httpTrace  *httptrace.HTTPTrace
+	httpClient *http.Client
+
 	owner     string
 	repo      string
 	assignees []string
@@ -91,13 +97,18 @@ func NewAlert(config AlertConfig, logger *slog.Logger) (*Alert, error) {
 		return nil, ErrMissingNtfyTopic
 	}
 
-	client := github.NewClient(nil).WithAuthToken(config.Token)
+	httpTrace := httptrace.NewHTTPTrace()
+	httpClient := &http.Client{}
+	client := github.NewClient(httpClient).WithAuthToken(config.Token)
 
 	alert := Alert{
 		logger: logger,
 
 		client: client,
 		alerts: make(chan AlertData, InFlightAlerts),
+
+		httpTrace:  httpTrace,
+		httpClient: httpClient,
 
 		owner:     config.Owner,
 		repo:      config.Repo,
@@ -112,6 +123,12 @@ func NewAlert(config AlertConfig, logger *slog.Logger) (*Alert, error) {
 	alert.initMetrics()
 
 	return &alert, nil
+}
+
+// WithTracing implements observability.Tracing.
+func (a *Alert) WithTracing(tp trace.TracerProvider, tracer trace.Tracer) {
+	a.httpTrace.WithTracing(tp, tracer)
+	a.httpClient.Transport = a.httpTrace.Transport(http.DefaultTransport)
 }
 
 // Run implements run.Runnable.

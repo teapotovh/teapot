@@ -94,9 +94,10 @@ func TestNotifyNtfy(t *testing.T) {
 	defer server.Close()
 
 	a := Alert{
-		logger:    slog.New(slog.DiscardHandler),
-		ntfyURL:   server.URL,
-		ntfyTopic: "teapot-alerts",
+		logger:     slog.New(slog.DiscardHandler),
+		httpClient: &http.Client{},
+		ntfyURL:    server.URL,
+		ntfyTopic:  "teapot-alerts",
 	}
 
 	alert := AlertData{
@@ -157,9 +158,10 @@ func TestNotifyNtfyWithoutIssue(t *testing.T) {
 	defer server.Close()
 
 	a := Alert{
-		logger:    slog.New(slog.DiscardHandler),
-		ntfyURL:   server.URL,
-		ntfyTopic: "teapot-alerts",
+		logger:     slog.New(slog.DiscardHandler),
+		httpClient: &http.Client{},
+		ntfyURL:    server.URL,
+		ntfyTopic:  "teapot-alerts",
 	}
 
 	alert := AlertData{
@@ -190,6 +192,7 @@ func TestNotifyNtfyErrorStatus(t *testing.T) {
 
 	a := Alert{
 		logger:     slog.New(slog.DiscardHandler),
+		httpClient: &http.Client{},
 		maxRetries: 1,
 		ntfyURL:    server.URL,
 		ntfyTopic:  "teapot-alerts",
@@ -220,6 +223,7 @@ func TestNotifyNtfyRetries(t *testing.T) {
 
 	a := Alert{
 		logger:     slog.New(slog.DiscardHandler),
+		httpClient: &http.Client{},
 		maxRetries: 3,
 		ntfyURL:    server.URL,
 		ntfyTopic:  "teapot-alerts",
