@@ -176,47 +176,37 @@ func (a *Alert) resolveGitHubIssue(
 	we.IssueNumber = issue.Number
 	we.IssueURL = issue.URL
 
-	if err := a.commentGitHubIssue(ctx, issue.Number); err != nil {
+	comment := &github.IssueComment{Body: new(issueResolvedComment)}
+
+	_, err = retry(ctx, a.maxRetries, func() (*github.IssueComment, error) {
+		created, resp, err := a.client.Issues.CreateComment(ctx, a.owner, a.repo, issue.Number, comment)
+		if err != nil {
+			return nil, githubError("error while commenting issue", resp, err)
+		}
+
+		return created, nil
+	})
+	if err != nil {
 		return true, err
 	}
 
-	if err := a.closeGitHubIssue(ctx, issue.Number); err != nil {
+	issueRequest := &github.IssueRequest{State: new(githubIssueStateClosed)}
+
+	_, err = retry(ctx, a.maxRetries, func() (*github.Issue, error) {
+		edited, resp, err := a.client.Issues.Edit(ctx, a.owner, a.repo, issue.Number, issueRequest)
+		if err != nil {
+			return nil, githubError("error while closing issue", resp, err)
+		}
+
+		return edited, nil
+	})
+	if err != nil {
 		return true, err
 	}
 
 	we.Outcome = GitHubOutcomeResolved
 
 	return true, nil
-}
-
-func (a *Alert) commentGitHubIssue(ctx context.Context, number int) error {
-	comment := &github.IssueComment{Body: new(issueResolvedComment)}
-
-	_, err := retry(ctx, a.maxRetries, func() (*github.IssueComment, error) {
-		comment, resp, err := a.client.Issues.CreateComment(ctx, a.owner, a.repo, number, comment)
-		if err != nil {
-			return nil, githubError("error while commenting issue", resp, err)
-		}
-
-		return comment, nil
-	})
-
-	return err
-}
-
-func (a *Alert) closeGitHubIssue(ctx context.Context, number int) error {
-	issueRequest := &github.IssueRequest{State: new(githubIssueStateClosed)}
-
-	_, err := retry(ctx, a.maxRetries, func() (*github.Issue, error) {
-		issue, resp, err := a.client.Issues.Edit(ctx, a.owner, a.repo, number, issueRequest)
-		if err != nil {
-			return nil, githubError("error while closing issue", resp, err)
-		}
-
-		return issue, nil
-	})
-
-	return err
 }
 
 func issueBody(alert AlertData) string {
