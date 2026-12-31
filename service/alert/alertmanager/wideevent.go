@@ -5,8 +5,6 @@ import "github.com/teapotovh/teapot/lib/wideevent"
 type WebhookWideEvent struct {
 	wideevent.AlwaysEmit
 
-	Method            string
-	Path              string
 	Receiver          string
 	Status            string
 	GroupLabels       map[string]string

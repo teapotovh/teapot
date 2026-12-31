@@ -41,9 +41,6 @@ func (am *AlertManager) Webhook(w http.ResponseWriter, r *http.Request) (err err
 		am.metrics.incTotal(status)
 	}()
 
-	we.Method = r.Method
-	we.Path = r.URL.Path
-
 	var data template.Data
 	if err := json.NewDecoder(r.Body).Decode(&data); err != nil {
 		return fmt.Errorf("could not parse webhook data: %w", errors.Join(err, httphandler.ErrBadRequest))
