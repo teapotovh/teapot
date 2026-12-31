@@ -18,7 +18,7 @@ func TestAlertDetailsIncludesGrafanaLink(t *testing.T) {
 	t.Parallel()
 
 	alert := template.Alert{
-		Status:       StatusFiring,
+		Status:       alert.StatusFiring,
 		Labels:       map[string]string{"alertname": "High CPU"},
 		Annotations:  map[string]string{"description": "CPU usage is above 90%."},
 		StartsAt:     time.Date(2026, time.December, 25, 10, 30, 0, 0, time.UTC),

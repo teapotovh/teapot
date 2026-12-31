@@ -1,7 +1,6 @@
 package alertmanager
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -17,8 +16,6 @@ import (
 )
 
 const (
-	StatusFiring          = "firing"
-	StatusResolved        = "resolved"
 	LabelAlertName        = "alertname"
 	LabelSeverity         = "severity"
 	AnnotationDescription = "description"
@@ -65,13 +62,7 @@ func (am *AlertManager) Webhook(w http.ResponseWriter, r *http.Request) (err err
 			severity = UnknownSeverity
 		}
 
-		if a.Status != StatusFiring && a.Status != StatusResolved {
-			dispatchIgnoredAlert(ctx, a, name, severity)
-
-			continue
-		}
-
-		resolved := a.Status == StatusResolved
+		resolved := a.Status == alert.StatusResolved
 
 		eventTime := a.StartsAt
 		if resolved {
@@ -87,23 +78,11 @@ func (am *AlertManager) Webhook(w http.ResponseWriter, r *http.Request) (err err
 			SourceURL:   a.GeneratorURL,
 			Labels:      []string{AlertManagerLabel, severity},
 			Details:     alertDetails(a),
-			Resolved:    resolved,
+			Status:      a.Status,
 		})
 	}
 
 	return nil
-}
-
-func dispatchIgnoredAlert(ctx context.Context, a template.Alert, name, severity string) {
-	_, we, handle := wideevent.Start[alert.AlertDispatchWideEvent](ctx, "AlertDispatch")
-	defer func() { handle.End(nil) }()
-
-	we.AlertID = a.Fingerprint
-	we.Title = "alertmanager: " + name
-	we.Severity = severity
-	we.SourceURL = a.GeneratorURL
-	we.Labels = []string{AlertManagerLabel, severity}
-	we.Outcome = alert.DispatchOutcomeIgnored
 }
 
 func alertDetails(alert template.Alert) string {

@@ -22,6 +22,9 @@ var (
 )
 
 const (
+	StatusFiring   = "firing"
+	StatusResolved = "resolved"
+
 	InFlightAlerts = 8
 
 	SeverityCritical = "critical"
@@ -41,7 +44,7 @@ type AlertData struct {
 	// Details can be arbitrary Markdown that will be formatted in a <details> element.
 	Details string
 
-	Resolved bool
+	Status string
 }
 
 // Alert is the service instance for teapot's alerting system.
@@ -127,15 +130,22 @@ func (a *Alert) Run(step run.Step) error {
 
 func (a *Alert) Fire(ctx context.Context, alert AlertData) {
 	_, we, handle := wideevent.Start[AlertDispatchWideEvent](ctx, "AlertDispatch")
+	defer func() { handle.End(nil) }()
+
 	we.AlertID = alert.ID
 	we.Title = alert.Title
 	we.Severity = alert.Severity
 	we.SourceURL = alert.SourceURL
 	we.Labels = alert.Labels
-	we.Resolved = alert.Resolved
-	we.Outcome = DispatchOutcomeForwarded
+	we.Resolved = alert.Status == StatusResolved
 
-	handle.End(nil)
+	if alert.Status != StatusFiring && alert.Status != StatusResolved {
+		we.Outcome = DispatchOutcomeIgnored
+
+		return
+	}
+
+	we.Outcome = DispatchOutcomeForwarded
 
 	a.alerts <- alert
 }
@@ -149,9 +159,9 @@ func (a *Alert) process(ctx context.Context, alert AlertData) (err error) {
 	we.Severity = alert.Severity
 	we.SourceURL = alert.SourceURL
 	we.Labels = alert.Labels
-	we.Resolved = alert.Resolved
+	we.Resolved = alert.Status == StatusResolved
 
-	if alert.Resolved {
+	if alert.Status == StatusResolved {
 		issue, found, resolveErr := a.resolveGitHubIssue(ctx, alert)
 		if resolveErr != nil {
 			we.GitHubError = resolveErr.Error()
