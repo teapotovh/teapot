@@ -7,17 +7,18 @@ import (
 
 	"github.com/teapotovh/teapot/lib/httphandler"
 	"github.com/teapotovh/teapot/lib/httplog"
+	"github.com/teapotovh/teapot/lib/wideevent"
 	"github.com/teapotovh/teapot/service/alert"
 )
 
 const PathWebHook = "/webhook"
 
 type AlertManager struct {
-	logger *slog.Logger
-
 	alert       *alert.Alert
 	httpLog     *httplog.HTTPLog
 	httpHandler *httphandler.HTTPHandler
+
+	httpWideEvent *wideevent.HTTPWideEvent
 
 	metrics metrics
 }
@@ -39,12 +40,14 @@ func NewAlertManager(alert *alert.Alert, config AlertManagerConfig, logger *slog
 		logger.With("component", "httphandler"),
 	)
 
-	am := AlertManager{
-		logger: logger,
+	httpWideEvent := wideevent.NewHTTPWideEvent(logger.With("component", "wideevent"))
 
+	am := AlertManager{
 		alert:       alert,
 		httpLog:     httplog,
 		httpHandler: httpHandler,
+
+		httpWideEvent: httpWideEvent,
 	}
 
 	am.initMetrics()
@@ -62,6 +65,7 @@ func (am *AlertManager) Handler(prefix string) http.Handler {
 
 	handler = am.httpLog.LogMiddleware(handler)
 	handler = am.httpLog.ExtractMiddleware(handler)
+	handler = am.httpWideEvent.Middleware(handler)
 
 	return handler
 }

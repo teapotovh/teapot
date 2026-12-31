@@ -1,0 +1,10 @@
+[log]
+format = "json"
+
+[observability.tracing]
+endpoint = "opentelemetry-collector-server.storage:4317"
+
+[alert]
+token = { env = "GITHUB_TOKEN" }
+ntfy_url = "https://ntfy.sh"
+ntfy_topic = { env = "NTFY_TOPIC" }

@@ -11,6 +11,7 @@ import (
 
 	"github.com/teapotovh/teapot/lib/config"
 	"github.com/teapotovh/teapot/lib/fs"
+	"github.com/teapotovh/teapot/lib/httplog"
 	"github.com/teapotovh/teapot/lib/httpsrv"
 	"github.com/teapotovh/teapot/lib/log"
 	"github.com/teapotovh/teapot/lib/observability"
@@ -59,6 +60,9 @@ func main() {
 		os.Exit(CodeLog)
 	}
 
+	logger = httplog.WithHandler(logger)
+	logger = observability.WithHandler(logger)
+
 	run := run.NewRun(run.RunConfig{Timeout: 5 * time.Second}, logger.With("sub", "run"))
 
 	observability, err := observability.NewObservability(cfg.Observability, logger.With("sub", "observability"))
@@ -85,6 +89,7 @@ func main() {
 	observability.RegisterMetrics(httpsrv)
 	observability.RegisterReadyz(httpsrv)
 	observability.RegisterLivez(httpsrv)
+	observability.RegisterTracing(httpsrv)
 
 	if slices.Contains(cfg.Components, "alertmanager") {
 		alertmanager, err := alertmanager.NewAlertManager(

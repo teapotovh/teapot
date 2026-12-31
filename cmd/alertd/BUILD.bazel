@@ -15,6 +15,7 @@ go_library(
     deps = [
         "//lib/config",
         "//lib/fs",
+        "//lib/httplog",
         "//lib/httpsrv",
         "//lib/log",
         "//lib/observability",
