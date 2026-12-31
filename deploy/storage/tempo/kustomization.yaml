@@ -18,4 +18,4 @@ resources:
 configMapGenerator:
 - name: config
   files:
-  - tempo.yaml=config/tempo.yaml.txt
+  - config/tempo.yaml

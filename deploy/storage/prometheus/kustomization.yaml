@@ -21,4 +21,4 @@ configMapGenerator:
 - name: config
   files:
   - config/prometheus.rules
-  - prometheus.yml=config/prometheus.yaml.txt
+  - prometheus.yml=config/prometheus.yaml

@@ -95,11 +95,11 @@ frontend:
 
 # OAuth2 configuration
 oauth2:
-#   # use ["code", "token", "id_token"] to enable implicit flow for web-only clients
-  responseTypes: [ "code" ] # also allowed are "token" and "id_token"
-#
-#   # By default, Dex will ask for approval to share data with application
-#   # (approval for sharing data from connected IdP to Dex is separate process on IdP)
+  #   # use ["code", "token", "id_token"] to enable implicit flow for web-only clients
+  responseTypes: ["code"] # also allowed are "token" and "id_token"
+  #
+  #   # By default, Dex will ask for approval to share data with application
+  #   # (approval for sharing data from connected IdP to Dex is separate process on IdP)
   skipApprovalScreen: true
 #
 #   # If only one authentication method is enabled, the default behavior is to
@@ -114,19 +114,19 @@ oauth2:
 #
 # Alternatively, clients may be added through the gRPC API.
 staticClients:
-  - id: immich
-    redirectURIs:
-      - 'app.immich:///oauth-callback'
-      - 'https://photos.teapot.ovh/auth/login'
-      - 'https://photos.teapot.ovh/api/oauth/mobile-redirect'
-      - 'https://photos.teapot.ovh/user-settings'
-    name: 'Immich app'
-    secret: "{{ .Env.IMMICH_SECRET }}"
-  - id: matrix
-    redirectURIs:
-      - 'https://matrix-auth.teapot.ovh/upstream/callback/01KQ4PX3WKCZZYJ1V09XP2ZHVA'
-    name: 'Matrix app'
-    secret: "{{ .Env.MATRIX_SECRET }}"
+- id: immich
+  redirectURIs:
+  - 'app.immich:///oauth-callback'
+  - 'https://photos.teapot.ovh/auth/login'
+  - 'https://photos.teapot.ovh/api/oauth/mobile-redirect'
+  - 'https://photos.teapot.ovh/user-settings'
+  name: 'Immich app'
+  secret: "{{ .Env.IMMICH_SECRET }}"
+- id: matrix
+  redirectURIs:
+  - 'https://matrix-auth.teapot.ovh/upstream/callback/01KQ4PX3WKCZZYJ1V09XP2ZHVA'
+  name: 'Matrix app'
+  secret: "{{ .Env.MATRIX_SECRET }}"
 
 # Connectors are used to authenticate users against upstream identity providers.
 #
@@ -217,15 +217,14 @@ connectors:
 
       # Represents group name.
       nameAttr: name
+      # Enable the password database.
+      #
+      # It's a "virtual" connector (identity provider) that stores
+      # login credentials in Dex's store.
+      # enablePasswordDB: true
 
-# Enable the password database.
-#
-# It's a "virtual" connector (identity provider) that stores
-# login credentials in Dex's store.
-# enablePasswordDB: true
-
-# If this option isn't chosen users may be added through the gRPC API.
-# A static list of passwords for the password connector.
-#
-# Alternatively, passwords my be added/updated through the gRPC API.
-# staticPasswords: []
+      # If this option isn't chosen users may be added through the gRPC API.
+      # A static list of passwords for the password connector.
+      #
+      # Alternatively, passwords my be added/updated through the gRPC API.
+      # staticPasswords: []
