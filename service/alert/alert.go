@@ -162,10 +162,8 @@ func (a *Alert) process(ctx context.Context, alert AlertData) (err error) {
 	we.Resolved = alert.Status == StatusResolved
 
 	if alert.Status == StatusResolved {
-		issue, found, resolveErr := a.resolveGitHubIssue(ctx, alert)
+		found, resolveErr := a.resolveGitHubIssue(ctx, alert)
 		if resolveErr != nil {
-			we.GitHubError = resolveErr.Error()
-
 			return resolveErr
 		}
 
@@ -176,19 +174,12 @@ func (a *Alert) process(ctx context.Context, alert AlertData) (err error) {
 		}
 
 		we.Outcome = OutcomeResolved
-		we.IssueNumber = issue.Number
-		we.IssueURL = issue.URL
 
 		return nil
 	}
 
 	issue, created, githubErr := a.ensureGitHubIssue(ctx, alert)
-	if githubErr != nil {
-		we.GitHubError = githubErr.Error()
-	} else {
-		we.IssueNumber = issue.Number
-
-		we.IssueURL = issue.URL
+	if githubErr == nil {
 		if created {
 			we.Outcome = OutcomeIssueCreated
 		} else {
@@ -198,8 +189,6 @@ func (a *Alert) process(ctx context.Context, alert AlertData) (err error) {
 
 	ntfyErr := a.notifyNtfy(ctx, alert, issue.URL)
 	if ntfyErr != nil {
-		we.NtfyError = ntfyErr.Error()
-
 		switch {
 		case githubErr != nil:
 			we.Outcome = OutcomeFailed

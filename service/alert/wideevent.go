@@ -63,17 +63,13 @@ func (e *AlertDispatchWideEvent) Fields() wideevent.Fields { return wideevent.Ex
 type AlertWideEvent struct {
 	wideevent.AlwaysEmit
 
-	AlertID     string
-	Title       string
-	Severity    string
-	SourceURL   string
-	Labels      []string
-	Resolved    bool
-	Outcome     string
-	IssueNumber int
-	IssueURL    string
-	GitHubError string
-	NtfyError   string
+	AlertID   string
+	Title     string
+	Severity  string
+	SourceURL string
+	Labels    []string
+	Resolved  bool
+	Outcome   string
 }
 
 func (e *AlertWideEvent) Fields() wideevent.Fields { return wideevent.ExtractFields(e) }

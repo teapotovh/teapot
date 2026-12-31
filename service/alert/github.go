@@ -148,7 +148,7 @@ func (a *Alert) createGitHubIssue(ctx context.Context, alert AlertData) (tracked
 func (a *Alert) resolveGitHubIssue(
 	ctx context.Context,
 	alert AlertData,
-) (issue trackedIssue, found bool, err error) {
+) (found bool, err error) {
 	ctx, we, handle := wideevent.Start[GitHubWideEvent](ctx, "GitHubIssue")
 	defer func() { handle.End(err) }()
 
@@ -158,31 +158,31 @@ func (a *Alert) resolveGitHubIssue(
 	ctx, cancel := context.WithTimeout(ctx, GitHubTimeout)
 	defer cancel()
 
-	issue, found, err = a.findOpenIssue(ctx, alert.ID)
+	issue, found, err := a.findOpenIssue(ctx, alert.ID)
 	if err != nil {
-		return trackedIssue{}, false, err
+		return false, err
 	}
 
 	if !found {
 		we.Outcome = GitHubOutcomeNotFound
 
-		return trackedIssue{}, false, nil
+		return false, nil
 	}
 
 	we.IssueNumber = issue.Number
 	we.IssueURL = issue.URL
 
 	if err := a.commentGitHubIssue(ctx, issue.Number); err != nil {
-		return issue, true, err
+		return true, err
 	}
 
 	if err := a.closeGitHubIssue(ctx, issue.Number); err != nil {
-		return issue, true, err
+		return true, err
 	}
 
 	we.Outcome = GitHubOutcomeResolved
 
-	return issue, true, nil
+	return true, nil
 }
 
 func (a *Alert) commentGitHubIssue(ctx context.Context, number int) error {
