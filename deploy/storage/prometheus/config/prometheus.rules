@@ -1,1 +1,67 @@
-groups: []
+groups:
+- name: teapot
+  rules:
+  - alert: TargetDown
+    expr: up == 0
+    for: 10m
+    labels:
+      severity: critical
+    annotations:
+      summary: "Target {{ $labels.instance }} is down"
+      description: "Target {{ $labels.instance }} of job {{ $labels.job }} has been down for 10 minutes."
+  - alert: PostgresReplicationLag
+    expr: cnpg_pg_replication_lag > 30
+    for: 5m
+    labels:
+      severity: warning
+    annotations:
+      summary: "PostgreSQL replication lag on {{ $labels.kubernetes_pod }}"
+      description: "Replication lag is {{ $value }} seconds on {{ $labels.kubernetes_pod }}."
+  - alert: PostgresDeadlocks
+    expr: increase(cnpg_pg_stat_database_deadlocks[15m]) > 0
+    for: 5m
+    labels:
+      severity: warning
+    annotations:
+      summary: "PostgreSQL deadlocks detected"
+      description: "Database {{ $labels.datname }} on {{ $labels.kubernetes_pod }} had deadlocks in the last 15 minutes."
+  - alert: GarageDiskSpaceLow
+    expr: garage_local_disk_avail / garage_local_disk_total < 0.15
+    for: 15m
+    labels:
+      severity: warning
+    annotations:
+      summary: "Garage disk space is low on {{ $labels.kubernetes_pod }}"
+      description: "Garage volume {{ $labels.volume }} has less than 15 percent free space on {{ $labels.kubernetes_pod }}."
+  - alert: CertificateExpiringSoon
+    expr: certmanager_certificate_expiration_timestamp_seconds - time() < 14 * 86400
+    for: 1h
+    labels:
+      severity: warning
+    annotations:
+      summary: "Certificate {{ $labels.name }} is expiring soon"
+      description: "Certificate {{ $labels.name }} in namespace {{ $labels.namespace }} expires in less than 14 days."
+  - alert: CertificateNotReady
+    expr: certmanager_certificate_ready_status{condition="True"} == 0
+    for: 15m
+    labels:
+      severity: warning
+    annotations:
+      summary: "Certificate {{ $labels.name }} is not ready"
+      description: "Certificate {{ $labels.name }} in namespace {{ $labels.namespace }} has not been ready for 15 minutes."
+  - alert: HTTP5xxErrors
+    expr: sum by (kubernetes_label_app, kubernetes_namespace) (rate(httpsrv_requests_total{status=~"5.."}[5m])) > 0
+    for: 10m
+    labels:
+      severity: warning
+    annotations:
+      summary: "HTTP 5xx errors in {{ $labels.kubernetes_label_app }}"
+      description: "Application {{ $labels.kubernetes_label_app }} in namespace {{ $labels.kubernetes_namespace }} returns 5xx responses."
+  - alert: StorageOperationErrors
+    expr: sum by (kubernetes_label_app, kubernetes_namespace) (rate({__name__=~"(bottin|calendar|files)_store_operation_duration_seconds_count|s3cache_operation_duration_seconds_count", status="error"}[5m])) > 0
+    for: 10m
+    labels:
+      severity: warning
+    annotations:
+      summary: "Storage errors in {{ $labels.kubernetes_label_app }}"
+      description: "Application {{ $labels.kubernetes_label_app }} in namespace {{ $labels.kubernetes_namespace }} has failed database or S3 cache operations."
