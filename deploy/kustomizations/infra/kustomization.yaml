@@ -13,5 +13,6 @@ resources:
 - cloudnative-pg.yaml
 - garage.yaml
 - fluent-bit.yaml
+- ccmd.yaml
 - loadbalancerd.yaml
 - netd.yaml

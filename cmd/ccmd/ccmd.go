@@ -10,9 +10,11 @@ import (
 	"time"
 
 	"github.com/teapotovh/teapot/lib/config"
+	"github.com/teapotovh/teapot/lib/controllerruntime"
 	"github.com/teapotovh/teapot/lib/fs"
 	"github.com/teapotovh/teapot/lib/kubelog"
 	"github.com/teapotovh/teapot/lib/log"
+	"github.com/teapotovh/teapot/lib/observability"
 	"github.com/teapotovh/teapot/lib/run"
 	"github.com/teapotovh/teapot/service/ccm"
 	"github.com/teapotovh/teapot/service/ccm/externalip"
@@ -21,21 +23,25 @@ import (
 )
 
 const (
-	CodeConfig         = -1
-	CodeLog            = -2
-	CodeInitCCM        = -3
-	CodeInitExternalIP = -4
-	CodeInitInternalIP = -5
-	CodeInitInitialize = -6
-	CodeRun            = -7
+	CodeConfig                = -1
+	CodeLog                   = -2
+	CodeObservability         = -3
+	CodeInitControllerRuntime = -4
+	CodeInitCCM               = -5
+	CodeInitExternalIP        = -6
+	CodeInitInternalIP        = -7
+	CodeInitInitialize        = -8
+	CodeRun                   = -9
 )
 
 type Config struct {
-	Components []string
-	Log        log.LogConfig
-	CCM        ccm.CCMConfig
-	ExternalIP externalip.ExternalIPConfig
-	InternalIP internalip.InternalIPConfig
+	Components        []string
+	Log               log.LogConfig
+	Observability     observability.ObservabilityConfig
+	ControllerRuntime controllerruntime.ManagerConfig
+	CCM               ccm.CCMConfig
+	ExternalIP        externalip.ExternalIPConfig
+	InternalIP        internalip.InternalIPConfig
 }
 
 func main() {
@@ -55,47 +61,64 @@ func main() {
 		os.Exit(CodeLog)
 	}
 
+	logger = observability.WithHandler(logger)
+
 	kubelog.WithLogger(logger.With("sub", "klog"))
 
-	run := run.NewRun(run.RunConfig{Timeout: 5 * time.Second}, logger.With("sub", "run"))
+	run := run.NewRun(run.RunConfig{Timeout: time.Minute}, logger.With("sub", "run"))
 
-	ccm, err := ccm.NewCCM(cfg.CCM, logger.With("sub", "ccm"))
+	observability, err := observability.NewObservability(cfg.Observability, logger.With("sub", "observability"))
+	if err != nil {
+		logger.Error("error while initiating the observability subsystem", "err", err)
+		os.Exit(CodeObservability)
+	}
+
+	controllerruntime, err := controllerruntime.NewManager(
+		cfg.ControllerRuntime,
+		logger.With("sub", "controllerruntime"),
+	)
+	if err != nil {
+		logger.Error("error while initializing controller runtime manager", "err", err)
+		os.Exit(CodeInitControllerRuntime)
+	}
+
+	observability.RegisterMetrics(controllerruntime)
+	observability.RegisterReadyz(controllerruntime)
+	observability.RegisterLivez(controllerruntime)
+	observability.RegisterTracing(controllerruntime)
+
+	ccm, err := ccm.NewCCM(cfg.CCM)
 	if err != nil {
 		logger.Error("error while initializing ccm controller", "err", err)
 		os.Exit(CodeInitCCM)
 	}
 
-	run.Add("ccm", ccm, nil)
-
 	if slices.Contains(cfg.Components, "externalip") {
-		externalip, err := externalip.NewExternalIP(ccm, cfg.ExternalIP, logger.With("sub", "externalip"))
-		if err != nil {
+		externalip := externalip.NewExternalIP(ccm, cfg.ExternalIP, logger.With("sub", "externalip"))
+		if err := controllerruntime.Register(externalip); err != nil {
 			logger.Error("error while initializing externalip component", "err", err)
 			os.Exit(CodeInitExternalIP)
 		}
-
-		run.Add("externalip", externalip, nil)
 	}
 
 	if slices.Contains(cfg.Components, "internalip") {
-		internalip, err := internalip.NewInternalIP(ccm, cfg.InternalIP, logger.With("sub", "internalip"))
-		if err != nil {
+		internalip := internalip.NewInternalIP(ccm, cfg.InternalIP, logger.With("sub", "internalip"))
+		if err := controllerruntime.Register(internalip); err != nil {
 			logger.Error("error while initializing internalip component", "err", err)
 			os.Exit(CodeInitInternalIP)
 		}
-
-		run.Add("internalip", internalip, nil)
 	}
 
-	if slices.Contains(cfg.Components, "initilize") {
-		initialize, err := initialize.NewInitialize(ccm, logger.With("sub", "initialize"))
-		if err != nil {
+	if slices.Contains(cfg.Components, "initialize") || slices.Contains(cfg.Components, "initilize") {
+		initialize := initialize.NewInitialize(ccm, logger.With("sub", "initialize"))
+		if err := controllerruntime.Register(initialize); err != nil {
 			logger.Error("error while initializing initialize component", "err", err)
 			os.Exit(CodeInitInitialize)
 		}
-
-		run.Add("initialize", initialize, nil)
 	}
+
+	run.Add("observability", observability, nil)
+	run.Add("controllerruntime", controllerruntime, nil)
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()

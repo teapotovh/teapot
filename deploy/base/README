@@ -1,8 +1,8 @@
 This folder holds the parts that must exist before Flux can work. You deploy
 them by hand.
 
-- base components: ccmd and netd. Deploy them together. Flux reconciles netd
-  again after the bootstrap.
+- base components: ccmd and netd. Deploy them together. Flux reconciles ccmd
+  and netd again after the bootstrap.
 - flux: the Flux controllers.
 - gitops: the namespace, the root Kustomization, the notification objects and
   the token template.

@@ -86,7 +86,7 @@ func (l *Local) Reconcile(ctx context.Context, node *v1.Node) (result reconcile.
 
 	we.KeyDiffers = true
 
-	patch := client.MergeFrom(node.DeepCopy())
+	patch := client.MergeFromWithOptions(node.DeepCopy(), client.MergeFromWithOptimisticLock{})
 	if node.Annotations == nil {
 		node.Annotations = make(map[string]string)
 	}

@@ -14,9 +14,11 @@ go_library(
     visibility = ["//visibility:private"],
     deps = [
         "//lib/config",
+        "//lib/controllerruntime",
         "//lib/fs",
         "//lib/kubelog",
         "//lib/log",
+        "//lib/observability",
         "//lib/run",
         "//service/ccm",
         "//service/ccm/externalip",
