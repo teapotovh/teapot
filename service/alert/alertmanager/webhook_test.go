@@ -27,7 +27,7 @@ func TestAlertDetailsIncludesGrafanaLink(t *testing.T) {
 		Fingerprint:  "4f2c9a1b7d3e5f60",
 	}
 
-	got := alertDetails(alert)
+	got := alertDetails(alert, alert.GeneratorURL)
 
 	want := `<li>url: <a href="https://grafana.teapot.ovh/alerting/grafana/abc/view">` +
 		`https://grafana.teapot.ovh/alerting/grafana/abc/view</a></li>`
@@ -39,9 +39,55 @@ func TestAlertDetailsIncludesGrafanaLink(t *testing.T) {
 func TestAlertDetailsWithoutGrafanaLink(t *testing.T) {
 	t.Parallel()
 
-	got := alertDetails(template.Alert{})
+	got := alertDetails(template.Alert{}, "")
 	if !strings.Contains(got, "<li>url: none</li>") {
 		t.Fatalf("alertDetails() does not contain empty url marker:\n%s", got)
+	}
+}
+
+func TestGrafanaURL(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name         string
+		endpoint     string
+		generatorURL string
+		want         string
+	}{
+		{
+			name:         "prometheus generator URL",
+			endpoint:     "https://grafana.teapot.ovh",
+			generatorURL: "http://prometheus-server-0:9090/graph?g0.expr=up+%3D%3D+0&g0.tab=1",
+			want:         "https://grafana.teapot.ovh/graph?g0.expr=up+%3D%3D+0&g0.tab=1",
+		},
+		{
+			name:         "trailing slash and base path",
+			endpoint:     "https://teapot.ovh/grafana/",
+			generatorURL: "http://prometheus-server-0:9090/graph?g0.expr=up",
+			want:         "https://teapot.ovh/grafana/graph?g0.expr=up",
+		},
+		{
+			name:         "missing endpoint",
+			endpoint:     "",
+			generatorURL: "http://prometheus-server-0:9090/graph?g0.expr=up",
+			want:         "http://prometheus-server-0:9090/graph?g0.expr=up",
+		},
+		{
+			name:         "missing generator URL",
+			endpoint:     "https://grafana.teapot.ovh",
+			generatorURL: "",
+			want:         "",
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			if got := grafanaURL(test.endpoint, test.generatorURL); got != test.want {
+				t.Fatalf("grafanaURL() = %q, want %q", got, test.want)
+			}
+		})
 	}
 }
 

@@ -8,3 +8,6 @@ endpoint = "opentelemetry-collector-server.storage:4317"
 token = { env = "GITHUB_TOKEN" }
 ntfy_url = "https://ntfy.sh"
 ntfy_topic = { env = "NTFY_TOPIC" }
+
+[alertmanager]
+grafana_url = "https://grafana.teapot.ovh"

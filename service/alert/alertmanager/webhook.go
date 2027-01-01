@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"html"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/prometheus/alertmanager/template"
@@ -69,15 +70,17 @@ func (am *AlertManager) Webhook(w http.ResponseWriter, r *http.Request) (err err
 			eventTime = a.EndsAt
 		}
 
+		generatorURL := grafanaURL(am.grafanaURL, a.GeneratorURL)
+
 		am.alert.Fire(ctx, alert.AlertData{
 			ID:          a.Fingerprint,
 			Title:       "alertmanager: " + name,
 			Description: a.Annotations[AnnotationDescription],
 			Time:        eventTime,
 			Severity:    severity,
-			SourceURL:   a.GeneratorURL,
+			SourceURL:   generatorURL,
 			Labels:      []string{AlertManagerLabel, severity},
-			Details:     alertDetails(a),
+			Details:     alertDetails(a, generatorURL),
 			Status:      a.Status,
 		})
 	}
@@ -85,7 +88,30 @@ func (am *AlertManager) Webhook(w http.ResponseWriter, r *http.Request) (err err
 	return nil
 }
 
-func alertDetails(alert template.Alert) string {
+func grafanaURL(endpoint, generatorURL string) string {
+	if endpoint == "" || generatorURL == "" {
+		return generatorURL
+	}
+
+	target, err := url.Parse(generatorURL)
+	if err != nil {
+		return generatorURL
+	}
+
+	base, err := url.Parse(endpoint)
+	if err != nil {
+		return generatorURL
+	}
+
+	target.Scheme = base.Scheme
+	target.User = base.User
+	target.Host = base.Host
+	target.Path = strings.TrimSuffix(base.Path, "/") + target.Path
+
+	return target.String()
+}
+
+func alertDetails(alert template.Alert, sourceURL string) string {
 	var builder strings.Builder
 
 	// labels dump
@@ -123,13 +149,13 @@ func alertDetails(alert template.Alert) string {
 
 	builder.WriteString("<h3>Identifiers</h3>\n<ul>\n")
 
-	if alert.GeneratorURL != "" {
-		generatorURL := html.EscapeString(alert.GeneratorURL)
+	if sourceURL != "" {
+		escapedURL := html.EscapeString(sourceURL)
 		builder.Write(fmt.Appendf(
 			nil,
 			"<li>url: <a href=\"%s\">%s</a></li>\n",
-			generatorURL,
-			generatorURL,
+			escapedURL,
+			escapedURL,
 		))
 	} else {
 		builder.WriteString("<li>url: none</li>\n")
