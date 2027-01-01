@@ -9,7 +9,6 @@ resources:
 - dex.yaml
 - vaultwarden.yaml
 - kontakte.yaml
-- bogwrangler.yaml
 - calendar.yaml
 - files.yaml
 - staticsite.yaml
