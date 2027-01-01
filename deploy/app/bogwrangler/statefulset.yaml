@@ -1,0 +1,61 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: server
+spec:
+  replicas: 1
+  template:
+    metadata:
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8146"
+    spec:
+      containers:
+      - name: bogwrangler
+        image: ghcr.io/dede1751/bogwrangler:0.2.1
+        env:
+        - name: PUBLIC_URL
+          value: https://bog.exp.teapot.ovh
+        - name: OIDC_ISSUER
+          value: https://teapot.ovh
+        - name: OIDC_CLIENT_ID
+          value: bogwrangler
+        - name: OIDC_CLIENT_SECRET
+          valueFrom:
+            # Created by hand, to keep the value out of Git.
+            secretKeyRef:
+              name: bogwrangler-secrets
+              key: oidc
+        - name: METRICS_PORT
+          value: "8146"
+        ports:
+        - name: http
+          containerPort: 8787
+        - name: metrics
+          containerPort: 8146
+        volumeMounts:
+        - name: data
+          mountPath: /data
+        livenessProbe:
+          httpGet:
+            path: /api/health
+            port: http
+          initialDelaySeconds: 5
+          periodSeconds: 30
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            # This gets more CPU to account for spikes from large imports.
+            cpu: 1000m
+            memory: 512Mi
+  volumeClaimTemplates:
+  - metadata:
+      name: data
+    spec:
+      accessModes: ["ReadWriteOnce"]
+      storageClassName: "local-path-storageclass"
+      resources:
+        requests:
+          storage: 1Gi
