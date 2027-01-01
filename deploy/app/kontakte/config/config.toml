@@ -34,6 +34,13 @@ redirect_uris = [
   "https://matrix-auth.teapot.ovh/upstream/callback/01KQ4PX3WKCZZYJ1V09XP2ZHVA",
 ]
 
+[kontakte.oidc.clients.bogwrangler]
+name = "Bogwrangler"
+secret = { env = "BOGWRANGLER_SECRET" }
+redirect_uris = [
+  "https://bog.exp.teapot.ovh/api/login/callback",
+]
+
 [kontakte.mail]
 address = "sendmail-postfix-server:25"
 from = "Sendmail <kontakte@sendmail.teapot.ovh>"
