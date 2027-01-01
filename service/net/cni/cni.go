@@ -19,6 +19,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
+	"github.com/teapotovh/teapot/lib/controllerruntime"
 	"github.com/teapotovh/teapot/lib/fs"
 	fsutil "github.com/teapotovh/teapot/lib/fs/util"
 	"github.com/teapotovh/teapot/lib/wideevent"
@@ -107,7 +108,7 @@ func (c *CNI) Register(mgr ctrl.Manager) error {
 	err := ctrl.NewControllerManagedBy(mgr).
 		Named("teapot-net-cni").
 		For(&v1.Node{}, builder.WithPredicates(tnet.NodePredicate(c.net.Node()))).
-		Complete(reconcile.AsReconciler(c.net.Manager().GetClient(), c))
+		Complete(reconcile.AsReconciler(mgr.GetClient(), c))
 	if err != nil {
 		return fmt.Errorf("error while setting up cni controller: %w", err)
 	}
@@ -393,3 +394,6 @@ func (c *CNI) reconcileRules(rules []rule) error {
 
 	return nil
 }
+
+// Ensure *CNI implements controllerruntime.Controller.
+var _ controllerruntime.Controller = (*CNI)(nil)

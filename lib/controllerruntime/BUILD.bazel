@@ -21,6 +21,7 @@ go_library(
         "@io_k8s_sigs_controller_runtime//:controller-runtime",
         "@io_k8s_sigs_controller_runtime//pkg/metrics",
         "@io_k8s_sigs_controller_runtime//pkg/metrics/server",
+        "@io_opentelemetry_go_otel_trace//:trace",
         "@org_golang_google_protobuf//proto",
     ],
 )

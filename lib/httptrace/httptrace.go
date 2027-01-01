@@ -14,22 +14,23 @@ import (
 )
 
 type HTTPTrace struct {
-	tp     trace.TracerProvider
-	tracer trace.Tracer
+	tracer *observability.MaybeTracer
 }
 
 func NewHTTPTrace() *HTTPTrace {
-	return &HTTPTrace{}
+	return &HTTPTrace{
+		tracer: &observability.MaybeTracer{},
+	}
 }
 
 func (ht *HTTPTrace) TracerMiddleware(next http.Handler) (handler http.Handler) {
-	if ht.tp != nil && ht.tracer != nil {
+	if ht.tracer.Enabled() {
 		handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			r = r.WithContext(observability.ContextWithTracer(r.Context(), ht.tracer))
 			next.ServeHTTP(w, r)
 		})
 		handler = otelhttp.NewHandler(handler, "httptracing",
-			otelhttp.WithTracerProvider(ht.tp),
+			otelhttp.WithTracerProvider(ht.tracer.Provider()),
 			otelhttp.WithPropagators(propagation.TraceContext{}),
 		)
 
@@ -41,14 +42,13 @@ func (ht *HTTPTrace) TracerMiddleware(next http.Handler) (handler http.Handler) 
 
 // WithTracing implements observability.Tracing.
 func (ht *HTTPTrace) WithTracing(tp trace.TracerProvider, tracer trace.Tracer) {
-	ht.tp = tp
-	ht.tracer = tracer
+	ht.tracer.Set(tp, tracer)
 }
 
 func (ht *HTTPTrace) Transport(base http.RoundTripper) http.RoundTripper {
 	return otelhttp.NewTransport(
 		base,
-		otelhttp.WithTracerProvider(ht.tp),
+		otelhttp.WithTracerProvider(ht.tracer.Provider()),
 		otelhttp.WithPropagators(propagation.TraceContext{}),
 		otelhttp.WithClientTrace(func(ctx context.Context) *httptrace.ClientTrace {
 			return otelhttptrace.NewClientTrace(ctx)

@@ -44,7 +44,7 @@ type LDAPSrv[T any] struct {
 	middlewares  []Middleware
 	wg           sync.WaitGroup
 	metrics      metrics
-	tracer       trace.Tracer
+	tracer       *observability.MaybeTracer
 	running      atomic.Bool
 }
 
@@ -53,7 +53,7 @@ func NewServer[T any](config LDAPSrvConfig, logger *slog.Logger) (*LDAPSrv[T], e
 	srv := LDAPSrv[T]{
 		logger: slog.New(NewContextHandler(logger.Handler())),
 
-		tracer: observability.NoopTracer,
+		tracer: &observability.MaybeTracer{},
 
 		address:       config.Address,
 		shutdownDelay: config.ShutdownDelay,
@@ -185,8 +185,8 @@ func (s *LDAPSrv[T]) Run(step run.Step) (err error) {
 }
 
 // WithTracing implements observability.Tracing.
-func (s *LDAPSrv[T]) WithTracing(_ trace.TracerProvider, tracer trace.Tracer) {
-	s.tracer = tracer
+func (s *LDAPSrv[T]) WithTracing(tp trace.TracerProvider, tracer trace.Tracer) {
+	s.tracer.Set(tp, tracer)
 }
 
 func (s *LDAPSrv[T]) setupConnection(ctx context.Context, conn net.Conn, id int) error {

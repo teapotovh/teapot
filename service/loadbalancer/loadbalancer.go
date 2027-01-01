@@ -12,51 +12,26 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/handler"
-	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	"github.com/teapotovh/teapot/lib/kubeclient"
+	"github.com/teapotovh/teapot/lib/controllerruntime"
 )
-
-type LoadBalancerConfig struct {
-	KubeClient kubeclient.KubeClientConfig
-}
 
 type LoadBalancer struct {
 	logger *slog.Logger
-
-	mgr    ctrl.Manager
 	client client.Client
 }
 
-func NewLoadBalancer(config LoadBalancerConfig, logger *slog.Logger) (*LoadBalancer, error) {
-	cfg, err := kubeclient.GetConfig(config.KubeClient, logger.With("component", "kubeclient"))
-	if err != nil {
-		return nil, fmt.Errorf("error while getting kubeconfig: %w", err)
-	}
-
-	mgr, err := ctrl.NewManager(cfg, ctrl.Options{
-		Metrics: metricsserver.Options{
-			BindAddress: "0",
-		},
-	})
-	if err != nil {
-		return nil, fmt.Errorf("error while creating controller manager: %w", err)
-	}
-
+func NewLoadBalancer(logger *slog.Logger) *LoadBalancer {
 	return &LoadBalancer{
 		logger: logger,
-		client: mgr.GetClient(),
-		mgr:    mgr,
-	}, nil
-}
-
-func (lb *LoadBalancer) Manager() ctrl.Manager {
-	return lb.mgr
+	}
 }
 
 func (lb *LoadBalancer) Register(mgr ctrl.Manager) error {
+	lb.client = mgr.GetClient()
+
 	// Watch Services with a LoadBalancer type predicate, and Pods that map back
 	// to Services via the podToService handler.
 	err := ctrl.NewControllerManagedBy(mgr).
@@ -138,3 +113,6 @@ func (lb *LoadBalancer) nodeToService(ctx context.Context, obj client.Object) []
 
 	return requests
 }
+
+// Ensure *LoadBalancer implements controllerruntime.Controller.
+var _ controllerruntime.Controller = (*LoadBalancer)(nil)
