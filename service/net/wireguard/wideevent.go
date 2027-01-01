@@ -30,14 +30,15 @@ type ConfigureWideEvent struct {
 
 func (e *ConfigureWideEvent) Fields() wideevent.Fields { return wideevent.ExtractFields(e) }
 
-type AddWireguardIPWideEvent struct {
+type WireguardIPWideEvent struct {
 	wideevent.AlwaysEmit
 
 	IP      string
 	Outcome string
+	Removed []string
 }
 
-func (e *AddWireguardIPWideEvent) Fields() wideevent.Fields { return wideevent.ExtractFields(e) }
+func (e *WireguardIPWideEvent) Fields() wideevent.Fields { return wideevent.ExtractFields(e) }
 
 type PeerWideEvent struct {
 	PublicKey  string
