@@ -15,7 +15,7 @@ spec:
         prometheus.io/port: "8888"
     spec:
       containers:
-      - name: prometheus
+      - name: opentelemetry-collector
         image: mirror.gcr.io/otel/opentelemetry-collector-contrib:0.167.0
         args:
         - --config=/etc/otel/collector.yaml
