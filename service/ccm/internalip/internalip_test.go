@@ -61,6 +61,27 @@ func TestReconcilePreservesOtherAddresses(t *testing.T) {
 	require.NoError(t, err)
 }
 
+func TestNodeInternalIPSkipsInvalidAddress(t *testing.T) {
+	t.Parallel()
+
+	ip, err := nodeInternalIP(netip.MustParsePrefix("100.64.0.0/16"), "kube01.prod.infra.teapot.ovh")
+	require.NoError(t, err)
+	assert.Equal(t, "100.64.169.7", ip.String())
+}
+
+func TestValidNodeInternalIP(t *testing.T) {
+	t.Parallel()
+
+	assert.True(t, validNodeInternalIP(netip.MustParseAddr("100.64.169.1")))
+	assert.False(t, validNodeInternalIP(netip.MustParseAddr("100.64.169.0")))
+	assert.False(t, validNodeInternalIP(netip.MustParseAddr("100.64.169.255")))
+	assert.False(t, validNodeInternalIP(netip.MustParseAddr("127.0.0.5")))
+	assert.False(t, validNodeInternalIP(netip.MustParseAddr("169.254.1.2")))
+	assert.False(t, validNodeInternalIP(netip.MustParseAddr("224.0.0.1")))
+	assert.False(t, validNodeInternalIP(netip.MustParseAddr("0.0.0.0")))
+	assert.False(t, validNodeInternalIP(netip.MustParseAddr("255.255.255.255")))
+}
+
 func addressOf(t *testing.T, node *v1.Node, typ v1.NodeAddressType) string {
 	t.Helper()
 

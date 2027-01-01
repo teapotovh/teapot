@@ -46,21 +46,50 @@ type InternalIPConfig struct {
 	Network netip.Prefix
 }
 
+func validNodeInternalIP(addr netip.Addr) bool {
+	if !addr.IsValid() {
+		return false
+	}
+
+	if !addr.Is4() {
+		return true
+	}
+
+	if !addr.IsGlobalUnicast() {
+		return false
+	}
+
+	last := addr.As4()[3]
+
+	return last != 0 && last != 255
+}
+
 func nodeInternalIP(prefix netip.Prefix, nodeName string) (netip.Addr, error) {
 	// Use of md5 is safe here, as it's only used for the computation of the internalIP
 	hash := md5.Sum([]byte(nodeName)) //nolint:gosec
 
-	bytes := prefix.Addr().AsSlice()
-	for i := range 2 {
-		bytes[2+i] = hash[i] ^ hash[2+i] ^ hash[4+i] ^ hash[6+i] ^ hash[8+i] ^ hash[10+i] ^ hash[12+i] ^ hash[14+i]
-	}
+	for {
+		bytes := prefix.Addr().AsSlice()
+		for i := range 2 {
+			bytes[2+i] = hash[i] ^ hash[2+i] ^ hash[4+i] ^ hash[6+i] ^ hash[8+i] ^ hash[10+i] ^ hash[12+i] ^ hash[14+i]
+		}
 
-	addr, ok := netip.AddrFromSlice(bytes)
-	if !ok {
-		return netip.IPv4Unspecified(), ErrAddressForNode
-	}
+		addr, ok := netip.AddrFromSlice(bytes)
+		if !ok {
+			return netip.IPv4Unspecified(), ErrAddressForNode
+		}
 
-	return addr, nil
+		if validNodeInternalIP(addr) {
+			return addr, nil
+		}
+
+		for i := len(hash) - 1; i >= 0; i-- {
+			hash[i]++
+			if hash[i] != 0 {
+				break
+			}
+		}
+	}
 }
 
 // InternalIP reconciles the internal IP address of the local node.
