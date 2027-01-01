@@ -11,8 +11,14 @@ import (
 	"time"
 
 	"github.com/cenkalti/backoff/v5"
+	v1 "k8s.io/api/core/v1"
+	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/builder"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	"github.com/teapotovh/teapot/lib/run"
+	"github.com/teapotovh/teapot/lib/controllerruntime"
+	"github.com/teapotovh/teapot/lib/wideevent"
 	"github.com/teapotovh/teapot/service/ccm"
 )
 
@@ -27,18 +33,21 @@ type ExternalIPConfig struct {
 	Interval   time.Duration
 }
 
+// ExternalIP reconciles the external IP address of the local node.
 type ExternalIP struct {
 	externalIP netip.Addr
 	logger     *slog.Logger
 	ccm        *ccm.CCM
+	client     client.Client
 	httpClient http.Client
 	server     string
 	retryDelay time.Duration
 	maxRetries uint64
 	interval   time.Duration
+	lastFetch  time.Time
 }
 
-func NewExternalIP(ccm *ccm.CCM, config ExternalIPConfig, logger *slog.Logger) (*ExternalIP, error) {
+func NewExternalIP(ccm *ccm.CCM, config ExternalIPConfig, logger *slog.Logger) *ExternalIP {
 	return &ExternalIP{
 		logger: logger,
 		ccm:    ccm,
@@ -47,53 +56,76 @@ func NewExternalIP(ccm *ccm.CCM, config ExternalIPConfig, logger *slog.Logger) (
 		retryDelay: config.RetryDelay,
 		maxRetries: config.MaxRetries,
 		interval:   config.Interval,
-	}, nil
+	}
 }
 
-// Run implements run.Runnable.
-func (eip *ExternalIP) Run(step run.Step) error {
-	ctx := step.Context()
+func (eip *ExternalIP) Register(mgr ctrl.Manager) error {
+	eip.client = mgr.GetClient()
 
-	sub := eip.ccm.Broker().Subscribe()
-	defer sub.Unsubscribe()
+	err := ctrl.NewControllerManagedBy(mgr).
+		Named("teapot-ccm-externalip").
+		For(&v1.Node{}, builder.WithPredicates(ccm.NodePredicate(eip.ccm.Node()))).
+		Complete(reconcile.AsReconciler(eip.client, eip))
+	if err != nil {
+		return fmt.Errorf("error while setting up external ip controller: %w", err)
+	}
 
-	step.Notify()
+	return nil
+}
 
-	ticker := time.NewTicker(eip.interval)
+// Reconcile implements reconcile.ObjectReconciler.
+func (eip *ExternalIP) Reconcile(ctx context.Context, node *v1.Node) (result reconcile.Result, err error) {
+	ctx = wideevent.WithLogger(ctx, eip.logger)
 
-	for {
-		select {
-		case <-ctx.Done():
-			return nil
-		case <-ticker.C:
-			publicIP, err := eip.fetchPublicIP(ctx)
-			if err != nil {
-				return fmt.Errorf("error while fetching public IP: %w", err)
-			}
+	ctx, we, handle := wideevent.Start[ExternalIPWideEvent](ctx, "ExternalIP.Reconcile")
+	defer func() { handle.End(err) }()
 
-			if eip.externalIP == publicIP {
-				eip.logger.Debug("public IP has not changed, skipping ExternalIP update", "ip", publicIP)
-				continue
-			}
+	we.Node = node.Name
 
-			if err := eip.setExternalIP(ctx, publicIP, "ddns"); err != nil {
-				return err
-			}
-		case event := <-sub.Chan():
-			eip.logger.Debug("received CCM event", "event", event)
-
-			if eip.externalIP.IsValid() {
-				// Ensure noone else tampers with ExternalIP
-				if event.ExternalIP != eip.externalIP {
-					if err := eip.setExternalIP(ctx, eip.externalIP, "event"); err != nil {
-						return err
-					}
-				}
-			} else {
-				eip.externalIP = event.ExternalIP
-			}
+	// Keep the external IP already stored on the node during restarts and
+	// rollouts. This avoids clearing working node addresses before a new IP is
+	// fetched.
+	if !eip.externalIP.IsValid() {
+		if ip, ok := ccm.NodeAddress(node, v1.NodeExternalIP); ok {
+			eip.externalIP = ip
+			eip.lastFetch = time.Now()
 		}
 	}
+
+	if !eip.externalIP.IsValid() || time.Since(eip.lastFetch) >= eip.interval {
+		publicIP, fetchErr := eip.fetchPublicIP(ctx)
+		if fetchErr != nil {
+			return reconcile.Result{}, fmt.Errorf("error while fetching public IP: %w", fetchErr)
+		}
+
+		eip.externalIP = publicIP
+		eip.lastFetch = time.Now()
+		we.Fetched = true
+	}
+
+	we.IP = eip.externalIP.String()
+
+	original := node.DeepCopy()
+
+	changed := ccm.SetNodeAddress(node, v1.NodeHostName, node.Name)
+	if ccm.SetNodeAddress(node, v1.NodeExternalIP, eip.externalIP.String()) {
+		changed = true
+	}
+
+	if changed {
+		patch := client.MergeFromWithOptions(original, client.MergeFromWithOptimisticLock{})
+		if err := eip.client.Status().Patch(ctx, node, patch); err != nil {
+			return reconcile.Result{}, fmt.Errorf(
+				"error while updating node %q external IP: %w",
+				node.Name,
+				err,
+			)
+		}
+
+		we.Updated = true
+	}
+
+	return reconcile.Result{RequeueAfter: max(eip.interval-time.Since(eip.lastFetch), 0)}, nil
 }
 
 func (eip *ExternalIP) fetchPublicIP(ctx context.Context) (netip.Addr, error) {
@@ -149,13 +181,5 @@ func (eip *ExternalIP) fetchPublicIP(ctx context.Context) (netip.Addr, error) {
 	return backoff.Retry(ctx, f, backoff.WithMaxTries(uint(eip.maxRetries)), backoff.WithBackOff(expoBackoff))
 }
 
-func (eip *ExternalIP) setExternalIP(ctx context.Context, ip netip.Addr, source string) error {
-	if err := eip.ccm.SetExternalIP(ctx, ip); err != nil {
-		return fmt.Errorf("error while updating node ExternalIP (source: %s): %w", source, err)
-	} else {
-		eip.logger.Info("updated external IP", "ip", ip, "old", eip.externalIP, "source", source)
-		eip.externalIP = ip
-
-		return nil
-	}
-}
+// Ensure *ExternalIP implements controllerruntime.Controller.
+var _ controllerruntime.Controller = (*ExternalIP)(nil)

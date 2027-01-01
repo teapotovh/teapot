@@ -86,7 +86,7 @@ func (lb *LoadBalancer) Reconcile(ctx context.Context, svc *corev1.Service) (res
 
 	// Patch status only when the ingress list has changed.
 	if !reflect.DeepEqual(svc.Status.LoadBalancer.Ingress, ingresses) {
-		patch := client.MergeFrom(svc.DeepCopy())
+		patch := client.MergeFromWithOptions(svc.DeepCopy(), client.MergeFromWithOptimisticLock{})
 		svc.Status.LoadBalancer.Ingress = ingresses
 
 		if err := lb.client.Status().Patch(ctx, svc, patch); err != nil {

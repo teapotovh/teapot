@@ -1,22 +1,29 @@
-load("@rules_go//go:def.bzl", "go_library")
+load("@rules_go//go:def.bzl", "go_library", "go_test")
 
 go_library(
     name = "ccm",
     srcs = [
+        "address.go",
         "ccm.go",
         "config.go",
     ],
     importpath = "github.com/teapotovh/teapot/service/ccm",
     visibility = ["//visibility:public"],
     deps = [
-        "//lib/broker",
         "//lib/config",
-        "//lib/kubeclient",
-        "//lib/kubecontroller",
-        "//lib/run",
         "@io_k8s_api//core/v1:core",
-        "@io_k8s_apimachinery//pkg/apis/meta/v1:meta",
-        "@io_k8s_client_go//kubernetes",
-        "@io_k8s_client_go//util/retry",
+        "@io_k8s_sigs_controller_runtime//pkg/client",
+        "@io_k8s_sigs_controller_runtime//pkg/predicate",
+    ],
+)
+
+go_test(
+    name = "ccm_test",
+    srcs = ["address_test.go"],
+    embed = [":ccm"],
+    deps = [
+        "@com_github_stretchr_testify//assert",
+        "@com_github_stretchr_testify//require",
+        "@io_k8s_api//core/v1:core",
     ],
 )

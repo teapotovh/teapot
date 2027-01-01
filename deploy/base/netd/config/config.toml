@@ -1,6 +1,9 @@
 [log]
 format = "json"
 
+[observability]
+address = "0.0.0.0:8148"
+
 [observability.tracing]
 endpoint = "opentelemetry-collector-server.storage:4317"
 

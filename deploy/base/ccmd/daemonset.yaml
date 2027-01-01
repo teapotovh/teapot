@@ -3,15 +3,27 @@ kind: DaemonSet
 metadata:
   name: daemonset
 spec:
+  updateStrategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+      maxSurge: 0
   template:
+    metadata:
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8149"
     spec:
       serviceAccountName: serviceaccount
       hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      priorityClassName: system-node-critical
       tolerations:
       - operator: Exists
       containers:
       - name: ccmd
         image: ghcr.io/teapotovh/ccmd:latest
+        imagePullPolicy: IfNotPresent
         args:
         - --config=/etc/teapot/config.toml
         env:

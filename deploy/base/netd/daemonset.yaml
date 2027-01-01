@@ -9,6 +9,10 @@ spec:
       maxUnavailable: 1
       maxSurge: 0
   template:
+    metadata:
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8148"
     spec:
       serviceAccountName: serviceaccount
       hostNetwork: true

@@ -9,7 +9,14 @@ import (
 	"net"
 	"net/netip"
 
-	"github.com/teapotovh/teapot/lib/run"
+	v1 "k8s.io/api/core/v1"
+	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/builder"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/reconcile"
+
+	"github.com/teapotovh/teapot/lib/controllerruntime"
+	"github.com/teapotovh/teapot/lib/wideevent"
 	"github.com/teapotovh/teapot/service/ccm"
 )
 
@@ -56,67 +63,76 @@ func nodeInternalIP(prefix netip.Prefix, nodeName string) (netip.Addr, error) {
 	return addr, nil
 }
 
+// InternalIP reconciles the internal IP address of the local node.
 type InternalIP struct {
-	internalIP netip.Addr
-	logger     *slog.Logger
-	ccm        *ccm.CCM
-	prefix     netip.Prefix
-	node       string
+	logger *slog.Logger
+	ccm    *ccm.CCM
+	client client.Client
+	prefix netip.Prefix
 }
 
-func NewInternalIP(ccm *ccm.CCM, config InternalIPConfig, logger *slog.Logger) (*InternalIP, error) {
+func NewInternalIP(ccm *ccm.CCM, config InternalIPConfig, logger *slog.Logger) *InternalIP {
 	return &InternalIP{
 		logger: logger,
 		ccm:    ccm,
-
 		prefix: config.Network,
-	}, nil
-}
-
-// Run implements run.Runnable.
-func (iip *InternalIP) Run(step run.Step) error {
-	ctx := step.Context()
-
-	sub := iip.ccm.Broker().Subscribe()
-	defer sub.Unsubscribe()
-
-	step.Notify()
-
-	for {
-		select {
-		case <-ctx.Done():
-			return nil
-		case event := <-sub.Chan():
-			iip.logger.Debug("received CCM event", "event", event)
-
-			if !event.InternalIP.IsValid() || iip.node == event.Node {
-				iip.node = event.Node
-
-				newIP, err := nodeInternalIP(iip.prefix, event.Node)
-				if err != nil {
-					return fmt.Errorf("error while computing local node IP: %w", err)
-				}
-
-				if err := iip.setInternalIP(ctx, newIP, "initial"); err != nil {
-					return err
-				}
-			} else if iip.internalIP.IsValid() && event.InternalIP != iip.internalIP {
-				// Ensure noone else tampers with InternalIP
-				if err := iip.setInternalIP(ctx, iip.internalIP, "event"); err != nil {
-					return err
-				}
-			}
-		}
 	}
 }
 
-func (iip *InternalIP) setInternalIP(ctx context.Context, ip netip.Addr, source string) error {
-	if err := iip.ccm.SetInternalIP(ctx, ip); err != nil {
-		return fmt.Errorf("error while updating node InternalIP (source: %s): %w", source, err)
-	} else {
-		iip.logger.Info("updated internal IP", "ip", ip, "old", iip.internalIP, "source", source)
-		iip.internalIP = ip
+func (iip *InternalIP) Register(mgr ctrl.Manager) error {
+	iip.client = mgr.GetClient()
 
-		return nil
+	err := ctrl.NewControllerManagedBy(mgr).
+		Named("teapot-ccm-internalip").
+		For(&v1.Node{}, builder.WithPredicates(ccm.NodePredicate(iip.ccm.Node()))).
+		Complete(reconcile.AsReconciler(iip.client, iip))
+	if err != nil {
+		return fmt.Errorf("error while setting up internal ip controller: %w", err)
 	}
+
+	return nil
 }
+
+// Reconcile implements reconcile.ObjectReconciler.
+func (iip *InternalIP) Reconcile(ctx context.Context, node *v1.Node) (result reconcile.Result, err error) {
+	ctx = wideevent.WithLogger(ctx, iip.logger)
+
+	ctx, we, handle := wideevent.Start[InternalIPWideEvent](ctx, "InternalIP.Reconcile")
+	defer func() { handle.End(err) }()
+
+	we.Node = node.Name
+
+	ip, err := nodeInternalIP(iip.prefix, node.Name)
+	if err != nil {
+		return reconcile.Result{}, fmt.Errorf("error while computing local node IP: %w", err)
+	}
+
+	we.IP = ip.String()
+
+	original := node.DeepCopy()
+
+	changed := ccm.SetNodeAddress(node, v1.NodeHostName, node.Name)
+	if ccm.SetNodeAddress(node, v1.NodeInternalIP, ip.String()) {
+		changed = true
+	}
+
+	if !changed {
+		return reconcile.Result{}, nil
+	}
+
+	patch := client.MergeFromWithOptions(original, client.MergeFromWithOptimisticLock{})
+	if err := iip.client.Status().Patch(ctx, node, patch); err != nil {
+		return reconcile.Result{}, fmt.Errorf(
+			"error while updating node %q internal IP: %w",
+			node.Name,
+			err,
+		)
+	}
+
+	we.Updated = true
+
+	return reconcile.Result{}, nil
+}
+
+// Ensure *InternalIP implements controllerruntime.Controller.
+var _ controllerruntime.Controller = (*InternalIP)(nil)
