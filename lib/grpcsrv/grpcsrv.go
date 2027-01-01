@@ -15,6 +15,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/grpclog"
 
+	"github.com/teapotovh/teapot/lib/observability"
 	"github.com/teapotovh/teapot/lib/run"
 )
 
@@ -29,8 +30,7 @@ type GRPCSrv struct {
 	inner   *grpc.Server
 	running atomic.Bool
 	metrics *prometheus.ServerMetrics
-	tp      trace.TracerProvider
-	tracer  trace.Tracer
+	tracer  *observability.MaybeTracer
 
 	address       string
 	shutdownDelay time.Duration
@@ -47,6 +47,7 @@ func NewGRPCSrv(config GRPCSrvConfig, logger *slog.Logger) (*GRPCSrv, error) {
 		logger: logger,
 
 		metrics: metrics,
+		tracer:  &observability.MaybeTracer{},
 
 		address:       config.Address,
 		shutdownDelay: config.ShutdownDelay,
@@ -95,7 +96,7 @@ func (g *GRPCSrv) Run(step run.Step) (err error) {
 		grpc.ChainUnaryInterceptor(tracerUnaryServerInterceptor(g.tracer)),
 		grpc.ChainStreamInterceptor(tracerStreamServerInterceptor(g.tracer)),
 		grpc.StatsHandler(otelgrpc.NewServerHandler(
-			otelgrpc.WithTracerProvider(g.tp),
+			otelgrpc.WithTracerProvider(g.tracer.Provider()),
 		)),
 	)
 
@@ -148,6 +149,5 @@ func (g *GRPCSrv) Run(step run.Step) (err error) {
 
 // WithTracing implements observability.Tracing.
 func (g *GRPCSrv) WithTracing(tp trace.TracerProvider, tracer trace.Tracer) {
-	g.tp = tp
-	g.tracer = tracer
+	g.tracer.Set(tp, tracer)
 }

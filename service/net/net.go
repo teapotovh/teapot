@@ -2,15 +2,9 @@ package net
 
 import (
 	"errors"
-	"fmt"
-	"log/slog"
 
-	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
-	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
-
-	"github.com/teapotovh/teapot/lib/kubeclient"
 )
 
 // ErrMissingNode is returned when netd is started without a node name.
@@ -23,43 +17,18 @@ const (
 	DefaultWireguardPort = uint16(51692)
 )
 
-type NetConfig struct {
-	KubeClient kubeclient.KubeClientConfig
-	Node       string
-}
-
 type Net struct {
-	manager ctrl.Manager
-	node    string
+	node string
 }
 
-func NewNet(config NetConfig, logger *slog.Logger) (*Net, error) {
+func NewNet(config NetConfig) (*Net, error) {
 	if config.Node == "" {
 		return nil, ErrMissingNode
 	}
 
-	cfg, err := kubeclient.GetConfig(config.KubeClient, logger.With("component", "kubeclient"))
-	if err != nil {
-		return nil, fmt.Errorf("error while getting kubernetes config: %w", err)
-	}
-
-	manager, err := ctrl.NewManager(cfg, ctrl.Options{
-		Metrics: metricsserver.Options{
-			BindAddress: "0",
-		},
-	})
-	if err != nil {
-		return nil, fmt.Errorf("error while creating controller manager: %w", err)
-	}
-
 	return &Net{
-		manager: manager,
-		node:    config.Node,
+		node: config.Node,
 	}, nil
-}
-
-func (net *Net) Manager() ctrl.Manager {
-	return net.manager
 }
 
 func (net *Net) Node() string {

@@ -11,11 +11,8 @@ go_library(
     visibility = ["//visibility:public"],
     deps = [
         "//lib/config",
-        "//lib/kubeclient",
         "@io_k8s_api//core/v1:core",
-        "@io_k8s_sigs_controller_runtime//:controller-runtime",
         "@io_k8s_sigs_controller_runtime//pkg/client",
-        "@io_k8s_sigs_controller_runtime//pkg/metrics/server",
         "@io_k8s_sigs_controller_runtime//pkg/predicate",
     ],
 )

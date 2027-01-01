@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"sync/atomic"
 	"time"
 
 	"go.opentelemetry.io/otel/codes"
@@ -13,6 +14,7 @@ import (
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	semconv "go.opentelemetry.io/otel/semconv/v1.41.0"
 	"go.opentelemetry.io/otel/trace"
+	"go.opentelemetry.io/otel/trace/embedded"
 	"go.opentelemetry.io/otel/trace/noop"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
@@ -58,7 +60,7 @@ func newTracing(config ObservabilityTracingConfig, logger *slog.Logger) (*tracin
 	tp := sdktrace.NewTracerProvider(
 		sdktrace.WithBatcher(exp),
 		sdktrace.WithResource(res),
-		sdktrace.WithSampler(sdktrace.ParentBased(sdktrace.NeverSample())),
+		sdktrace.WithSampler(sdktrace.AlwaysSample()),
 	)
 	tracer := tp.Tracer(config.ServiceName)
 
@@ -85,6 +87,51 @@ var (
 
 	NoopTracer = noop.NewTracerProvider().Tracer("noop")
 )
+
+// MaybeTracer delegates to a tracer that may be set later.
+type MaybeTracer struct {
+	embedded.Tracer
+
+	tracer   atomic.Pointer[trace.Tracer]
+	provider atomic.Pointer[trace.TracerProvider]
+}
+
+// Set sets the tracer and its provider.
+func (t *MaybeTracer) Set(provider trace.TracerProvider, tracer trace.Tracer) {
+	t.provider.Store(&provider)
+	t.tracer.Store(&tracer)
+}
+
+// Enabled reports whether a tracer has been set.
+func (t *MaybeTracer) Enabled() bool {
+	return t.tracer.Load() != nil
+}
+
+// Provider returns the tracer provider, or nil if it has not been set.
+func (t *MaybeTracer) Provider() trace.TracerProvider {
+	provider := t.provider.Load()
+	if provider == nil {
+		return nil
+	}
+
+	return *provider
+}
+
+// Start implements trace.Tracer.
+func (t *MaybeTracer) Start(
+	ctx context.Context,
+	spanName string,
+	opts ...trace.SpanStartOption,
+) (context.Context, trace.Span) {
+	if tracer := t.tracer.Load(); tracer != nil {
+		return (*tracer).Start(ctx, spanName, opts...)
+	}
+
+	return NoopTracer.Start(ctx, spanName, opts...)
+}
+
+// Ensure *MaybeTracer implements trace.Tracer.
+var _ trace.Tracer = (*MaybeTracer)(nil)
 
 func ContextWithTracer(ctx context.Context, tracer trace.Tracer) context.Context {
 	return context.WithValue(ctx, tracerKey, tracer)

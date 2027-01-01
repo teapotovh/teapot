@@ -14,6 +14,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
+	"github.com/teapotovh/teapot/lib/controllerruntime"
 	"github.com/teapotovh/teapot/lib/fs"
 	fsutil "github.com/teapotovh/teapot/lib/fs/util"
 	"github.com/teapotovh/teapot/lib/wideevent"
@@ -34,6 +35,7 @@ type Local struct {
 	net    *tnet.Net
 	logger *slog.Logger
 	key    wgtypes.Key
+	client client.Client
 }
 
 func NewLocal(net *tnet.Net, fs fs.FS, config LocalConfig, logger *slog.Logger) (*Local, error) {
@@ -54,10 +56,12 @@ func (l *Local) PrivateKey() wgtypes.Key {
 }
 
 func (l *Local) Register(mgr ctrl.Manager) error {
+	l.client = mgr.GetClient()
+
 	err := ctrl.NewControllerManagedBy(mgr).
 		Named("teapot-net-local").
 		For(&v1.Node{}, builder.WithPredicates(tnet.NodePredicate(l.net.Node()))).
-		Complete(reconcile.AsReconciler(l.net.Manager().GetClient(), l))
+		Complete(reconcile.AsReconciler(l.client, l))
 	if err != nil {
 		return fmt.Errorf("error while setting up local node controller: %w", err)
 	}
@@ -89,7 +93,7 @@ func (l *Local) Reconcile(ctx context.Context, node *v1.Node) (result reconcile.
 
 	node.Annotations[tnet.AnnotationPublicKey] = publicKey
 
-	if err := l.net.Manager().GetClient().Patch(ctx, node, patch); err != nil {
+	if err := l.client.Patch(ctx, node, patch); err != nil {
 		return reconcile.Result{}, fmt.Errorf(
 			"error while storing public key in node %q annotation: %w",
 			node.Name,
@@ -161,3 +165,6 @@ func storeKey(fs fs.Write, path string, key wgtypes.Key) error {
 
 	return nil
 }
+
+// Ensure *Local implements controllerruntime.Controller.
+var _ controllerruntime.Controller = (*Local)(nil)

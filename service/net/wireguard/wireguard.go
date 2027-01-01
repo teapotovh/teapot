@@ -21,6 +21,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/handler"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
+	"github.com/teapotovh/teapot/lib/controllerruntime"
 	"github.com/teapotovh/teapot/lib/wideevent"
 	tnet "github.com/teapotovh/teapot/service/net"
 	"github.com/teapotovh/teapot/service/net/internal"
@@ -37,6 +38,7 @@ type Wireguard struct {
 	net    *tnet.Net
 	key    wgtypes.Key
 	device string
+	client client.Client
 
 	peers   []wgtypes.PeerConfig
 	port    uint16
@@ -65,6 +67,8 @@ func NewWireguard(
 }
 
 func (w *Wireguard) Register(mgr ctrl.Manager) error {
+	w.client = mgr.GetClient()
+
 	err := ctrl.NewControllerManagedBy(mgr).
 		Named("teapot-net-wireguard").
 		Watches(&v1.Node{}, handler.EnqueueRequestsFromMapFunc(func(_ context.Context, obj client.Object) []reconcile.Request {
@@ -88,7 +92,7 @@ func (w *Wireguard) Reconcile(ctx context.Context, _ reconcile.Request) (result 
 	we.Node = w.net.Node()
 
 	var list v1.NodeList
-	if err := w.net.Manager().GetClient().List(ctx, &list); err != nil {
+	if err := w.client.List(ctx, &list); err != nil {
 		return reconcile.Result{}, fmt.Errorf("error while listing kubernetes nodes: %w", err)
 	}
 
@@ -294,3 +298,6 @@ func (w *Wireguard) configure(
 
 	return nil
 }
+
+// Ensure *Wireguard implements controllerruntime.Controller.
+var _ controllerruntime.Controller = (*Wireguard)(nil)

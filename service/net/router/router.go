@@ -16,6 +16,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/handler"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
+	"github.com/teapotovh/teapot/lib/controllerruntime"
 	"github.com/teapotovh/teapot/lib/wideevent"
 	tnet "github.com/teapotovh/teapot/service/net"
 	"github.com/teapotovh/teapot/service/net/internal"
@@ -68,6 +69,7 @@ type Router struct {
 	logger *slog.Logger
 	net    *tnet.Net
 	device string
+	client client.Client
 }
 
 type RouterConfig struct {
@@ -83,6 +85,8 @@ func NewRouter(net *tnet.Net, config RouterConfig, logger *slog.Logger) *Router 
 }
 
 func (r *Router) Register(mgr ctrl.Manager) error {
+	r.client = mgr.GetClient()
+
 	err := ctrl.NewControllerManagedBy(mgr).
 		Named("teapot-net-router").
 		Watches(&v1.Node{}, handler.EnqueueRequestsFromMapFunc(func(context.Context, client.Object) []reconcile.Request {
@@ -142,7 +146,7 @@ func parseNode(n *v1.Node) (node, error) {
 
 func (r *Router) listNodes(ctx context.Context) ([]node, error) {
 	var list v1.NodeList
-	if err := r.net.Manager().GetClient().List(ctx, &list); err != nil {
+	if err := r.client.List(ctx, &list); err != nil {
 		return nil, fmt.Errorf("error while listing kubernetes nodes: %w", err)
 	}
 
@@ -347,3 +351,6 @@ func (r *Router) configureRoutes(ctx context.Context, link netlink.Link, nodes [
 
 	return nil
 }
+
+// Ensure *Router implements controllerruntime.Controller.
+var _ controllerruntime.Controller = (*Router)(nil)

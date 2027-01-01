@@ -1,5 +1,8 @@
 [log]
 format = "json"
 
+[observability.tracing]
+endpoint = "opentelemetry-collector-server.storage:4317"
+
 [net]
 node = { env = "KUBERNETES_NODE" }
