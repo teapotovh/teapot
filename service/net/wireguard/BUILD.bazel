@@ -30,12 +30,17 @@ go_library(
 
 go_test(
     name = "wireguard_test",
-    srcs = ["node_test.go"],
+    srcs = [
+        "node_test.go",
+        "wireguard_test.go",
+    ],
     embed = [":wireguard"],
     deps = [
+        "//lib/wideevent",
         "//service/net",
         "@com_github_stretchr_testify//assert",
         "@com_github_stretchr_testify//require",
+        "@com_github_vishvananda_netlink//:netlink",
         "@com_zx2c4_golang_wireguard_wgctrl//wgtypes",
         "@io_k8s_api//core/v1:core",
     ],

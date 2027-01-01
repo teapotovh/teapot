@@ -33,12 +33,37 @@ const (
 	NodePrefix                 = 32
 )
 
+type addressClient interface {
+	List(link netlink.Link, family int) ([]netlink.Addr, error)
+	Add(link netlink.Link, addr *netlink.Addr) error
+	Del(link netlink.Link, addr *netlink.Addr) error
+}
+
+type netlinkAddressClient struct{}
+
+func (netlinkAddressClient) List(link netlink.Link, family int) ([]netlink.Addr, error) {
+	return netlink.AddrList(link, family)
+}
+
+func (netlinkAddressClient) Add(link netlink.Link, addr *netlink.Addr) error {
+	return netlink.AddrAdd(link, addr)
+}
+
+func (netlinkAddressClient) Del(link netlink.Link, addr *netlink.Addr) error {
+	return netlink.AddrDel(link, addr)
+}
+
+// Ensure netlinkAddressClient implements addressClient.
+var _ addressClient = netlinkAddressClient{}
+
 type Wireguard struct {
 	logger *slog.Logger
 	net    *tnet.Net
 	key    wgtypes.Key
 	device string
 	client client.Client
+
+	addresses addressClient
 
 	peers   []wgtypes.PeerConfig
 	port    uint16
@@ -59,10 +84,11 @@ func NewWireguard(
 	logger *slog.Logger,
 ) *Wireguard {
 	return &Wireguard{
-		logger: logger,
-		net:    net,
-		key:    key,
-		device: config.Device,
+		logger:    logger,
+		net:       net,
+		key:       key,
+		device:    config.Device,
+		addresses: netlinkAddressClient{},
 	}
 }
 
@@ -131,8 +157,8 @@ func (w *Wireguard) Reconcile(ctx context.Context, _ reconcile.Request) (result 
 		return reconcile.Result{}, fmt.Errorf("error while creating wireguard interface: %w", err)
 	}
 
-	if err := w.addWireguardIP(ctx, link, *local); err != nil {
-		return reconcile.Result{}, fmt.Errorf("error while adding local node IP to wireguard interface: %w", err)
+	if err := w.reconcileWireguardIP(ctx, link, *local); err != nil {
+		return reconcile.Result{}, fmt.Errorf("error while reconciling local node IP on wireguard interface: %w", err)
 	}
 
 	peers, ignored, err := w.desiredPeers(nodes)
@@ -151,32 +177,68 @@ func (w *Wireguard) Reconcile(ctx context.Context, _ reconcile.Request) (result 
 	return reconcile.Result{}, nil
 }
 
-func (w *Wireguard) addWireguardIP(ctx context.Context, link *netlink.Wireguard, local node) (err error) {
-	_, we, handle := wideevent.Start[AddWireguardIPWideEvent](ctx, "Wireguard.AddWireguardIP")
+func isDesiredAddress(addr *netlink.Addr, desired netip.Prefix) bool {
+	if addr.IPNet == nil || addr.Mask == nil {
+		return false
+	}
+
+	ones, bits := addr.Mask.Size()
+	if bits != 32 || ones != desired.Bits() {
+		return false
+	}
+
+	ip, ok := netip.AddrFromSlice(addr.IP)
+
+	return ok && ip.Unmap() == desired.Addr()
+}
+
+func (w *Wireguard) reconcileWireguardIP(ctx context.Context, link *netlink.Wireguard, local node) (err error) {
+	_, we, handle := wideevent.Start[WireguardIPWideEvent](ctx, "Wireguard.ReconcileWireguardIP")
 	defer func() { handle.End(err) }()
 
 	we.IP = local.internalAddress.String()
 
-	addrs, err := netlink.AddrList(link, netlink.FAMILY_V4)
-	if err != nil {
-		return fmt.Errorf("error while listing addresses for the wireguard interface: %w", err)
-	}
+	desired := netip.PrefixFrom(local.internalAddress, NodePrefix)
 
-	for _, a := range addrs {
-		if a.IP.Equal(local.internalAddress.AsSlice()) {
-			we.Outcome = OutcomePresent
-
-			return nil
-		}
-	}
-
-	ip, err := internal.PrefixToIPNet(netip.PrefixFrom(local.internalAddress, NodePrefix))
+	ipNet, err := internal.PrefixToIPNet(desired)
 	if err != nil {
 		return fmt.Errorf("error while computing local node IP: %w", err)
 	}
 
-	addr := &netlink.Addr{IPNet: ip}
-	if err := netlink.AddrAdd(link, addr); err != nil {
+	addrs, err := w.addresses.List(link, netlink.FAMILY_V4)
+	if err != nil {
+		return fmt.Errorf("error while listing addresses for the wireguard interface: %w", err)
+	}
+
+	present := false
+
+	for i := range addrs {
+		addr := &addrs[i]
+		if isDesiredAddress(addr, desired) {
+			present = true
+
+			continue
+		}
+
+		if err := w.addresses.Del(link, addr); err != nil {
+			return fmt.Errorf(
+				"error while removing stale address %q from wireguard interface: %w",
+				addr.String(),
+				err,
+			)
+		}
+
+		we.Removed = append(we.Removed, addr.String())
+	}
+
+	if present {
+		we.Outcome = OutcomePresent
+
+		return nil
+	}
+
+	addr := &netlink.Addr{IPNet: ipNet}
+	if err := w.addresses.Add(link, addr); err != nil {
 		if errors.Is(err, os.ErrExist) {
 			we.Outcome = OutcomePresent
 
