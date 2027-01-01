@@ -11,3 +11,4 @@ ntfy_topic = { env = "NTFY_TOPIC" }
 
 [alertmanager]
 grafana_url = "https://grafana.teapot.ovh"
+grafana_datasource = "prometheus"

@@ -70,7 +70,7 @@ func (am *AlertManager) Webhook(w http.ResponseWriter, r *http.Request) (err err
 			eventTime = a.EndsAt
 		}
 
-		generatorURL := grafanaURL(am.grafanaURL, a.GeneratorURL)
+		generatorURL := grafanaURL(am.grafanaURL, am.grafanaDatasource, a.GeneratorURL)
 
 		am.alert.Fire(ctx, alert.AlertData{
 			ID:          a.Fingerprint,
@@ -88,12 +88,34 @@ func (am *AlertManager) Webhook(w http.ResponseWriter, r *http.Request) (err err
 	return nil
 }
 
-func grafanaURL(endpoint, generatorURL string) string {
-	if endpoint == "" || generatorURL == "" {
+type explorePane struct {
+	Datasource string         `json:"datasource"`
+	Queries    []exploreQuery `json:"queries"`
+}
+
+type exploreQuery struct {
+	Expr string `json:"expr"`
+}
+
+func grafanaURL(endpoint, datasource, generatorURL string) string {
+	if endpoint == "" || datasource == "" || generatorURL == "" {
 		return generatorURL
 	}
 
-	target, err := url.Parse(generatorURL)
+	generator, err := url.Parse(generatorURL)
+	if err != nil {
+		return generatorURL
+	}
+
+	expr := generator.Query().Get("g0.expr")
+	if expr == "" {
+		return generatorURL
+	}
+
+	left, err := json.Marshal(explorePane{
+		Datasource: datasource,
+		Queries:    []exploreQuery{{Expr: expr}},
+	})
 	if err != nil {
 		return generatorURL
 	}
@@ -103,12 +125,12 @@ func grafanaURL(endpoint, generatorURL string) string {
 		return generatorURL
 	}
 
-	target.Scheme = base.Scheme
-	target.User = base.User
-	target.Host = base.Host
-	target.Path = strings.TrimSuffix(base.Path, "/") + target.Path
+	query := base.Query()
+	query.Set("left", string(left))
+	base.RawQuery = query.Encode()
+	base.Path = strings.TrimSuffix(base.Path, "/") + "/explore"
 
-	return target.String()
+	return base.String()
 }
 
 func alertDetails(alert template.Alert, sourceURL string) string {

@@ -2,9 +2,11 @@ package alertmanager
 
 import (
 	"bytes"
+	"encoding/json"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -48,44 +50,78 @@ func TestAlertDetailsWithoutGrafanaLink(t *testing.T) {
 func TestGrafanaURL(t *testing.T) {
 	t.Parallel()
 
-	tests := []struct {
-		name         string
-		endpoint     string
-		generatorURL string
-		want         string
-	}{
-		{
-			name:         "prometheus generator URL",
-			endpoint:     "https://grafana.teapot.ovh",
-			generatorURL: "http://prometheus-server-0:9090/graph?g0.expr=up+%3D%3D+0&g0.tab=1",
-			want:         "https://grafana.teapot.ovh/graph?g0.expr=up+%3D%3D+0&g0.tab=1",
-		},
-		{
-			name:         "trailing slash and base path",
-			endpoint:     "https://teapot.ovh/grafana/",
-			generatorURL: "http://prometheus-server-0:9090/graph?g0.expr=up",
-			want:         "https://teapot.ovh/grafana/graph?g0.expr=up",
-		},
-		{
-			name:         "missing endpoint",
-			endpoint:     "",
-			generatorURL: "http://prometheus-server-0:9090/graph?g0.expr=up",
-			want:         "http://prometheus-server-0:9090/graph?g0.expr=up",
-		},
-		{
-			name:         "missing generator URL",
-			endpoint:     "https://grafana.teapot.ovh",
-			generatorURL: "",
-			want:         "",
-		},
+	const (
+		endpoint     = "https://grafana.teapot.ovh"
+		datasource   = "prometheus"
+		generatorURL = "http://prometheus-server-0:9090/graph?g0.expr=certmanager_certificate_ready_status%7Bcondition%3D%22True%22%7D+%3D%3D+0&g0.tab=1"
+	)
+
+	got := grafanaURL(endpoint, datasource, generatorURL)
+
+	parsed, err := url.Parse(got)
+	if err != nil {
+		t.Fatalf("url.Parse(%q): %v", got, err)
 	}
 
-	for _, test := range tests {
+	if parsed.Scheme != "https" || parsed.Host != "grafana.teapot.ovh" {
+		t.Fatalf("grafanaURL() endpoint = %q, want https://grafana.teapot.ovh", got)
+	}
+
+	if parsed.Path != "/explore" {
+		t.Fatalf("grafanaURL() path = %q, want /explore", parsed.Path)
+	}
+
+	var pane explorePane
+	if err := json.Unmarshal([]byte(parsed.Query().Get("left")), &pane); err != nil {
+		t.Fatalf("unmarshalling left: %v", err)
+	}
+
+	if pane.Datasource != datasource {
+		t.Fatalf("pane datasource = %q, want %q", pane.Datasource, datasource)
+	}
+
+	if len(pane.Queries) != 1 {
+		t.Fatalf("pane queries = %d, want 1", len(pane.Queries))
+	}
+
+	if pane.Queries[0].Expr != `certmanager_certificate_ready_status{condition="True"} == 0` {
+		t.Fatalf("query expr = %q", pane.Queries[0].Expr)
+	}
+}
+
+func TestGrafanaURLFallback(t *testing.T) {
+	t.Parallel()
+
+	const generatorURL = "http://prometheus-server-0:9090/graph?g0.expr=up&g0.tab=1"
+
+	for _, test := range []struct {
+		name         string
+		endpoint     string
+		datasource   string
+		generatorURL string
+	}{
+		{
+			name:         "missing endpoint",
+			datasource:   "prometheus",
+			generatorURL: generatorURL,
+		},
+		{
+			name:         "missing datasource",
+			endpoint:     "https://grafana.teapot.ovh",
+			generatorURL: generatorURL,
+		},
+		{
+			name:         "missing query",
+			endpoint:     "https://grafana.teapot.ovh",
+			datasource:   "prometheus",
+			generatorURL: "http://prometheus-server-0:9090/graph",
+		},
+	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
-			if got := grafanaURL(test.endpoint, test.generatorURL); got != test.want {
-				t.Fatalf("grafanaURL() = %q, want %q", got, test.want)
+			if got := grafanaURL(test.endpoint, test.datasource, test.generatorURL); got != test.generatorURL {
+				t.Fatalf("grafanaURL() = %q, want %q", got, test.generatorURL)
 			}
 		})
 	}

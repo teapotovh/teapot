@@ -20,15 +20,17 @@ type AlertManager struct {
 
 	httpWideEvent *wideevent.HTTPWideEvent
 
-	grafanaURL string
+	grafanaURL        string
+	grafanaDatasource string
 
 	metrics metrics
 }
 
 type AlertManagerConfig struct {
-	HTTPLog     httplog.HTTPLogConfig
-	HTTPHandler httphandler.HTTPHandlerConfig
-	GrafanaURL  string
+	HTTPLog           httplog.HTTPLogConfig
+	HTTPHandler       httphandler.HTTPHandlerConfig
+	GrafanaURL        string
+	GrafanaDatasource string
 }
 
 func NewAlertManager(alert *alert.Alert, config AlertManagerConfig, logger *slog.Logger) (*AlertManager, error) {
@@ -52,7 +54,8 @@ func NewAlertManager(alert *alert.Alert, config AlertManagerConfig, logger *slog
 
 		httpWideEvent: httpWideEvent,
 
-		grafanaURL: config.GrafanaURL,
+		grafanaURL:        config.GrafanaURL,
+		grafanaDatasource: config.GrafanaDatasource,
 	}
 
 	am.initMetrics()
