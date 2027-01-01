@@ -12,7 +12,7 @@ spec:
     spec:
       containers:
       - name: bogwrangler
-        image: ghcr.io/dede1751/bogwrangler:0.2.1
+        image: ghcr.io/dede1751/bogwrangler:0.2.2
         env:
         - name: PUBLIC_URL
           value: https://bog.exp.teapot.ovh
