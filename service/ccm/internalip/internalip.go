@@ -55,6 +55,13 @@ func nodeInternalIP(prefix netip.Prefix, nodeName string) (netip.Addr, error) {
 		bytes[2+i] = hash[i] ^ hash[2+i] ^ hash[4+i] ^ hash[6+i] ^ hash[8+i] ^ hash[10+i] ^ hash[12+i] ^ hash[14+i]
 	}
 
+	switch bytes[3] {
+	case 0:
+		bytes[3] = 1
+	case 255:
+		bytes[3] = 254
+	}
+
 	addr, ok := netip.AddrFromSlice(bytes)
 	if !ok {
 		return netip.IPv4Unspecified(), ErrAddressForNode
@@ -65,10 +72,11 @@ func nodeInternalIP(prefix netip.Prefix, nodeName string) (netip.Addr, error) {
 
 // InternalIP reconciles the internal IP address of the local node.
 type InternalIP struct {
-	logger *slog.Logger
-	ccm    *ccm.CCM
-	client client.Client
-	prefix netip.Prefix
+	internalIP netip.Addr
+	logger     *slog.Logger
+	ccm        *ccm.CCM
+	client     client.Client
+	prefix     netip.Prefix
 }
 
 func NewInternalIP(ccm *ccm.CCM, config InternalIPConfig, logger *slog.Logger) *InternalIP {
@@ -102,17 +110,25 @@ func (iip *InternalIP) Reconcile(ctx context.Context, node *v1.Node) (result rec
 
 	we.Node = node.Name
 
-	ip, err := nodeInternalIP(iip.prefix, node.Name)
-	if err != nil {
-		return reconcile.Result{}, fmt.Errorf("error while computing local node IP: %w", err)
+	if !iip.internalIP.IsValid() {
+		if ip, ok := ccm.NodeAddress(node, v1.NodeInternalIP); ok {
+			iip.internalIP = ip
+		} else {
+			ip, err := nodeInternalIP(iip.prefix, node.Name)
+			if err != nil {
+				return reconcile.Result{}, fmt.Errorf("error while computing local node IP: %w", err)
+			}
+
+			iip.internalIP = ip
+		}
 	}
 
-	we.IP = ip.String()
+	we.IP = iip.internalIP.String()
 
 	original := node.DeepCopy()
 
 	changed := ccm.SetNodeAddress(node, v1.NodeHostName, node.Name)
-	if ccm.SetNodeAddress(node, v1.NodeInternalIP, ip.String()) {
+	if ccm.SetNodeAddress(node, v1.NodeInternalIP, iip.internalIP.String()) {
 		changed = true
 	}
 

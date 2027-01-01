@@ -61,6 +61,62 @@ func TestReconcilePreservesOtherAddresses(t *testing.T) {
 	require.NoError(t, err)
 }
 
+func TestReconcilePreservesExistingInternalIP(t *testing.T) {
+	t.Parallel()
+
+	scheme := runtime.NewScheme()
+	require.NoError(t, v1.AddToScheme(scheme))
+
+	node := &v1.Node{
+		Status: v1.NodeStatus{
+			Addresses: []v1.NodeAddress{
+				{Type: v1.NodeInternalIP, Address: "100.64.14.12"},
+				{Type: v1.NodeExternalIP, Address: "203.0.113.10"},
+			},
+		},
+	}
+	node.Name = "kube01.prod.infra.teapot.ovh"
+
+	cl := fake.NewClientBuilder().
+		WithScheme(scheme).
+		WithStatusSubresource(&v1.Node{}).
+		WithObjects(node).
+		Build()
+
+	iip := &InternalIP{
+		logger: slog.New(slog.DiscardHandler),
+		client: cl,
+		prefix: netip.MustParsePrefix("100.64.0.0/16"),
+	}
+
+	_, err := iip.Reconcile(context.Background(), node)
+	require.NoError(t, err)
+
+	updated := &v1.Node{}
+	require.NoError(t, cl.Get(context.Background(), client.ObjectKeyFromObject(node), updated))
+	assert.Equal(t, "100.64.14.12", addressOf(t, updated, v1.NodeInternalIP))
+	assert.Equal(t, "203.0.113.10", addressOf(t, updated, v1.NodeExternalIP))
+	assert.Equal(t, node.Name, addressOf(t, updated, v1.NodeHostName))
+
+	tampered := updated.DeepCopy()
+	tampered.Status.Addresses[0].Address = "100.64.169.0"
+
+	_, err = iip.Reconcile(context.Background(), tampered)
+	require.NoError(t, err)
+
+	restored := &v1.Node{}
+	require.NoError(t, cl.Get(context.Background(), client.ObjectKeyFromObject(node), restored))
+	assert.Equal(t, "100.64.14.12", addressOf(t, restored, v1.NodeInternalIP))
+}
+
+func TestNodeInternalIPSkipsNetworkAddress(t *testing.T) {
+	t.Parallel()
+
+	ip, err := nodeInternalIP(netip.MustParsePrefix("100.64.0.0/16"), "kube01.prod.infra.teapot.ovh")
+	require.NoError(t, err)
+	assert.Equal(t, "100.64.169.1", ip.String())
+}
+
 func addressOf(t *testing.T, node *v1.Node, typ v1.NodeAddressType) string {
 	t.Helper()
 
