@@ -9,7 +9,7 @@ spec:
       prometheus.io/scrape: "true"
       prometheus.io/port: "9187"
       prometheus.io/path: "/metrics"
-  instances: 3
+  instances: 4
   postgresql:
     parameters:
       max_connections: "500"

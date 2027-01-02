@@ -3,7 +3,7 @@ kind: StatefulSet
 metadata:
   name: server
 spec:
-  replicas: 3
+  replicas: 4
   template:
     metadata:
       annotations:
