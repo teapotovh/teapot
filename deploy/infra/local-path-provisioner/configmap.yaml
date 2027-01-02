@@ -21,6 +21,10 @@ data:
             {
                     "node":"kube04.prod.infra.teapot.ovh",
                     "paths":["/mnt/disk01"]
+            },
+            {
+                    "node":"kube05.prod.infra.teapot.ovh",
+                    "paths":["/mnt/disk01"]
             }
         ]
     }
