@@ -20,7 +20,7 @@ func (c ExternalIPSpec) Resolve() ExternalIPConfig {
 		Server:     c.Server.Or("https://api4.ipify.org"),
 		RetryDelay: c.RetryDelay.Or(2 * time.Second),
 		MaxRetries: c.MaxRetries.Or(7),
-		Interval:   c.Interval.Or(5 * time.Second),
+		Interval:   c.Interval.Or(30 * time.Second),
 	}
 }
 
