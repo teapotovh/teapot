@@ -112,3 +112,17 @@ host = "postgresql01-local.storage"
 port = 5432
 role = "replica"
 database_name = "spamassassin"
+
+[[databases]]
+name = "search"
+host = "postgresql01-cluster-rw.storage"
+port = 5432
+role = "primary"
+database_name = "search"
+
+[[databases]]
+name = "search"
+host = "postgresql01-local.storage"
+port = 5432
+role = "replica"
+database_name = "search"
