@@ -1,0 +1,9 @@
+[log]
+format = "json"
+
+[observability.tracing]
+endpoint = "opentelemetry-collector-server.storage:4317"
+
+[embed]
+tokenizer_path = "/models/tokenizer.json"
+model_path = "/models/model.onnx"

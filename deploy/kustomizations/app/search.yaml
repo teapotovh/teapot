@@ -11,3 +11,19 @@ spec:
   sourceRef:
     kind: GitRepository
     name: teapot
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: search
+spec:
+  interval: 1h
+  path: deploy/app/search
+  prune: true
+  dependsOn:
+  - name: app
+  - name: embed
+  - name: search-storage
+  sourceRef:
+    kind: GitRepository
+    name: teapot

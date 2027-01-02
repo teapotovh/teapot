@@ -1,0 +1,24 @@
+[log]
+format = "json"
+
+[observability.tracing]
+endpoint = "opentelemetry-collector-server.storage:4317"
+
+[indexer.ldap]
+url = "ldap://bottin-server.storage:389"
+root_dn = { env = "LDAP_BIND_DN" }
+root_passwd = { env = "LDAP_BIND_PASSWORD" }
+
+[indexer.files]
+address = "files-server:8147"
+
+[indexer.s3]
+url = { env = "S3_URL" }
+region = "garage"
+bucket = "files"
+
+[indexer.embed]
+address = "embed-server:8147"
+
+[indexer.index]
+address = "search-server:8147"
