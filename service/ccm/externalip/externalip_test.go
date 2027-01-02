@@ -23,12 +23,10 @@ func TestReconcileAdoptsExistingExternalIP(t *testing.T) {
 	cl, node := newExternalIPClient(t, "203.0.113.10")
 
 	eip := &ExternalIP{
-		logger:     slog.New(slog.DiscardHandler),
-		client:     cl,
-		server:     "http://127.0.0.1:1",
-		retryDelay: time.Millisecond,
-		maxRetries: 1,
-		interval:   time.Hour,
+		logger:   slog.New(slog.DiscardHandler),
+		client:   cl,
+		server:   "http://127.0.0.1:1",
+		interval: time.Hour,
 	}
 
 	result, err := eip.Reconcile(context.Background(), node)
@@ -78,7 +76,11 @@ func TestReconcileUpdatesExternalIP(t *testing.T) {
 func TestReconcileKeepsExternalIPWhenFetchFails(t *testing.T) {
 	t.Parallel()
 
+	var requests int
+
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		requests++
+
 		w.WriteHeader(http.StatusInternalServerError)
 	}))
 	t.Cleanup(server.Close)
@@ -89,8 +91,6 @@ func TestReconcileKeepsExternalIPWhenFetchFails(t *testing.T) {
 		logger:     slog.New(slog.DiscardHandler),
 		client:     cl,
 		server:     server.URL,
-		retryDelay: time.Millisecond,
-		maxRetries: 1,
 		interval:   time.Hour,
 		externalIP: netip.MustParseAddr("203.0.113.10"),
 		lastFetch:  time.Now().Add(-2 * time.Hour),
@@ -98,6 +98,7 @@ func TestReconcileKeepsExternalIPWhenFetchFails(t *testing.T) {
 
 	_, err := eip.Reconcile(context.Background(), node)
 	require.Error(t, err)
+	assert.Equal(t, 1, requests)
 	assert.Equal(t, "203.0.113.10", eip.externalIP.String())
 
 	updated := &v1.Node{}

@@ -10,7 +10,6 @@ import (
 	"net/netip"
 	"time"
 
-	"github.com/cenkalti/backoff/v5"
 	v1 "k8s.io/api/core/v1"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
@@ -27,10 +26,8 @@ var (
 )
 
 type ExternalIPConfig struct {
-	Server     string
-	RetryDelay time.Duration
-	MaxRetries uint64
-	Interval   time.Duration
+	Server   string
+	Interval time.Duration
 }
 
 // ExternalIP reconciles the external IP address of the local node.
@@ -41,8 +38,6 @@ type ExternalIP struct {
 	client     client.Client
 	httpClient http.Client
 	server     string
-	retryDelay time.Duration
-	maxRetries uint64
 	interval   time.Duration
 	lastFetch  time.Time
 }
@@ -52,10 +47,8 @@ func NewExternalIP(ccm *ccm.CCM, config ExternalIPConfig, logger *slog.Logger) *
 		logger: logger,
 		ccm:    ccm,
 
-		server:     config.Server,
-		retryDelay: config.RetryDelay,
-		maxRetries: config.MaxRetries,
-		interval:   config.Interval,
+		server:   config.Server,
+		interval: config.Interval,
 	}
 }
 
@@ -128,57 +121,43 @@ func (eip *ExternalIP) Reconcile(ctx context.Context, node *v1.Node) (result rec
 	return reconcile.Result{RequeueAfter: max(eip.interval-time.Since(eip.lastFetch), 0)}, nil
 }
 
-func (eip *ExternalIP) fetchPublicIP(ctx context.Context) (netip.Addr, error) {
-	f := func() (addr netip.Addr, err error) {
-		defer func() {
-			if err != nil {
-				eip.logger.Warn("failed to fetch public IP address", "err", err)
-			}
-		}()
-
-		req, err := http.NewRequest(http.MethodGet, eip.server, nil)
-		if err != nil {
-			return addr, fmt.Errorf("error creating request: %w", err)
-		}
-
-		resp, err := eip.httpClient.Do(req.WithContext(ctx))
-		if err != nil {
-			return addr, fmt.Errorf("error performing request: %w", err)
-		}
-
-		defer func() {
-			if e := resp.Body.Close(); e != nil {
-				err = fmt.Errorf("error while closing request body: %w", e)
-			}
-		}()
-
-		body, err := io.ReadAll(resp.Body)
-		if err != nil {
-			return addr, fmt.Errorf("error reading response body: %w", err)
-		}
-
-		if resp.StatusCode != http.StatusOK {
-			return addr, fmt.Errorf(
-				"error in response (code: %d, body: %s): %w",
-				resp.StatusCode,
-				string(body),
-				ErrInvalidResponseCode,
-			)
-		}
-
-		addr, err = netip.ParseAddr(string(body))
-		if err != nil {
-			return addr, fmt.Errorf("error parsing IP address from response: %w", err)
-		}
-
-		return addr, nil
+func (eip *ExternalIP) fetchPublicIP(ctx context.Context) (addr netip.Addr, err error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, eip.server, nil)
+	if err != nil {
+		return addr, fmt.Errorf("error creating request: %w", err)
 	}
 
-	expoBackoff := backoff.NewExponentialBackOff()
-	expoBackoff.InitialInterval = eip.retryDelay
-	expoBackoff.Multiplier = 2
+	resp, err := eip.httpClient.Do(req)
+	if err != nil {
+		return addr, fmt.Errorf("error performing request: %w", err)
+	}
 
-	return backoff.Retry(ctx, f, backoff.WithMaxTries(uint(eip.maxRetries)), backoff.WithBackOff(expoBackoff))
+	defer func() {
+		if e := resp.Body.Close(); e != nil {
+			err = fmt.Errorf("error while closing request body: %w", e)
+		}
+	}()
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return addr, fmt.Errorf("error reading response body: %w", err)
+	}
+
+	if resp.StatusCode != http.StatusOK {
+		return addr, fmt.Errorf(
+			"error in response (code: %d, body: %s): %w",
+			resp.StatusCode,
+			string(body),
+			ErrInvalidResponseCode,
+		)
+	}
+
+	addr, err = netip.ParseAddr(string(body))
+	if err != nil {
+		return addr, fmt.Errorf("error parsing IP address from response: %w", err)
+	}
+
+	return addr, nil
 }
 
 // Ensure *ExternalIP implements controllerruntime.Controller.
