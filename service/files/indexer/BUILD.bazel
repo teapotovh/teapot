@@ -32,5 +32,8 @@ go_test(
     name = "indexer_test",
     srcs = ["indexer_test.go"],
     embed = [":indexer"],
-    deps = ["//lib/extracttext"],
+    deps = [
+        "//lib/extracttext",
+        "//lib/remotefiles",
+    ],
 )

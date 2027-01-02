@@ -273,7 +273,7 @@ func (i *Indexer) indexFile(
 		return fmt.Errorf("error while reading the blob for %q: %w", identifier.ID, err)
 	}
 
-	document.Version = string(etag)
+	document.Version = documentVersion(string(etag))
 
 	passages, extractErr := i.extractor.Extract(reader)
 
@@ -347,38 +347,48 @@ func (i *Indexer) buildChunks(
 }
 
 func newDocument(uid int64, inode remotefiles.Inode, nodePath string) (search.Document, error) {
-	properties, err := json.Marshal(files.DocumentProperties{UID: uid})
+	properties, err := json.Marshal(files.DocumentProperties{
+		V1: new(files.DocumentPropertiesV1{UID: uid}),
+	})
 	if err != nil {
 		return search.Document{}, fmt.Errorf("error while encoding document properties: %w", err)
 	}
 
 	ref, err := json.Marshal(files.DocumentRef{
-		UID:    uid,
-		NodeID: inode.NodeID,
-		Path:   nodePath,
+		V1: new(files.DocumentRefV1{
+			UID:    uid,
+			NodeID: inode.NodeID,
+			Path:   nodePath,
+		}),
 	})
 	if err != nil {
 		return search.Document{}, fmt.Errorf("error while encoding document ref: %w", err)
 	}
 
 	return search.Document{
-		Version:    string(inode.Hash),
+		Version:    documentVersion(string(inode.Hash)),
 		Properties: properties,
 		Ref:        ref,
 	}, nil
 }
 
+func documentVersion(version string) string {
+	return version + ":" + files.SearchVersion
+}
+
 func chunkPosition(passage extracttext.Passage) (json.RawMessage, error) {
-	position := files.ChunkRange{}
+	position := files.ChunkRange{
+		V1: new(files.ChunkRangeV1),
+	}
 
 	switch {
 	case passage.End > passage.Start:
-		position.Bytes = new(files.ChunkBytes{
+		position.V1.Bytes = new(files.ChunkBytes{
 			Start: passage.Start,
 			End:   passage.End,
 		})
 	case passage.Page > 0:
-		position.PDF = new(files.ChunkPDF{
+		position.V1.PDF = new(files.ChunkPDF{
 			Page: passage.Page,
 			Rect: files.ChunkRect{
 				XMin: passage.Rect.XMin,
