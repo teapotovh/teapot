@@ -4,8 +4,5 @@ format = "json"
 [observability]
 address = "0.0.0.0:8149"
 
-[observability.tracing]
-endpoint = "opentelemetry-collector-server.storage:4317"
-
 [ccm]
 node = { env = "KUBERNETES_NODE" }

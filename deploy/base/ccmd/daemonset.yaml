@@ -16,7 +16,7 @@ spec:
     spec:
       serviceAccountName: serviceaccount
       hostNetwork: true
-      dnsPolicy: ClusterFirstWithHostNet
+      dnsPolicy: Default
       priorityClassName: system-node-critical
       tolerations:
       - operator: Exists
