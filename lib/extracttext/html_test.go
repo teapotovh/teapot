@@ -2,6 +2,7 @@ package extracttext
 
 import (
 	"bytes"
+	"strings"
 	"testing"
 	"testing/iotest"
 
@@ -27,10 +28,19 @@ func TestExtractHTML(t *testing.T) {
 
 	passages, err := extractHTML(iotest.OneByteReader(bytes.NewBufferString(input)))
 	require.NoError(t, err)
-	assert.Equal(t, []Passage{
+	assertPassages(t, []Passage{
 		{Text: "Title"},
 		{Text: "First bold text. Next line."},
 		{Text: "item one"},
 		{Text: "item two"},
 	}, passages)
+
+	assert.Equal(t, strings.Index(input, "Title"), passages[0].Start)
+	assert.Equal(t, strings.Index(input, "Title")+len("Title"), passages[0].End)
+	assert.Equal(t, strings.Index(input, "First"), passages[1].Start)
+	assert.Equal(
+		t,
+		strings.Index(input, "Next line.")+len("Next line."),
+		passages[1].End,
+	)
 }

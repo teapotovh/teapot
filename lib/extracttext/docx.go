@@ -164,6 +164,6 @@ func (s *docxState) handleToken(token xml.Token) {
 }
 
 func (s *docxState) flush() {
-	s.passages = addPassage(s.passages, s.builder.String())
+	s.passages = addPassage(s.passages, s.builder.String(), 0, 0)
 	s.builder.Reset()
 }

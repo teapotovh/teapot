@@ -22,7 +22,7 @@ func TestExtractMarkdown(t *testing.T) {
 
 	passages, err := extractMarkdown(iotest.OneByteReader(bytes.NewBufferString(input)))
 	require.NoError(t, err)
-	assert.Equal(t, []Passage{
+	assertPassages(t, []Passage{
 		{Text: "Title"},
 		{Text: "First paragraph with and a link."},
 		{Text: "item one"},
@@ -30,12 +30,21 @@ func TestExtractMarkdown(t *testing.T) {
 		{Text: "quoted text"},
 		{Text: "fmt.Println(\"hi\") fmt.Println(\"bye\")"},
 	}, passages)
+
+	require.NotZero(t, passages[0].End)
+	assert.Contains(t, input[passages[0].Start:passages[0].End], "Title")
+	assert.Contains(t, input[passages[1].Start:passages[1].End], "First *paragraph*")
+	assert.Contains(t, input[passages[1].Start:passages[1].End], "example.com")
+	assert.Contains(t, input[passages[5].Start:passages[5].End], "fmt.Println(\"bye\")")
 }
 
 func TestExtractMarkdownUnclosedFence(t *testing.T) {
 	t.Parallel()
 
-	passages, err := extractMarkdown(bytes.NewBufferString("```\ncode at eof\n"))
+	input := "```\ncode at eof\n"
+
+	passages, err := extractMarkdown(bytes.NewBufferString(input))
 	require.NoError(t, err)
-	assert.Equal(t, []Passage{{Text: "code at eof"}}, passages)
+	assertPassages(t, []Passage{{Text: "code at eof"}}, passages)
+	assert.Contains(t, input[passages[0].Start:passages[0].End], "code at eof")
 }

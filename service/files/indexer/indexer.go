@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"log/slog"
 	"path"
-	"strings"
 	"sync"
 	"time"
 
@@ -41,8 +40,6 @@ const (
 var (
 	// ErrInvalidConfig reports a non-positive max file size.
 	ErrInvalidConfig = errors.New("invalid config")
-
-	emptyJSON = json.RawMessage("{}")
 )
 
 // Config configures the indexer.
@@ -324,20 +321,18 @@ func (i *Indexer) buildChunks(
 	chunks := make([]search.Chunk, 0)
 	ordinal := 0
 
-	for passageIndex, passage := range passages {
+	for _, passage := range passages {
+		position, err := chunkPosition(passage)
+		if err != nil {
+			return nil, fmt.Errorf("error while encoding chunk position for %q: %w", identifier.ID, err)
+		}
+
 		embeddings, err := i.embedder.EmbedPassage(ctx, passage.Text)
 		if err != nil {
 			return nil, fmt.Errorf("error while embedding %q: %w", identifier.ID, err)
 		}
 
-		offset := 0
-
 		for _, embedding := range embeddings {
-			position, err := chunkPosition(passageIndex, passage, embedding.Text, &offset)
-			if err != nil {
-				return nil, fmt.Errorf("error while encoding chunk position for %q: %w", identifier.ID, err)
-			}
-
 			chunks = append(chunks, search.Chunk{
 				Ordinal:   ordinal,
 				Text:      embedding.Text,
@@ -373,39 +368,25 @@ func newDocument(uid int64, inode remotefiles.Inode, nodePath string) (search.Do
 	}, nil
 }
 
-func chunkPosition(
-	passageIndex int,
-	passage extracttext.Passage,
-	chunk string,
-	offset *int,
-) (json.RawMessage, error) {
-	if chunk == "" {
-		return emptyJSON, nil
-	}
+func chunkPosition(passage extracttext.Passage) (json.RawMessage, error) {
+	position := files.ChunkRange{}
 
-	index := strings.Index(passage.Text[*offset:], chunk)
-	if index < 0 {
-		return emptyJSON, nil
-	}
-
-	start := *offset + index
-	end := start + len(chunk)
-	*offset = start
-
-	position := files.ChunkRange{
-		Passage: passageIndex,
-		Start:   start,
-		End:     end,
-		Page:    passage.Page,
-	}
-
-	if passage.Page > 0 {
-		position.Rect = &files.ChunkRect{
-			XMin: passage.Rect.XMin,
-			YMin: passage.Rect.YMin,
-			XMax: passage.Rect.XMax,
-			YMax: passage.Rect.YMax,
-		}
+	switch {
+	case passage.End > passage.Start:
+		position.Bytes = new(files.ChunkBytes{
+			Start: passage.Start,
+			End:   passage.End,
+		})
+	case passage.Page > 0:
+		position.PDF = new(files.ChunkPDF{
+			Page: passage.Page,
+			Rect: files.ChunkRect{
+				XMin: passage.Rect.XMin,
+				YMin: passage.Rect.YMin,
+				XMax: passage.Rect.XMax,
+				YMax: passage.Rect.YMax,
+			},
+		})
 	}
 
 	raw, err := json.Marshal(position)
