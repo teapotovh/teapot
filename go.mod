@@ -43,7 +43,7 @@ require (
 	github.com/wneessen/go-mail v0.8.2
 	github.com/yalue/onnxruntime_go v1.38.1
 	github.com/yuin/goldmark v1.8.8
-	github.com/zitadel/oidc/v3 v3.56.0
+	github.com/zitadel/oidc/v3 v3.57.1
 	go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc v0.73.0
 	go.opentelemetry.io/contrib/instrumentation/net/http/httptrace/otelhttptrace v0.73.0
 	go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp v0.73.0
