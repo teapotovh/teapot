@@ -1,0 +1,12 @@
+[log]
+format = "json"
+
+[observability.tracing]
+endpoint = "opentelemetry-collector-server.storage:4317"
+
+[search.store]
+type = "psql"
+url = { env = "DATABASE_URL" }
+
+[search.embed]
+address = "embed-server:8147"

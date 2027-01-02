@@ -23,6 +23,7 @@ spec:
   dependsOn:
   - name: app
   - name: files-storage
+  - name: search
   - name: bottin
   - name: garage01
   sourceRef:

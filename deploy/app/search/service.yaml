@@ -1,0 +1,11 @@
+kind: Service
+apiVersion: v1
+metadata:
+  name: server
+spec:
+  trafficDistribution: PreferSameNode
+  ports:
+  - name: grpc
+    protocol: TCP
+    targetPort: grpc
+    port: 8147

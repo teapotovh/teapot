@@ -1,0 +1,86 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: server
+spec:
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  replicas: 1
+  template:
+    metadata:
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8146"
+    spec:
+      initContainers:
+      - name: download-model
+        image: mirror.gcr.io/postgres:alpine
+        command:
+        - /bin/sh
+        - -ec
+        - |
+          wget -q -O /models/tokenizer.json https://huggingface.co/deepfile/multilingual-e5-small-onnx-qint8/resolve/953f3cbda2dea51e7e2845d697366e0f65925958/tokenizer.json
+          wget -q -O /models/model.onnx https://huggingface.co/deepfile/multilingual-e5-small-onnx-qint8/resolve/953f3cbda2dea51e7e2845d697366e0f65925958/onnx/model_quint8_avx2.onnx
+        resources:
+          requests:
+            cpu: 50m
+            memory: 64Mi
+          limits:
+            cpu: 500m
+            memory: 128Mi
+        volumeMounts:
+        - name: models
+          mountPath: /models
+      containers:
+      - name: embedd
+        image: ghcr.io/teapotovh/embedd:latest
+        ports:
+        - name: grpc
+          protocol: TCP
+          containerPort: 8147
+        - name: observability
+          protocol: TCP
+          containerPort: 8146
+        args:
+        - --config=/etc/teapot/config.toml
+        resources:
+          requests:
+            cpu: 500m
+            memory: 512Mi
+          limits:
+            cpu: 2000m
+            memory: 2Gi
+        livenessProbe:
+          failureThreshold: 2
+          httpGet:
+            path: /livez
+            port: observability
+          initialDelaySeconds: 10
+          periodSeconds: 30
+          successThreshold: 1
+          timeoutSeconds: 5
+        startupProbe:
+          failureThreshold: 6
+          httpGet:
+            path: /readyz
+            port: observability
+          initialDelaySeconds: 5
+          periodSeconds: 10
+          successThreshold: 1
+          timeoutSeconds: 5
+        volumeMounts:
+        - name: config
+          mountPath: /etc/teapot
+          readOnly: true
+        - name: models
+          mountPath: /models
+          readOnly: true
+      volumes:
+      - name: config
+        configMap:
+          name: config
+      - name: models
+        emptyDir: {}

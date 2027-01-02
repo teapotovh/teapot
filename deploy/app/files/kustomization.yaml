@@ -25,3 +25,4 @@ configMapGenerator:
   files:
   - config/config.toml
   - config/garbagecollector.toml
+  - config/indexer.toml

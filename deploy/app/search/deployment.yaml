@@ -1,0 +1,84 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: server
+spec:
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  replicas: 4
+  template:
+    metadata:
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8146"
+    spec:
+      topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: DoNotSchedule
+        nodeTaintsPolicy: Honor
+        matchLabelKeys:
+        - pod-template-hash
+        labelSelector:
+          matchLabels: {}
+      containers:
+      - name: searchd
+        image: ghcr.io/teapotovh/searchd:latest
+        ports:
+        - name: grpc
+          protocol: TCP
+          containerPort: 8147
+        - name: observability
+          protocol: TCP
+          containerPort: 8146
+        args:
+        - --config=/etc/teapot/config.toml
+        env:
+        - name: DB_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: postgresql01-user-search
+              key: username
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: postgresql01-user-search
+              key: password
+        - name: DATABASE_URL
+          value: "postgresql://$(DB_USERNAME):$(DB_PASSWORD)@postgresql01-pgdog.storage/search?sslmode=disable"
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            cpu: 100m
+            memory: 256Mi
+        livenessProbe:
+          failureThreshold: 2
+          httpGet:
+            path: /livez
+            port: observability
+          initialDelaySeconds: 10
+          periodSeconds: 30
+          successThreshold: 1
+          timeoutSeconds: 5
+        startupProbe:
+          failureThreshold: 6
+          httpGet:
+            path: /readyz
+            port: observability
+          initialDelaySeconds: 5
+          periodSeconds: 10
+          successThreshold: 1
+          timeoutSeconds: 5
+        volumeMounts:
+        - name: config
+          mountPath: /etc/teapot
+          readOnly: true
+      volumes:
+      - name: config
+        configMap:
+          name: config
