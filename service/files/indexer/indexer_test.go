@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/teapotovh/teapot/lib/extracttext"
+	"github.com/teapotovh/teapot/lib/remotefiles"
 )
 
 func TestNewIndexerRejectsInvalidMaxFileSize(t *testing.T) {
@@ -30,7 +31,7 @@ func TestChunkPosition(t *testing.T) {
 		t.Fatalf("chunkPosition: %v", err)
 	}
 
-	if got := string(position); got != `{"bytes":{"start":3,"end":8}}` {
+	if got := string(position); got != `{"v1":{"bytes":{"start":3,"end":8}}}` {
 		t.Fatalf("chunkPosition = %s", got)
 	}
 
@@ -45,7 +46,7 @@ func TestChunkPosition(t *testing.T) {
 		t.Fatalf("pdf chunkPosition: %v", err)
 	}
 
-	if got := string(position); got != `{"pdf":{"page":2,"rect":{"xMin":1,"yMin":2,"xMax":3,"yMax":4}}}` {
+	if got := string(position); got != `{"v1":{"pdf":{"page":2,"rect":{"xMin":1,"yMin":2,"xMax":3,"yMax":4}}}}` {
 		t.Fatalf("pdf chunkPosition = %s", got)
 	}
 
@@ -54,7 +55,24 @@ func TestChunkPosition(t *testing.T) {
 		t.Fatalf("none chunkPosition: %v", err)
 	}
 
-	if got := string(position); got != `{}` {
+	if got := string(position); got != `{"v1":{}}` {
 		t.Fatalf("none chunkPosition = %s", got)
+	}
+
+	document, err := newDocument(1, remotefiles.Inode{NodeID: 2, Hash: "abc"}, "/file")
+	if err != nil {
+		t.Fatalf("newDocument: %v", err)
+	}
+
+	if document.Version != "abc:v1" {
+		t.Fatalf("document version = %q", document.Version)
+	}
+
+	if got := string(document.Properties); got != `{"v1":{"uid":1}}` {
+		t.Fatalf("document properties = %s", got)
+	}
+
+	if got := string(document.Ref); got != `{"v1":{"uid":1,"nodeId":2,"path":"/file"}}` {
+		t.Fatalf("document ref = %s", got)
 	}
 }
